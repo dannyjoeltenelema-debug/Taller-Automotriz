@@ -108,9 +108,10 @@ class Catalogos extends Component
     public function render()
     {
         return view('livewire.configuracion.catalogos', [
-            'servicios' => Servicio::orderByDesc('activo')->orderBy('nombre')->get(),
-            'checklist' => ChecklistItem::orderBy('orden')->orderBy('id')->get(),
-            'marcas' => Marca::with(['modelos' => fn ($q) => $q->orderBy('nombre')])->orderBy('nombre')->get(),
+            // Solo se consulta la pestaña visible (las otras no se dibujan).
+            'servicios' => $this->tab === 'servicios' ? Servicio::orderByDesc('activo')->orderBy('nombre')->get() : collect(),
+            'checklist' => $this->tab === 'checklist' ? ChecklistItem::orderBy('orden')->orderBy('id')->get() : collect(),
+            'marcas' => $this->tab === 'marcas' ? Marca::with(['modelos' => fn ($q) => $q->orderBy('nombre')])->orderBy('nombre')->get() : collect(),
         ]);
     }
 }

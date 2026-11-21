@@ -120,13 +120,16 @@ class Listado extends Component
 
     public function render()
     {
+        $clientes = Cliente::buscar($this->buscar)
+            ->select(['id', 'tipo_documento', 'numero_documento', 'nombres', 'telefono', 'email', 'empresa_colaboradora_id'])
+            ->with('vehiculos:id,cliente_id,placa')
+            ->withCount('ordenes')
+            ->orderBy('nombres')
+            ->paginate(config('taller.paginacion.clientes'));
+        Catalogos::asignarConvenios($clientes->getCollection()); // convenio desde la caché: sin consulta extra
+
         return view('livewire.clientes.listado', [
-            'clientes' => Cliente::buscar($this->buscar)
-                ->select(['id', 'tipo_documento', 'numero_documento', 'nombres', 'telefono', 'email', 'empresa_colaboradora_id'])
-                ->with(['empresaColaboradora:id,nombre,porcentaje_descuento', 'vehiculos:id,cliente_id,placa'])
-                ->withCount('ordenes')
-                ->orderBy('nombres')
-                ->paginate(config('taller.paginacion.clientes')),
+            'clientes' => $clientes,
             'convenios' => Catalogos::convenios(),
         ]);
     }

@@ -55,7 +55,7 @@
                                         <button type="button" wire:click="seleccionarCliente({{ $r->id }})" wire:key="rc-{{ $r->id }}">
                                             <strong>{{ $r->nombres }}</strong> <span class="muted">· {{ $r->numero_documento }}</span>
                                             <div class="muted text-[12px]">
-                                                @foreach ($r->vehiculos as $v) <span class="placa">{{ $v->placa_formateada }}</span> {{ $v->modelo->marca->nombre }} {{ $v->modelo->nombre }}@if(! $loop->last), @endif @endforeach
+                                                @foreach ($r->vehiculos as $v) <span wire:key="rcv-{{ $v->id }}"><span class="placa">{{ $v->placa_formateada }}</span> {{ $v->modelo->marca->nombre }} {{ $v->modelo->nombre }}@if(! $loop->last), @endif</span> @endforeach
                                                 @if ($r->vehiculos->isEmpty()) Sin vehículos @endif
                                             </div>
                                         </button>

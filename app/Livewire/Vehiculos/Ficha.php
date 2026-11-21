@@ -4,6 +4,7 @@ namespace App\Livewire\Vehiculos;
 
 use App\Models\OrdenTrabajo;
 use App\Models\Vehiculo;
+use App\Support\Catalogos;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
 
@@ -14,7 +15,8 @@ class Ficha extends Component
 
     public function mount(Vehiculo $vehiculo): void
     {
-        $this->vehiculo = $vehiculo->load(['modelo.marca', 'cliente.empresaColaboradora']);
+        $this->vehiculo = $vehiculo->load(['modelo.marca', 'cliente']);
+        Catalogos::asignarConvenios($this->vehiculo->cliente); // convenio desde la caché: sin consulta extra
     }
 
     public function render()

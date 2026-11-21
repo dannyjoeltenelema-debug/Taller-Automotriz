@@ -10,6 +10,7 @@ use App\Models\Marca;
 use App\Models\Modelo;
 use App\Models\Sede;
 use App\Models\Servicio;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -62,6 +63,21 @@ class Catalogos
     public static function convenios(): Collection
     {
         return EmpresaColaboradora::hydrate(self::get('convenios'));
+    }
+
+    /**
+     * Carga la relación empresaColaboradora de uno o varios clientes desde la caché (0 consultas)
+     * en vez de un eager load. Mismo resultado: las eliminadas no están en la caché y sus clientes
+     * ya pasaron a "No aplica" al eliminarlas (GestorConvenios).
+     *
+     * @param  \App\Models\Cliente|iterable<\App\Models\Cliente>|null  $clientes
+     */
+    public static function asignarConvenios($clientes): void
+    {
+        $porId = self::convenios()->keyBy('id');
+        foreach ($clientes instanceof Model ? [$clientes] : ($clientes ?? []) as $cliente) {
+            $cliente->setRelation('empresaColaboradora', $porId->get($cliente->empresa_colaboradora_id));
+        }
     }
 
     /** Nombres de marcas, ordenados. */

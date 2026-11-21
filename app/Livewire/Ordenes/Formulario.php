@@ -112,10 +112,12 @@ class Formulario extends Component
             ->map(fn ($c) => ['nombre' => $c->nombre, 'ok' => true, 'nota' => ''])->all();
         $this->resetNuevo();
 
-        // ?cita=ID → "Convertir en OT"
-        if ($cita = Cita::find(request()->integer('cita'))) {
+        // ?cita=ID → "Convertir en OT" (sin parámetro no se consulta nada)
+        $citaId = request()->integer('cita');
+        $vehiculoId = request()->integer('vehiculo');
+        if ($citaId > 0 && ($cita = Cita::find($citaId))) {
             $this->prefillDesdeCita($cita);
-        } elseif ($vehiculo = Vehiculo::find(request()->integer('vehiculo'))) {
+        } elseif ($vehiculoId > 0 && ($vehiculo = Vehiculo::find($vehiculoId))) {
             // ?vehiculo=ID → desde la ficha del vehículo
             $this->cliente_id = $vehiculo->cliente_id;
             $this->vehiculo_id = $vehiculo->id;
@@ -245,9 +247,7 @@ class Formulario extends Component
             return null;
         }
         $cliente = Cliente::find($this->clienteExistenteId, ['id', 'nombres', 'numero_documento', 'empresa_colaboradora_id']);
-        $cliente?->setRelation('empresaColaboradora', $cliente->empresa_colaboradora_id
-            ? Catalogos::convenios()->firstWhere('id', $cliente->empresa_colaboradora_id)
-            : null);
+        Catalogos::asignarConvenios($cliente);
 
         return $cliente;
     }

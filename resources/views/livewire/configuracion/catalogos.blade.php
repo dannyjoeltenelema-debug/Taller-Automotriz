@@ -6,7 +6,7 @@
 
     <div class="flex border-b border-[var(--c-border)] mb-3">
         @foreach (['servicios' => 'Servicios fijos', 'checklist' => 'Checklist de recepción', 'marcas' => 'Marcas y modelos'] as $k => $v)
-            <button wire:click="$set('tab', '{{ $k }}')" @class(['px-4 py-2 -mb-px border-b-2', 'border-[var(--c-accent)] text-[var(--c-accent)] font-semibold' => $tab === $k, 'border-transparent' => $tab !== $k])>{{ $v }}</button>
+            <button wire:click="$set('tab', '{{ $k }}')" wire:key="tab-{{ $k }}" @class(['px-4 py-2 -mb-px border-b-2', 'border-[var(--c-accent)] text-[var(--c-accent)] font-semibold' => $tab === $k, 'border-transparent' => $tab !== $k])>{{ $v }}</button>
         @endforeach
     </div>
 
