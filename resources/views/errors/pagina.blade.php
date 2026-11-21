@@ -1,0 +1,52 @@
+{{--
+ | Página de error del panel y del portal (403, 404, 419, 429, 500, 503) con la paleta de la empresa.
+ | No debe fallar nunca: la empresa y la sesión se leen con rescue() (si la BD es lo que falló, igual se muestra).
+ | El código ERR-XXXXXX lo pone App\Support\RegistroErrores al capturar el error en esta misma petición.
+--}}
+@php
+    $codigo = (int) ($codigo ?? 500);
+    $textos = __('errores.paginas.'.$codigo);
+    $textos = is_array($textos) ? $textos : __('errores.paginas.'.($codigo >= 500 ? 500 : 404));
+    $empresa = rescue(fn () => \App\Models\Empresa::actual(), null, false);
+    $conSesion = rescue(fn () => auth()->check(), false, false);
+    $referencia = \App\Support\RegistroErrores::codigoActual();
+    $volver = $conSesion ? rescue(fn () => route('ordenes.index'), '/', false) : rescue(fn () => route('home'), '/', false);
+@endphp
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex">
+    <title>{{ $textos['titulo'] }} · {{ $empresa?->razon_social ?? config('app.name') }}</title>
+    @vite(['resources/css/app.css', 'resources/js/app.js'])
+</head>
+<body class="ui min-h-screen flex flex-col">
+    <header class="topbar flex items-center px-4">
+        <span class="font-semibold text-[15px]">{{ $empresa?->razon_social ?? config('app.name') }}</span>
+    </header>
+    <main class="flex-1 w-full max-w-xl mx-auto px-4 py-10 pagina-entra">
+        <section class="panel">
+            <div class="panel-head">Error {{ $codigo }}</div>
+            <div class="panel-body space-y-3">
+                <h1 class="page-title">{{ $textos['titulo'] }}</h1>
+                <p>{{ $textos['texto'] }}</p>
+                @if ($referencia)
+                    <div class="border border-[var(--c-border)] rounded-[3px] p-2 bg-erp-fondo-suave">
+                        <div class="muted text-[12px]">{{ __('errores.referencia') }}</div>
+                        <div class="codigo-err text-[15px]" data-codigo-error>{{ $referencia }}</div>
+                        <div class="muted text-[12px] mt-1">{{ __('errores.referencia_ayuda') }}</div>
+                    </div>
+                @endif
+                <div class="flex gap-2">
+                    @if ($codigo === 419 && ! $conSesion)
+                        <a href="{{ rescue(fn () => route('login'), '/login', false) }}" class="btn btn-primary">{{ __('errores.iniciar_sesion') }}</a>
+                    @endif
+                    <a href="{{ $volver }}" wire:navigate class="btn">{{ $conSesion ? __('errores.volver_panel') : __('errores.volver_inicio') }}</a>
+                </div>
+            </div>
+        </section>
+    </main>
+    @livewireScripts
+</body>
+</html>

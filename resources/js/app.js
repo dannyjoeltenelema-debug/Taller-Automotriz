@@ -14,9 +14,11 @@ document.addEventListener('alpine:init', () => {
         visible: false,
         mover() {
             const actual = window.location.pathname.replace(/\/+$/, '').split('/')
+            const coincide = (path) => path.replace(/\/+$/, '').split('/').every((seg, i) => seg === actual[i])
             this.$el.querySelectorAll('a.nav-link[href]').forEach((a) => {
-                const ruta = new URL(a.href).pathname.replace(/\/+$/, '').split('/')
-                a.classList.toggle('active', ruta.every((seg, i) => seg === actual[i]))
+                // data-activo-tambien: otra sección que cuenta como este ítem (p. ej. la pestaña "Archivos de log").
+                const tambien = a.dataset.activoTambien
+                a.classList.toggle('active', coincide(new URL(a.href).pathname) || (tambien ? coincide(tambien) : false))
             })
             const activo = this.$el.querySelector('.nav-link.active')
             if (! activo) { this.visible = false; return }
@@ -36,10 +38,11 @@ document.addEventListener('alpine:init', () => {
         init() {
             iniciales.forEach(([tipo, mensaje]) => this.agregar(mensaje, tipo))
         },
-        agregar(mensaje, tipo = 'ok') {
+        agregar(mensaje, tipo = 'ok', enlace = null) {
             const id = ++this.n
-            this.lista.push({ id, mensaje, tipo, visible: true })
-            setTimeout(() => this.cerrar(id), tipo === 'error' ? 6000 : 3500)
+            this.lista.push({ id, mensaje, tipo, enlace, visible: true })
+            // Los errores duran más: pueden traer un código ERR-XXXXXX que el usuario quiere anotar.
+            setTimeout(() => this.cerrar(id), tipo === 'error' ? 10000 : 3500)
         },
         cerrar(id) {
             const t = this.lista.find((x) => x.id === id)
@@ -83,3 +86,45 @@ window.addEventListener('fila-nueva', (e) => {
         setTimeout(() => fila.classList.remove('fila-nueva'), 1300)
     }))
 })
+
+// Fallos de las acciones de Livewire: en lugar del modal por defecto ("404 Not Found" en blanco), un toast
+// discreto con el código de referencia ERR-XXXXXX (cabecera X-Codigo-Error que pone App\Support\RegistroErrores).
+// 419 = sesión expirada: el toast lleva el enlace para volver a entrar. API de Livewire 4: Livewire.interceptRequest.
+function avisarError(mensaje, enlace = null) {
+    window.dispatchEvent(new CustomEvent('toast', { detail: { mensaje, tipo: 'error', enlace } }))
+}
+
+function textosErrores() {
+    try {
+        return JSON.parse(document.querySelector('[data-toasts]')?.dataset.textos ?? '{}')
+    } catch {
+        return {}
+    }
+}
+
+function registrarErroresLivewire() {
+    const Livewire = window.Livewire
+    if (! Livewire?.interceptRequest || window.__erroresLivewire) return
+    window.__erroresLivewire = true
+
+    Livewire.interceptRequest(({ onError, onFailure }) => {
+        onError(({ response, preventDefault }) => {
+            // Solo en local y si se activó en config/taller.php (errores.modal_livewire_en_local): modal de detalle.
+            if (document.querySelector('[data-toasts]')?.dataset.modalLivewire === '1') return
+            preventDefault()
+
+            const t = textosErrores()
+            if (response.status === 419) {
+                avisarError(t.sesion_expirada, { texto: t.iniciar_sesion, url: t.url_login })
+                return
+            }
+            const codigo = response.headers.get('X-Codigo-Error')
+            const base = response.status === 403 ? t.sin_permiso : t.accion_fallida
+            avisarError(codigo ? `${base} ${(t.codigo ?? '').replace(':codigo', codigo)}` : base)
+        })
+        onFailure(() => avisarError(textosErrores().sin_conexion))
+    })
+}
+
+if (window.Livewire) registrarErroresLivewire()
+document.addEventListener('livewire:init', registrarErroresLivewire)

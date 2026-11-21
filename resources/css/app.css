@@ -39,6 +39,11 @@
     --color-erp-acento-suave: #EEF2FB;
     --color-erp-peligro: #B91C1C;
     --color-erp-fila-hover: #F9FAFB;
+    /* Niveles del registro de errores: rojo y ámbar apagados, solo como color semántico (texto + borde + fondo tenue). */
+    --color-erp-nivel-error: #991B1B;
+    --color-erp-nivel-error-suave: #FEF2F2;
+    --color-erp-nivel-aviso: #92400E;
+    --color-erp-nivel-aviso-suave: #FFFBEB;
 
     /* Acento de Flux (pantallas de Mi perfil): el mismo azul del panel, no el neutral-800 del starter. */
     --color-accent: var(--color-erp-acento);

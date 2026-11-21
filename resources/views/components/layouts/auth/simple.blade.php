@@ -23,5 +23,6 @@
     <footer class="border-t border-[var(--c-border)] bg-white text-center muted text-[12px] py-3 px-4">
         {{ $empresa?->razon_social }} · RUC {{ $empresa?->ruc }} · {{ $empresa?->direccion }}
     </footer>
+    @include('partials.toasts')
 </body>
 </html>
