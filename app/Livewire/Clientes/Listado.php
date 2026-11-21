@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Clientes;
 
+use App\Livewire\Concerns\AvisaRegistroInexistente;
 use App\Models\Cliente;
 use App\Rules\CedulaRucEcuador;
 use App\Support\Catalogos;
@@ -16,7 +17,7 @@ use Livewire\WithPagination;
 #[Title('Clientes')]
 class Listado extends Component
 {
-    use WithPagination;
+    use AvisaRegistroInexistente, WithPagination;
 
     #[Url(as: 'q', except: '')]
     public string $buscar = '';
@@ -62,7 +63,12 @@ class Listado extends Component
 
     public function editar(int $id): void
     {
-        $c = Cliente::findOrFail($id);
+        $c = Cliente::find($id);
+        if (! $c) {
+            $this->avisarInexistente();
+
+            return;
+        }
         $this->resetValidation();
         $this->editandoId = $c->id;
         $this->tipo_documento = $c->tipo_documento;

@@ -6,21 +6,41 @@ use App\Models\OrdenTrabajo;
 use App\Models\Vehiculo;
 use App\Support\Catalogos;
 use Livewire\Attributes\Layout;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 
 #[Layout('components.layouts.panel')]
 class Ficha extends Component
 {
-    public Vehiculo $vehiculo;
+    /** Id y no modelo: el modelo con sus relaciones viajaba entero en el snapshot (ver Ordenes\Formulario::$ordenId). */
+    #[Locked]
+    public int $vehiculoId;
+
+    /** Vehículo resuelto por la ruta con sus relaciones; solo vive en la petición del montaje. */
+    private ?Vehiculo $vehiculo = null;
 
     public function mount(Vehiculo $vehiculo): void
     {
+        $this->vehiculoId = $vehiculo->id;
         $this->vehiculo = $vehiculo->load(['modelo.marca', 'cliente']);
         Catalogos::asignarConvenios($this->vehiculo->cliente); // convenio desde la caché: sin consulta extra
     }
 
+    /** La ficha no tiene acciones; si algún día las tiene, el vehículo se vuelve a cargar aquí (find, no findOrFail). */
+    private function vehiculo(): ?Vehiculo
+    {
+        if (! $this->vehiculo) {
+            $this->vehiculo = Vehiculo::with(['modelo.marca', 'cliente'])->find($this->vehiculoId);
+            $this->vehiculo && Catalogos::asignarConvenios($this->vehiculo->cliente);
+        }
+
+        return $this->vehiculo;
+    }
+
     public function render()
     {
+        abort_unless($this->vehiculo(), 404); // solo en el montaje (la ruta ya lo resolvió); la ficha no tiene acciones
+
         // Una sola consulta de OTs no canceladas; de ahí salen historial, en curso y la última OT.
         $ordenes = $this->vehiculo->ordenes()
             ->where('estado', '!=', 'cancelado')
@@ -32,6 +52,7 @@ class Ficha extends Component
             ->load(['items:id,orden_id,descripcion', 'tecnico:id,nombres,apellidos']);
 
         return view('livewire.vehiculos.ficha', [
+            'vehiculo' => $this->vehiculo,
             'historial' => $historial,
             'activas' => $ordenes->whereIn('estado', OrdenTrabajo::ESTADOS_ACTIVOS)->values(),
             'proximoKm' => $this->vehiculo->proximoKilometrajeDesde($ordenes->first()),

@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Ordenes;
 
+use App\Livewire\Concerns\AvisaRegistroInexistente;
 use App\Models\Auditoria;
 use App\Models\Cita;
 use App\Models\OrdenTrabajo;
@@ -17,7 +18,7 @@ use Livewire\WithPagination;
 #[Title('Órdenes de trabajo')]
 class Listado extends Component
 {
-    use WithPagination;
+    use AvisaRegistroInexistente, WithPagination;
 
     #[Url(as: 'q', except: '')]
     public string $buscar = '';
@@ -47,7 +48,12 @@ class Listado extends Component
      */
     public function cambiarEstado(int $id, string $estado): void
     {
-        $orden = OrdenTrabajo::findOrFail($id, ['id', 'codigo', 'estado', 'estado_cobro', 'total', 'fecha_entrega', 'kilometraje_ingreso', 'vehiculo_id']);
+        $orden = OrdenTrabajo::find($id, ['id', 'codigo', 'estado', 'estado_cobro', 'total', 'fecha_entrega', 'kilometraje_ingreso', 'vehiculo_id']);
+        if (! $orden) {
+            $this->avisarInexistente();
+
+            return;
+        }
 
         if (! array_key_exists($estado, OrdenTrabajo::ESTADOS) || ! $orden->puedePasarA($estado, auth()->user())) {
             $this->version++;
@@ -67,8 +73,13 @@ class Listado extends Component
 
     public function confirmarEntrega(): void
     {
-        $orden = OrdenTrabajo::findOrFail($this->entregaPendienteId, ['id', 'codigo', 'estado', 'estado_cobro', 'total', 'fecha_entrega', 'kilometraje_ingreso', 'vehiculo_id']);
+        $orden = OrdenTrabajo::find($this->entregaPendienteId, ['id', 'codigo', 'estado', 'estado_cobro', 'total', 'fecha_entrega', 'kilometraje_ingreso', 'vehiculo_id']);
         $this->entregaPendienteId = null;
+        if (! $orden) {
+            $this->avisarInexistente();
+
+            return;
+        }
 
         if ($orden->puedePasarA('entregado', auth()->user())) {
             $this->aplicarEstado($orden, 'entregado');

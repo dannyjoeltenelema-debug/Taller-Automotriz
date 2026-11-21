@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Vehiculos;
 
+use App\Livewire\Concerns\AvisaRegistroInexistente;
 use App\Models\Cliente;
 use App\Models\Modelo;
 use App\Models\Vehiculo;
@@ -11,13 +12,21 @@ use App\Support\Placa;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Layout;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
+use Livewire\Mechanisms\PersistentMiddleware\PersistentMiddleware;
 
 /** Alta/edición completa del vehículo (incluye VIN, motor, transmisión, intervalo). */
 #[Layout('components.layouts.panel')]
 class Formulario extends Component
 {
-    public ?Vehiculo $vehiculo = null;
+    use AvisaRegistroInexistente;
+
+    /** Vehículo en edición (null = nuevo). Id y no modelo: ver Ordenes\Formulario::$ordenId. */
+    #[Locked]
+    public ?int $vehiculoId = null;
+
+    private ?Vehiculo $vehiculoMontado = null;
 
     public ?int $cliente_id = null;
 
@@ -52,7 +61,8 @@ class Formulario extends Component
         if ($vehiculo?->exists) {
             $vehiculo->load('modelo.marca');
             // Sin relaciones en la propiedad pública: Livewire re-consulta en cada roundtrip todo lo cargado.
-            $this->vehiculo = $vehiculo->withoutRelations();
+            $this->vehiculoMontado = $vehiculo->withoutRelations();
+            $this->vehiculoId = $vehiculo->id;
             $this->cliente_id = $vehiculo->cliente_id;
             $this->placa = $vehiculo->placa_formateada;
             $this->marca = $vehiculo->modelo->marca->nombre;
@@ -68,6 +78,20 @@ class Formulario extends Component
         } else {
             $this->cliente_id = Cliente::find(request()->integer('cliente'))?->id;
         }
+    }
+
+    #[Computed]
+    public function vehiculo(): ?Vehiculo
+    {
+        if (! $this->vehiculoId) {
+            return null;
+        }
+        if ($this->vehiculoMontado?->getKey() === $this->vehiculoId) {
+            return $this->vehiculoMontado;
+        }
+
+        return app(PersistentMiddleware::class)->getResolvedRouteModel(Vehiculo::class, $this->vehiculoId)
+            ?? Vehiculo::find($this->vehiculoId);
     }
 
     #[Computed]
@@ -103,12 +127,18 @@ class Formulario extends Component
 
     public function guardar()
     {
+        if ($this->vehiculoId && ! $this->vehiculo) {
+            $this->avisarInexistente('errores.vehiculo_inexistente');
+
+            return null;
+        }
+
         $this->placa = Placa::normalizar($this->placa);
         $this->vin = strtoupper(trim($this->vin));
 
         $this->validate([
             'cliente_id' => ['required', 'exists:clientes,id'],
-            'placa' => ['required', new PlacaEcuador, Rule::unique('vehiculos', 'placa')->ignore($this->vehiculo?->id)],
+            'placa' => ['required', new PlacaEcuador, Rule::unique('vehiculos', 'placa')->ignore($this->vehiculoId)],
             'marca' => ['required', 'string', 'max:60'],
             'modelo' => ['required', 'string', 'max:80'],
             'anio' => ['required', 'integer', 'min:1950', 'max:'.(date('Y') + 1)],
@@ -150,6 +180,7 @@ class Formulario extends Component
     public function render()
     {
         return view('livewire.vehiculos.formulario', [
+            'vehiculo' => $this->vehiculo,
             'marcas' => Catalogos::marcas(),
         ])->title($this->vehiculo ? 'Editar '.$this->vehiculo->placa_formateada : 'Nuevo vehículo');
     }

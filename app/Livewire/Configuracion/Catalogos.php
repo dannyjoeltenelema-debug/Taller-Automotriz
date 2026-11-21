@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Configuracion;
 
+use App\Livewire\Concerns\AvisaRegistroInexistente;
 use App\Models\ChecklistItem;
 use App\Models\Marca;
 use App\Models\Modelo;
@@ -16,6 +17,8 @@ use Livewire\Component;
 #[Title('Catálogos')]
 class Catalogos extends Component
 {
+    use AvisaRegistroInexistente;
+
     #[Url]
     public string $tab = 'servicios';
 
@@ -38,7 +41,12 @@ class Catalogos extends Component
 
     public function editarServicio(int $id): void
     {
-        $s = Servicio::findOrFail($id);
+        $s = Servicio::find($id);
+        if (! $s) {
+            $this->avisarInexistente();
+
+            return;
+        }
         $this->servicioId = $s->id;
         $this->s_nombre = $s->nombre;
         $this->s_descripcion = (string) $s->descripcion;
@@ -62,7 +70,12 @@ class Catalogos extends Component
 
     public function toggleServicio(int $id): void
     {
-        $s = Servicio::findOrFail($id);
+        $s = Servicio::find($id);
+        if (! $s) {
+            $this->avisarInexistente();
+
+            return;
+        }
         $s->update(['activo' => ! $s->activo]);
     }
 
@@ -75,7 +88,12 @@ class Catalogos extends Component
 
     public function toggleChecklist(int $id): void
     {
-        $c = ChecklistItem::findOrFail($id);
+        $c = ChecklistItem::find($id);
+        if (! $c) {
+            $this->avisarInexistente();
+
+            return;
+        }
         $c->update(['activo' => ! $c->activo]);
     }
 

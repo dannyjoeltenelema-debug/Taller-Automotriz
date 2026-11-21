@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Sistema;
 
+use App\Livewire\Concerns\AvisaRegistroInexistente;
 use App\Models\Auditoria;
 use App\Models\Empleado;
 use App\Models\User;
@@ -26,7 +27,7 @@ use Spatie\Permission\Models\Role;
 #[Title('Usuarios y roles')]
 class Usuarios extends Component
 {
-    use SoloSuperadmin, WithPagination;
+    use AvisaRegistroInexistente, SoloSuperadmin, WithPagination;
 
     #[Url(as: 'q', except: '')]
     public string $buscar = '';
@@ -78,7 +79,12 @@ class Usuarios extends Component
 
     public function editar(int $id): void
     {
-        $u = User::with(['roles:id,name', 'empleado:id,user_id'])->findOrFail($id);
+        $u = User::with(['roles:id,name', 'empleado:id,user_id'])->find($id);
+        if (! $u) {
+            $this->avisarInexistente();
+
+            return;
+        }
         $this->resetValidation();
         $this->editandoId = $u->id;
         $this->form = [
@@ -103,7 +109,12 @@ class Usuarios extends Component
             'form.empleado_id' => 'empleado', 'form.password' => 'contraseña',
         ])['form'];
 
-        $user = $this->editandoId ? User::with('roles:id,name')->findOrFail($this->editandoId) : null;
+        $user = $this->editandoId ? User::with('roles:id,name')->find($this->editandoId) : null;
+        if ($this->editandoId && ! $user) {
+            $this->avisarInexistente();
+
+            return;
+        }
 
         // Un superadmin no se quita el rol a sí mismo; y siempre queda al menos un superadmin activo.
         if ($user && $user->hasRole('superadmin') && $datos['rol'] !== 'superadmin') {
@@ -156,7 +167,12 @@ class Usuarios extends Component
 
     public function confirmar(): void
     {
-        $user = User::with('roles:id,name')->findOrFail($this->confirmarId);
+        $user = User::with('roles:id,name')->find($this->confirmarId);
+        if (! $user) {
+            $this->avisarInexistente();
+
+            return;
+        }
         $accion = $this->confirmarAccion;
         $this->cancelarConfirmacion();
 

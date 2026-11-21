@@ -43,7 +43,8 @@
                 <div class="panel-head">1. Cliente y vehículo</div>
                 <div class="panel-body space-y-3">
                     @if (! $cli)
-                        <div class="relative" x-data @click.outside="$wire.set('buscarCliente', '')">
+                        {{-- Cierra la lista al hacer clic fuera; solo va al servidor si había texto (antes, cada clic de la página era una petición). --}}
+                        <div class="relative" x-data @click.outside="$wire.buscarCliente !== '' && $wire.set('buscarCliente', '')">
                             <label class="lbl">Buscar cliente registrado <span class="req">*</span></label>
                             <div class="flex gap-2">
                                 <input type="search" class="inp" wire:model.live.debounce.300ms="buscarCliente" placeholder="Cédula/RUC, nombre o placa" autofocus>
@@ -182,6 +183,7 @@
                             @endforeach
                             <button type="button" class="btn btn-sm" style="border-style:dashed" wire:click="agregarLibre">+ Agregar ítem libre</button>
                         </div>
+                        @error('items') <div class="err">{{ $message }}</div> @enderror
                     </div>
 
                     <div class="tbl-wrap border border-[var(--c-border)]">

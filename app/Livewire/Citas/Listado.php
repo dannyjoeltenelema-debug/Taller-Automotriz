@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Citas;
 
+use App\Livewire\Concerns\AvisaRegistroInexistente;
 use App\Models\Cita;
 use App\Models\Vehiculo;
 use App\Rules\PlacaEcuador;
@@ -18,7 +19,7 @@ use Livewire\WithPagination;
 #[Title('Citas / Solicitudes')]
 class Listado extends Component
 {
-    use WithPagination;
+    use AvisaRegistroInexistente, WithPagination;
 
     #[Url(except: 'abiertas')]
     public string $estado = 'abiertas';
@@ -56,7 +57,12 @@ class Listado extends Component
     /** Abre el formulario de OT precargado; al guardarse la OT se enlaza orden_id y la cita pasa a "atendida". */
     public function convertir(int $id)
     {
-        $cita = Cita::findOrFail($id);
+        $cita = Cita::find($id);
+        if (! $cita) {
+            $this->avisarInexistente();
+
+            return null;
+        }
         if ($cita->orden_id) {
             return $this->redirectRoute('ordenes.edit', $cita->orden_id, navigate: true);
         }

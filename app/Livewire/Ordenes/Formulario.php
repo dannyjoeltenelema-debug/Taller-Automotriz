@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Ordenes;
 
+use App\Livewire\Concerns\AvisaRegistroInexistente;
 use App\Models\Auditoria;
 use App\Models\Cita;
 use App\Models\Cliente;
@@ -18,14 +19,27 @@ use App\Support\Dinero;
 use App\Support\Placa;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Layout;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
+use Livewire\Mechanisms\PersistentMiddleware\PersistentMiddleware;
 
 #[Layout('components.layouts.panel')]
 class Formulario extends Component
 {
-    public ?OrdenTrabajo $orden = null;
+    use AvisaRegistroInexistente;
+
+    /**
+     * OT que se edita (null = nueva). Se guarda el id, no el modelo: un modelo público se vuelve a
+     * buscar con findOrFail en cada petición y, si ya no existe, Livewire responde 404.
+     */
+    #[Locked]
+    public ?int $ordenId = null;
+
+    /** La OT que resolvió la ruta al montar: el primer render no la vuelve a consultar. No viaja en el snapshot. */
+    private ?OrdenTrabajo $ordenMontada = null;
 
     // Cliente y vehículo
     public ?int $cliente_id = null;
@@ -85,7 +99,8 @@ class Formulario extends Component
     public function mount(?OrdenTrabajo $orden = null): void
     {
         if ($orden?->exists) {
-            $this->orden = $orden;
+            $this->ordenMontada = $orden;
+            $this->ordenId = $orden->id;
             $this->fill($orden->only([
                 'cliente_id', 'vehiculo_id', 'sede_id', 'kilometraje_ingreso', 'proximo_kilometraje', 'nivel_combustible',
                 'tecnico_id', 'estado', 'estado_cobro', 'forma_cobro',
@@ -153,6 +168,21 @@ class Formulario extends Component
         $this->clienteExistenteId = null;
     }
 
+    /** La OT en edición. En una petición de Livewire reutiliza la que ya resolvió la ruta (PersistentMiddleware). */
+    #[Computed]
+    public function orden(): ?OrdenTrabajo
+    {
+        if (! $this->ordenId) {
+            return null;
+        }
+        if ($this->ordenMontada?->getKey() === $this->ordenId) {
+            return $this->ordenMontada;
+        }
+
+        return app(PersistentMiddleware::class)->getResolvedRouteModel(OrdenTrabajo::class, $this->ordenId)
+            ?? OrdenTrabajo::find($this->ordenId);
+    }
+
     // ───────────── Cliente / Vehículo ─────────────
 
     #[Computed]
@@ -188,7 +218,12 @@ class Formulario extends Component
 
     public function seleccionarCliente(int $id, ?int $vehiculoId = null): void
     {
-        $cliente = Cliente::with('vehiculos')->findOrFail($id);
+        $cliente = Cliente::with('vehiculos')->find($id);
+        if (! $cliente) {
+            $this->addError('cliente_id', __('errores.cliente_inexistente'));
+
+            return;
+        }
         $this->cliente_id = $cliente->id;
 
         // Si se buscó por placa, seleccionar ese vehículo; si tiene uno solo, también.
@@ -364,7 +399,13 @@ class Formulario extends Component
 
     public function agregarServicio(int $id): void
     {
-        $s = Servicio::where('activo', true)->findOrFail($id);
+        $s = Servicio::where('activo', true)->find($id);
+        if (! $s) {
+            $this->addError('items', __('errores.servicio_inexistente'));
+
+            return;
+        }
+        $this->resetErrorBag('items');
         $this->items[] = [
             'tipo' => 'servicio_fijo', 'servicio_id' => $s->id, 'descripcion' => $s->nombre,
             'cantidad' => '1', 'precio_unitario' => (string) $s->precio_referencial,
@@ -472,6 +513,12 @@ class Formulario extends Component
 
     public function guardar()
     {
+        if ($this->ordenId && ! $this->orden) {
+            $this->avisarInexistente('errores.orden_inexistente');
+
+            return null;
+        }
+
         $this->validate(null, [
             'estado.in' => 'Ese cambio de estado no está permitido desde el estado actual de la orden.',
         ]);
@@ -481,7 +528,8 @@ class Formulario extends Component
         $estadoAnterior = $this->orden?->getRawOriginal('estado');
 
         $orden = DB::transaction(function () use ($asesorId, $estadoAnterior) {
-            $cliente = Cliente::with('empresaColaboradora')->findOrFail($this->cliente_id);
+            $cliente = Cliente::with('empresaColaboradora')->find($this->cliente_id)
+                ?? throw ValidationException::withMessages(['cliente_id' => __('errores.cliente_inexistente')]);
 
             $items = collect($this->items)->map(fn ($i) => [
                 'tipo' => $i['tipo'],
@@ -551,6 +599,7 @@ class Formulario extends Component
         }
 
         return view('livewire.ordenes.formulario', [
+            'orden' => $this->orden,
             'servicios' => Catalogos::servicios(),
             'tecnicos' => $tecnicos,
             'sedes' => Catalogos::sedesActivas(),

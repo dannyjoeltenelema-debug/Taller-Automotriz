@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Sistema;
 
+use App\Livewire\Concerns\AvisaRegistroInexistente;
 use App\Models\Auditoria;
 use App\Models\User;
 use Illuminate\Support\Carbon;
@@ -19,7 +20,7 @@ use Livewire\WithPagination;
 #[Title('Sesiones activas')]
 class Sesiones extends Component
 {
-    use SoloSuperadmin, WithPagination;
+    use AvisaRegistroInexistente, SoloSuperadmin, WithPagination;
 
     public ?string $cerrandoId = null;
 
@@ -40,7 +41,11 @@ class Sesiones extends Component
 
     public function cerrar(): void
     {
-        abort_unless($this->disponible(), 404);
+        if (! $this->disponible()) {
+            $this->avisarInexistente('errores.sesiones_no_disponibles');
+
+            return;
+        }
         $id = $this->cerrandoId;
         $this->cerrandoId = null;
 

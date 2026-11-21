@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Empleados;
 
+use App\Livewire\Concerns\AvisaRegistroInexistente;
 use App\Models\Empleado;
 use App\Models\User;
 use App\Rules\CedulaRucEcuador;
@@ -23,7 +24,7 @@ use Livewire\WithPagination;
 #[Title('Empleados')]
 class Listado extends Component
 {
-    use WithPagination;
+    use AvisaRegistroInexistente, WithPagination;
 
     public string $filtroCargo = '';
 
@@ -62,7 +63,12 @@ class Listado extends Component
 
     public function editar(int $id): void
     {
-        $e = Empleado::findOrFail($id);
+        $e = Empleado::find($id);
+        if (! $e) {
+            $this->avisarInexistente();
+
+            return;
+        }
         $this->resetValidation();
         $this->editandoId = $e->id;
         $this->form = $e->only(['nombres', 'apellidos', 'cedula', 'telefono', 'cargo', 'especialidad', 'sede_id', 'activo']);

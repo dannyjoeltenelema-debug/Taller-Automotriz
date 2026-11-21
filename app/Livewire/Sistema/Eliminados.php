@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Sistema;
 
+use App\Livewire\Concerns\AvisaRegistroInexistente;
 use App\Models\EmpresaColaboradora;
 use App\Services\GestorConvenios;
 use Livewire\Attributes\Layout;
@@ -17,7 +18,7 @@ use Livewire\WithPagination;
 #[Title('Registros eliminados')]
 class Eliminados extends Component
 {
-    use SoloSuperadmin, WithPagination;
+    use AvisaRegistroInexistente, SoloSuperadmin, WithPagination;
 
     public ?int $restaurandoId = null;
 
@@ -28,7 +29,13 @@ class Eliminados extends Component
 
     public function restaurar(GestorConvenios $gestor): void
     {
-        $convenio = EmpresaColaboradora::onlyTrashed()->findOrFail($this->restaurandoId);
+        $convenio = EmpresaColaboradora::onlyTrashed()->find($this->restaurandoId);
+        if (! $convenio) {
+            $this->restaurandoId = null;
+            $this->avisarInexistente();
+
+            return;
+        }
         $gestor->restaurar($convenio);
         $this->restaurandoId = null;
 

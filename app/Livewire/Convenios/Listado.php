@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Convenios;
 
+use App\Livewire\Concerns\AvisaRegistroInexistente;
 use App\Models\EmpresaColaboradora;
 use App\Rules\CedulaRucEcuador;
 use App\Services\GestorConvenios;
@@ -17,7 +18,7 @@ use Livewire\WithPagination;
 #[Title('Empresas colaboradoras')]
 class Listado extends Component
 {
-    use WithPagination;
+    use AvisaRegistroInexistente, WithPagination;
 
     public bool $modal = false;
 
@@ -45,7 +46,12 @@ class Listado extends Component
 
     public function editar(int $id): void
     {
-        $e = EmpresaColaboradora::findOrFail($id);
+        $e = EmpresaColaboradora::find($id);
+        if (! $e) {
+            $this->avisarInexistente();
+
+            return;
+        }
         $this->resetValidation();
         $this->editandoId = $e->id;
         $this->nombre = $e->nombre;
@@ -120,7 +126,13 @@ class Listado extends Component
 
     public function eliminar(GestorConvenios $gestor): void
     {
-        $convenio = EmpresaColaboradora::findOrFail($this->eliminandoId);
+        $convenio = EmpresaColaboradora::find($this->eliminandoId);
+        if (! $convenio) {
+            $this->eliminandoId = null;
+            $this->avisarInexistente();
+
+            return;
+        }
         $n = $gestor->eliminar($convenio);
         $this->eliminandoId = null;
 
@@ -129,12 +141,19 @@ class Listado extends Component
 
     public function render()
     {
+        // Modal de eliminar: cuántos clientes quedarán en "No aplica". Si otro usuario lo eliminó mientras
+        // el modal estaba abierto, se cierra con un aviso (antes: findOrFail → 404 en cada render).
+        $porEliminar = $this->eliminandoId
+            ? EmpresaColaboradora::withCount('clientes')->find($this->eliminandoId, ['id', 'nombre'])
+            : null;
+        if ($this->eliminandoId && ! $porEliminar) {
+            $this->eliminandoId = null;
+            $this->avisarInexistente();
+        }
+
         return view('livewire.convenios.listado', [
             'empresas' => EmpresaColaboradora::withCount('clientes')->orderBy('nombre')->paginate(config('taller.paginacion.convenios')),
-            // Modal de eliminar: cuántos clientes quedarán en "No aplica".
-            'porEliminar' => $this->eliminandoId
-                ? EmpresaColaboradora::withCount('clientes')->findOrFail($this->eliminandoId, ['id', 'nombre'])
-                : null,
+            'porEliminar' => $porEliminar,
         ]);
     }
 }
