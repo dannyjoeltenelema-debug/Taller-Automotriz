@@ -2,7 +2,7 @@
 
 > Documento de referencia para personas y agentes (Claude Code) que trabajan en el proyecto.
 > Explica **qué hace cada parte**, cómo se conectan y qué reglas no se rompen.
-> Actualizado: **2026-11-21** · Verificado contra la rama `feature/empresas-colaboradoras`, commit `HASH_FINAL`.
+> Actualizado: **2026-11-21** · Verificado contra la rama `feature/empresas-colaboradoras`, commit `27f4ec3` (último commit de código; el siguiente solo agrega el reporte).
 > Entrega comprometida: **11 de diciembre de 2026**.
 > Fuente original: documento de traspaso del 2026-11-20. Lo que se verificó contra el código ya no es supuesto; lo que sigue abierto está en §15.
 
