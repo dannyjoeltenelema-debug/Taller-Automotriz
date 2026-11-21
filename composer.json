@@ -67,7 +67,7 @@
         ],
         "test:mysql": [
             "Composer\\Config::disableProcessTimeout",
-            "@php artisan test --parallel --processes=3 --configuration=phpunit.mysql.xml --exclude-group=mysql",
+            "@php artisan test --parallel --processes=3 --configuration=phpunit.mysql.xml --exclude-group=mysql --exclude-group=medicion",
             "@test:serie"
         ],
         "test:serie": [

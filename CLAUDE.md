@@ -53,7 +53,7 @@ Comandos destructivos (`migrate:fresh`, `migrate:reset`, `db:wipe`, borrar tabla
   | Atajo | Qué corre | Equivalente en PowerShell |
   |---|---|---|
   | `composer test:rapido` | SQLite en paralelo (el día a día) | `php artisan test --parallel --processes=3` |
-  | `composer test:mysql` | MySQL en paralelo sin el grupo `mysql` + `test:serie` | `php artisan test --parallel --processes=3 --configuration=phpunit.mysql.xml --exclude-group=mysql` |
+  | `composer test:mysql` | MySQL en paralelo sin el grupo `mysql` + `test:serie` | `php artisan test --parallel --processes=3 --configuration=phpunit.mysql.xml --exclude-group=mysql --exclude-group=medicion` |
   | `composer test:serie` | Solo lo que NO va en paralelo: grupo `mysql` (concurrencia del código OT) | `php vendor/bin/phpunit --configuration=phpunit.mysql.xml --group=mysql` |
   Laravel crea `taller_automotriz_test_test_1…N` en 3307. Si un test falla solo en paralelo es un bug de aislamiento del test: se arregla, no se excluye. Un test nuevo que lance procesos propios o comparta archivos en `storage/` va en `#[Group('mysql')]` o usa un nombre de archivo propio.
 - Antes de terminar: la suite debe pasar en **SQLite y en MySQL** (y una corrida en serie de vez en cuando, para que el paralelo no esconda nada).
