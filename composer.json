@@ -60,6 +60,19 @@
         "dev": [
             "Composer\\Config::disableProcessTimeout",
             "npx concurrently -c \"#93c5fd,#c4b5fd,#fb7185,#fdba74\" \"php artisan serve\" \"php artisan queue:listen --tries=1\" \"php artisan pail --timeout=0\" \"npm run dev\" --names=server,queue,logs,vite"
+        ],
+        "test:rapido": [
+            "Composer\\Config::disableProcessTimeout",
+            "@php artisan test --parallel --processes=3"
+        ],
+        "test:mysql": [
+            "Composer\\Config::disableProcessTimeout",
+            "@php artisan test --parallel --processes=3 --configuration=phpunit.mysql.xml --exclude-group=mysql",
+            "@test:serie"
+        ],
+        "test:serie": [
+            "Composer\\Config::disableProcessTimeout",
+            "@php vendor/bin/phpunit --configuration=phpunit.mysql.xml --group=mysql"
         ]
     },
     "extra": {
