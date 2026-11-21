@@ -4,10 +4,12 @@ namespace Tests\Feature;
 
 use App\Livewire\Ordenes\Formulario;
 use App\Livewire\Publico\Inicio;
+use App\Models\ChecklistItem;
 use App\Models\Cita;
 use App\Models\Cliente;
 use App\Models\Empleado;
 use App\Models\Empresa;
+use App\Models\EmpresaColaboradora;
 use App\Models\Modelo;
 use App\Models\OrdenTrabajo;
 use App\Models\Sede;
@@ -16,6 +18,7 @@ use App\Models\User;
 use App\Models\Vehiculo;
 use App\Support\Catalogos;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Once;
 use Livewire\Livewire;
@@ -238,6 +241,47 @@ class RendimientoConsultasTest extends TestCase
         $sede->update(['activa' => false]);
         $this->assertFalse(Catalogos::sedesActivas()->contains('id', $sede->id));
         $this->assertTrue(Catalogos::sedes()->contains('id', $sede->id));
+    }
+
+    /** Convenios, checklist y técnicos: cada cambio borra la clave compartida (no solo el memo del request). */
+    public function test_cada_catalogo_invalida_la_clave_compartida(): void
+    {
+        $fresco = function (callable $leer) {
+            $this->app->forgetScopedInstances(); // memo limpio: se lee de la caché compartida
+
+            return $leer();
+        };
+        $caliente = function () {
+            $this->app->forgetScopedInstances();
+            Catalogos::servicios();
+            $this->assertTrue(Cache::has(Catalogos::CLAVE));
+        };
+
+        $caliente();
+        $c = EmpresaColaboradora::create(['nombre' => 'Convenio caché', 'porcentaje_descuento' => 3]);
+        $this->assertFalse(Cache::has(Catalogos::CLAVE));
+        $this->assertTrue($fresco(fn () => Catalogos::convenios()->contains('id', $c->id)));
+
+        $caliente();
+        $c->update(['porcentaje_descuento' => 9]);
+        $this->assertSame(9.0, (float) $fresco(fn () => Catalogos::convenios()->firstWhere('id', $c->id)->porcentaje_descuento));
+
+        $caliente();
+        $c->delete();
+        $this->assertFalse($fresco(fn () => Catalogos::convenios()->contains('id', $c->id)));
+
+        $caliente();
+        $c->restore();
+        $this->assertTrue($fresco(fn () => Catalogos::convenios()->contains('id', $c->id)));
+
+        $caliente();
+        $item = ChecklistItem::create(['nombre' => 'Ítem caché', 'orden' => 99]);
+        $this->assertTrue($fresco(fn () => Catalogos::checklist()->contains('id', $item->id)));
+
+        $caliente();
+        $tecnico = Empleado::tecnicosActivos()->firstOrFail();
+        $tecnico->update(['activo' => false]);
+        $this->assertFalse($fresco(fn () => Catalogos::tecnicos()->contains('id', $tecnico->id)));
     }
 
     public function test_la_cache_tambien_se_invalida_dentro_de_transacciones_y_en_requests_siguientes(): void
