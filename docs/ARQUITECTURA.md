@@ -2,7 +2,7 @@
 
 > Documento de referencia para personas y agentes (Claude Code) que trabajan en el proyecto.
 > Explica **qué hace cada parte**, cómo se conectan y qué reglas no se rompen.
-> Actualizado: **2026-11-21** · Verificado contra la rama `feature/empresas-colaboradoras`, commit `27f4ec3` (último commit de código; el siguiente solo agrega el reporte).
+> Actualizado: **2026-11-21** · Verificado contra la rama `feature/convenios-limpieza`, commit `2aa6f29` (último commit de código; los siguientes solo agregan documentación y el reporte).
 > Entrega comprometida: **11 de diciembre de 2026**.
 > Fuente original: documento de traspaso del 2026-11-20. Lo que se verificó contra el código ya no es supuesto; lo que sigue abierto está en §15.
 
@@ -110,6 +110,7 @@ Un usuario puede estar **bloqueado** (`users.bloqueado_at`): no puede iniciar se
 | Sesiones / caché | `SESSION_DRIVER=database`, `CACHE_STORE=database` |
 | Zona horaria / idioma | `America/Guayaquil` / `es` |
 | OPcache (Apache) | Activo con valores de desarrollo desde el 2026-11-21; producción aparte. Ver `docs/RENDIMIENTO_PHP.md` |
+| MySQL (`my.ini`) | `C:\laragon\bin\mysql\mysql-8.4.3-winx64\my.ini` (el único que lee el `mysqld` de Laragon). Recomendado en desarrollo: `innodb_buffer_pool_size=1G` en `[mysqld]` (aplicado el 2026-11-21; antes 128 MB). Cambiarlo exige reiniciar MySQL desde Laragon. No usar `SET PERSIST` (crea `mysqld-auto.cnf`, una segunda fuente de configuración) |
 
 Trampa conocida: variables de entorno "fantasma" (`DB_*`, `APP_KEY`) de otro proyecto pueden pisar el `.env`. Revisar con `Get-ChildItem Env:` y limpiar con `Remove-Item Env:DB_*,Env:APP_KEY`.
 
@@ -357,6 +358,7 @@ erDiagram
 | `inventarios` | UNIQUE `(producto_id, sede_id)` | Stock por sede |
 | `movimientos_inventario` | `(producto_id, sede_id, created_at)` | Kardex |
 | `users` | UNIQUE `cedula` | Login |
+| `empresas_colaboradoras` | UNIQUE `ruc`, UNIQUE `nombre_normalizado` | Sin convenios repetidos (incluye eliminadas) |
 | `auditorias` | `(auditable_type, auditable_id)`, `(user_id, created_at)`, `created_at` | Historial de un registro, filtros por usuario y fecha |
 
 No hay índice compuesto `(sede_id, estado)` en OT: el listado no filtra por sede (ver §15, filtrado por sede).
@@ -372,6 +374,7 @@ No hay índice compuesto `(sede_id, estado)` en OT: el listado no filtra por sed
 | `2026_11_23_000003_add_bloqueado_at_to_users_table` | Bloqueo de acceso |
 | `2026_11_23_000004_add_iva_porcentaje_to_ordenes_trabajo_table` | IVA histórico (rellenado con el % vigente) |
 | `2026_11_24_000001_insertar_empresas_colaboradoras_iniciales` | **Migración de datos**: crea las 13 empresas colaboradoras reales con 0 % (ver §7.6) |
+| `2026_11_25_000001_add_nombre_normalizado_to_empresas_colaboradoras` | `nombre_normalizado` NOT NULL + UNIQUE (ver §7.6). Antes de cualquier ALTER verifica duplicados y, si los hay, se detiene listándolos (no fusiona ni borra). `down()`: quita índice y columna |
 
 ### 7.6 Datos iniciales que vienen de migraciones (no de seeders)
 
@@ -382,7 +385,10 @@ Las 13 empresas colaboradoras reales (Avianca, Colegio Fernandez Madrid, ALAMBRE
 - `up()`: compara por nombre con TRIM y sin distinguir mayúsculas, **incluidas las eliminadas** (soft delete). Si existe, no la toca (ni porcentaje, ni restaura). Si no, la inserta. Al final invalida la caché de catálogos (el insert por query builder no dispara eventos).
 - `down()`: borra solo las que siguen intactas (0 %, sin RUC/contacto/teléfono, sin clientes, sin eliminar, nunca editadas ni auditadas). Las demás se quedan y lo anota en el log.
 - Los seeders **no** crean empresas colaboradoras; `DemoOperacionSeeder` vincula clientes de demo a las reales **buscándolas por nombre** y no les cambia el porcentaje.
-- No hay índice UNIQUE en `empresas_colaboradoras.nombre` (ver §15).
+- **Nombre único normalizado** (desde `2026_11_25_000001`): columna `nombre_normalizado` con UNIQUE. La calcula **solo** `App\Support\NombreNormalizado::de()` (trim → espacios colapsados → sin tildes con `Str::ascii` → mayúsculas: `"  Colegio   Fernández Madrid "` → `COLEGIO FERNANDEZ MADRID`) en el evento `saving` del modelo. `nombre` se guarda como lo escribió el usuario, solo con trim y espacios colapsados (`NombreNormalizado::limpio()`). No es columna generada de MySQL, para que funcione igual en SQLite. No se muestra ni se audita.
+- **La unicidad incluye las eliminadas**: un nombre eliminado no se recrea, se restaura desde *Sistema > Registros eliminados* (la pantalla lo dice). Por eso restaurar nunca choca. La validación de la pantalla hace 1 consulta (`withTrashed`), y una carrera entre dos guardados (SQLSTATE 23000 sobre `nombre_normalizado`) se convierte en el mismo error de validación, sin 500.
+- Consecuencia: la migración de datos `2026_11_24_000001` inserta sin `nombre_normalizado`, así que solo funciona en su orden natural (antes de `2026_11_25_000001`). `migrate:fresh` y `migrate:rollback --step=2` + `migrate` están probados (`NombreNormalizadoMigracionTest`).
+- **Empresas de demo retiradas**: "Corporación Petroandina S.A." y "Cooperativa de Taxis Pichincha Unidos" no vienen en ningún seeder. En la BD de desarrollo se eliminaron (soft delete, 2026-11-21) con `GestorConvenios` y sus 3 clientes quedaron en "No aplica". En otras máquinas nunca existieron.
 
 ---
 
@@ -610,15 +616,15 @@ Reglas: sin degradados, sombras grandes, ilustraciones, emojis ni look "startup/
 
 ## 13. Pruebas y calidad
 
-- **Por defecto SQLite en memoria** (`phpunit.xml`): `php artisan test` → 126 tests.
-- **MySQL** (`phpunit.mysql.xml`, BD `taller_automotriz_test` en 3307): `php vendor/bin/phpunit --configuration=phpunit.mysql.xml` → 127 tests (incluye el grupo `mysql`: concurrencia real del código OT).
+- **Por defecto SQLite en memoria** (`phpunit.xml`): `php artisan test` → 141 tests.
+- **MySQL** (`phpunit.mysql.xml`, BD `taller_automotriz_test` en 3307): `php vendor/bin/phpunit --configuration=phpunit.mysql.xml` → 142 tests (incluye el grupo `mysql`: concurrencia real del código OT).
 - **En paralelo** (paratest, 3 procesos: lo más rápido medido en esta máquina de 4 núcleos con MySQL local):
   - `composer test:rapido` → SQLite en paralelo (~25 s frente a ~50 s en serie).
   - `composer test:mysql` → MySQL en paralelo sin el grupo `mysql` (Laravel crea `taller_automotriz_test_test_1…3`) y luego `test:serie`.
   - `composer test:serie` → solo el grupo `mysql` (concurrencia del código OT: lanza sus propios procesos y no debe competir con otros).
   - Equivalentes: `php artisan test --parallel --processes=3` / `php artisan test --parallel --processes=3 --configuration=phpunit.mysql.xml --exclude-group=mysql --exclude-group=medicion` / `php vendor/bin/phpunit --configuration=phpunit.mysql.xml --group=mysql`. Alternativa con variables: `$env:DB_CONNECTION="mysql"; $env:DB_PORT="3307"; $env:DB_DATABASE="taller_automotriz_test"; php artisan test`.
 - **Medición** (grupo `medicion`, fuera de la suite): `php vendor/bin/phpunit --group=medicion`.
-- Suites nuevas: `EmpresasColaboradorasInicialesTest` (migración de datos: 13, sin duplicar, respeta cambios y eliminadas, `down()` conservador), `RegistroRapidoConvenioTest` (selector, validación, cliente existente, descuento en la OT, consultas).
+- Suites nuevas: `ConveniosNombreUnicoTest` (variantes de mayúsculas/tildes/espacios, editar, eliminadas, restaurar, índice, carrera), `NombreNormalizadoMigracionTest` (`DatabaseMigrations`: BD nueva, rollback y migración detenida por duplicados), `EmpresasColaboradorasInicialesTest` (migración de datos: 13, sin duplicar, respeta cambios y eliminadas, `down()` conservador), `RegistroRapidoConvenioTest` (selector, validación, cliente existente, descuento en la OT, consultas).
 - Suites relevantes: `HumoRutasTest` (todas las rutas GET × invitado/sin rol/admin/superadmin), `MontajeComponentesTest` (cada componente con su rol + acciones), `NavegacionTest`, `RendimientoConsultasTest`, `AuditoriaTest`, `SistemaTest`, `ConveniosEliminarTest`, `BugsVerificacionTest`, `ConcurrenciaCodigoOtTest`, `TallerOrdenesTest`, `TallerModulosTest`, auth y settings, `MovimientoCssTest`.
 - Toda funcionalidad nueva lleva un test Feature del camino feliz y uno de validación. Antes de un PR: ambas suites en verde.
 
@@ -685,9 +691,9 @@ gitGraph
 | 11 | Textos en `lang/es` | Las vistas tienen los textos en Blade | Pendiente (fuera de alcance de esta sesión) |
 | 12 | Otros módulos con `activo` | Empleados, vehículos, servicios, checklist, sedes | Pendiente de decidir (ver reporte) |
 | 13 | Filtrado por sede | Los listados muestran todas las sedes | Pendiente: definir si el admin ve solo su sede |
-| 14 | Nombre de empresa colaboradora único | Sin índice UNIQUE en `nombre` (con soft delete complicaría recrear una eliminada) | Pendiente. Propuesta: validación `Rule::unique(...)->whereNull('deleted_at')` en la pantalla + columna generada `nombre_normalizado` (LOWER/TRIM) con UNIQUE `(nombre_normalizado, deleted_at)` si se quiere a nivel de BD |
+| 14 | Nombre de empresa colaboradora único | — | **Resuelto** (§7.6): `nombre_normalizado` UNIQUE, incluye eliminadas |
 | 15 | Porcentajes reales de convenio | Las 13 empresas nacen en 0 % | **Abierto (negocio)**: el admin los define en *Empresas colaboradoras* |
-| 16 | Empresas de demo en BD de desarrollo | "Corporación Petroandina S.A." (10 %) y "Cooperativa de Taxis Pichincha Unidos" (15 %) siguen ahí con 3 clientes de demo | El admin decide si las elimina desde la pantalla |
+| 16 | Empresas de demo en BD de desarrollo | — | **Resuelto**: eliminadas (soft delete) el 2026-11-21, restaurables desde Sistema |
 | 17 | CSS de Flux en el bundle del panel | `app.css` importa `flux.css` y escanea los stubs de Flux (338 KB, 40 KB gzip) aunque el panel no usa Flux | Pendiente: separar un bundle para "Mi perfil"/auth y probarlo en el navegador |
 
 ---
