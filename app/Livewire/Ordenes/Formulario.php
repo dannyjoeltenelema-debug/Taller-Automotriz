@@ -41,6 +41,9 @@ class Formulario extends Component
 
     public array $nuevo = [];
 
+    /** Cliente ya registrado con el documento escrito en el alta rápida (se le agrega el vehículo; su convenio no se toca). */
+    public ?int $clienteExistenteId = null;
+
     // Ingreso
     public ?int $sede_id = null;
 
@@ -145,6 +148,7 @@ class Formulario extends Component
             'direccion' => '', 'empresa_colaboradora_id' => '',
             'placa' => '', 'marca' => '', 'modelo' => '', 'anio' => '', 'color' => '', 'tipo_combustible' => 'gasolina',
         ];
+        $this->clienteExistenteId = null;
     }
 
     // ───────────── Cliente / Vehículo ─────────────
@@ -215,6 +219,7 @@ class Formulario extends Component
             if (ctype_digit($t)) {
                 $this->nuevo['numero_documento'] = $t;
                 $this->nuevo['tipo_documento'] = strlen($t) === 13 ? 'ruc' : 'cedula';
+                $this->updatedNuevoNumeroDocumento();
             } elseif (Placa::pareceValida($t)) {
                 $this->nuevo['placa'] = Placa::formatear($t);
             } else {
@@ -222,6 +227,29 @@ class Formulario extends Component
             }
         }
         $this->modalAlta = true;
+    }
+
+    /** Al salir del campo documento (wire:model.blur): ¿ya existe ese cliente? Usa el índice UNIQUE. */
+    public function updatedNuevoNumeroDocumento(): void
+    {
+        $doc = trim((string) ($this->nuevo['numero_documento'] ?? ''));
+        $this->clienteExistenteId = $doc !== '' ? Cliente::where('numero_documento', $doc)->value('id') : null;
+        unset($this->clienteExistente);
+    }
+
+    /** Cliente existente con su convenio (el convenio sale de la caché de catálogos: 1 sola consulta). */
+    #[Computed]
+    public function clienteExistente(): ?Cliente
+    {
+        if (! $this->clienteExistenteId || $this->altaSoloVehiculo) {
+            return null;
+        }
+        $cliente = Cliente::find($this->clienteExistenteId, ['id', 'nombres', 'numero_documento', 'empresa_colaboradora_id']);
+        $cliente?->setRelation('empresaColaboradora', $cliente->empresa_colaboradora_id
+            ? Catalogos::convenios()->firstWhere('id', $cliente->empresa_colaboradora_id)
+            : null);
+
+        return $cliente;
     }
 
     public function updatedNuevoMarca(): void
@@ -238,6 +266,10 @@ class Formulario extends Component
     public function guardarAlta(): void
     {
         $this->nuevo['placa'] = Placa::normalizar($this->nuevo['placa']);
+        if (! $this->altaSoloVehiculo) {
+            $this->updatedNuevoNumeroDocumento(); // se re-verifica al guardar (el documento pudo cambiar)
+        }
+        $usarExistente = ! $this->altaSoloVehiculo && $this->clienteExistenteId;
 
         $reglas = [
             'nuevo.placa' => ['required', new PlacaEcuador, Rule::unique('vehiculos', 'placa')],
@@ -247,7 +279,7 @@ class Formulario extends Component
             'nuevo.color' => ['required', 'string', 'max:40'],
             'nuevo.tipo_combustible' => ['required', Rule::in(array_keys(Vehiculo::COMBUSTIBLES))],
         ];
-        if (! $this->altaSoloVehiculo) {
+        if (! $this->altaSoloVehiculo && ! $usarExistente) {
             $reglas += [
                 'nuevo.tipo_documento' => ['required', Rule::in(array_keys(Cliente::TIPOS_DOCUMENTO))],
                 'nuevo.numero_documento' => array_filter([
@@ -270,9 +302,9 @@ class Formulario extends Component
             'nuevo.telefono' => 'teléfono', 'nuevo.email' => 'correo',
         ]);
 
-        DB::transaction(function () {
-            $clienteId = $this->cliente_id;
-            if (! $this->altaSoloVehiculo) {
+        DB::transaction(function () use ($usarExistente) {
+            $clienteId = $usarExistente ? $this->clienteExistenteId : $this->cliente_id;
+            if (! $this->altaSoloVehiculo && ! $usarExistente) {
                 $clienteId = Cliente::create([
                     'tipo_documento' => $this->nuevo['tipo_documento'],
                     'numero_documento' => trim($this->nuevo['numero_documento']),

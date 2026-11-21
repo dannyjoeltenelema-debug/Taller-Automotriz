@@ -39,6 +39,14 @@ class Listado extends Component
 
     public $empresa_colaboradora_id = '';
 
+    /** ?editar=ID abre el modal de edición (enlace desde el registro rápido de la OT). */
+    public function mount(): void
+    {
+        if ($id = request()->integer('editar')) {
+            $this->editar($id);
+        }
+    }
+
     public function updatedBuscar(): void
     {
         $this->resetPage();

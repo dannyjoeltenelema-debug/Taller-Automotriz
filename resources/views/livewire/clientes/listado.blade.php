@@ -24,7 +24,7 @@
                         <td class="whitespace-nowrap"><span class="muted">{{ \App\Models\Cliente::TIPOS_DOCUMENTO[$c->tipo_documento] }}</span> {{ $c->numero_documento }}</td>
                         <td>{{ $c->telefono }}</td>
                         <td>{{ $c->email ?? '—' }}</td>
-                        <td>{{ $c->empresaColaboradora ? $c->empresaColaboradora->nombre.' ('.(float) $c->empresaColaboradora->porcentaje_descuento.'%)' : 'No aplica' }}</td>
+                        <td>{{ $c->empresaColaboradora ? $c->empresaColaboradora->nombre.' ('.(float) $c->empresaColaboradora->porcentaje_descuento.'%)' : __('convenios.no_aplica') }}</td>
                         <td>
                             @foreach ($c->vehiculos as $v)
                                 <a wire:key="cli-{{ $c->id }}-veh-{{ $v->id }}" href="{{ route('vehiculos.show', $v) }}" wire:navigate class="link placa">{{ $v->placa_formateada }}</a>@if(! $loop->last), @endif
@@ -62,14 +62,7 @@
                     <x-campo label="Teléfono WhatsApp" :req="true" error="telefono"><input class="inp" wire:model="telefono" placeholder="09XXXXXXXX"></x-campo>
                     <x-campo label="Correo" error="email"><input type="email" class="inp" wire:model="email"></x-campo>
                     <x-campo label="Dirección" error="direccion"><input class="inp" wire:model="direccion"></x-campo>
-                    <x-campo label="Empresa colaboradora / Descuento" error="empresa_colaboradora_id" class="sm:col-span-2">
-                        <select class="inp" wire:model="empresa_colaboradora_id">
-                            <option value="">No aplica</option>
-                            @foreach ($convenios as $cv)
-                                <option value="{{ $cv->id }}" wire:key="conv-{{ $cv->id }}">{{ $cv->nombre }} ({{ (float) $cv->porcentaje_descuento }}%)</option>
-                            @endforeach
-                        </select>
-                    </x-campo>
+                    <x-selector-convenio model="empresa_colaboradora_id" :convenios="$convenios" class="sm:col-span-2" />
                 </div>
                 <div class="modal-foot">
                     <span class="muted text-[12px] mr-auto" wire:dirty>Cambios sin guardar</span>

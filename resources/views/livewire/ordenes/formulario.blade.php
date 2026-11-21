@@ -312,42 +312,47 @@
                     <button type="button" wire:click="$set('modalAlta', false)" aria-label="Cerrar">✕</button>
                 </div>
                 <div class="p-4 space-y-4">
-                    @unless ($altaSoloVehiculo)
+                    @if ($altaSoloVehiculo)
+                        @if ($cli)
+                            <div class="grid sm:grid-cols-2 gap-3">
+                                <x-selector-convenio :cliente="$cli" class="sm:col-span-2" />
+                            </div>
+                        @endif
+                    @else
+                        @php $existente = $this->clienteExistente; @endphp
                         <fieldset>
                             <legend class="font-semibold mb-2">Cliente</legend>
                             <div class="grid sm:grid-cols-2 gap-3">
-                                <x-campo label="Nombre / Razón social" :req="true" error="nuevo.nombres" class="sm:col-span-2">
-                                    <input class="inp" wire:model="nuevo.nombres">
-                                </x-campo>
-                                <x-campo label="Documento" :req="true" error="nuevo.numero_documento">
+                                <x-campo label="Documento" :req="true" error="nuevo.numero_documento" class="sm:col-span-2">
                                     <div class="flex gap-1">
                                         <select class="inp w-28" wire:model.live="nuevo.tipo_documento">
                                             @foreach (\App\Models\Cliente::TIPOS_DOCUMENTO as $k => $v) <option value="{{ $k }}" wire:key="opt-{{ $k }}">{{ $v }}</option> @endforeach
                                         </select>
-                                        <input class="inp" wire:model="nuevo.numero_documento" inputmode="numeric"
+                                        <input class="inp" wire:model.blur="nuevo.numero_documento" inputmode="numeric"
                                                placeholder="{{ $nuevo['tipo_documento'] === 'ruc' ? '13 dígitos' : ($nuevo['tipo_documento'] === 'cedula' ? '10 dígitos' : '') }}">
                                     </div>
                                 </x-campo>
-                                <x-campo label="Teléfono WhatsApp" :req="true" error="nuevo.telefono">
-                                    <input class="inp" wire:model="nuevo.telefono" inputmode="tel" placeholder="09XXXXXXXX">
-                                </x-campo>
-                                <x-campo label="Correo (opcional)" error="nuevo.email">
-                                    <input type="email" class="inp" wire:model="nuevo.email">
-                                </x-campo>
-                                <x-campo label="Dirección (opcional)" error="nuevo.direccion">
-                                    <input class="inp" wire:model="nuevo.direccion">
-                                </x-campo>
-                                <x-campo label="Empresa colaboradora / Descuento" error="nuevo.empresa_colaboradora_id" class="sm:col-span-2">
-                                    <select class="inp" wire:model="nuevo.empresa_colaboradora_id">
-                                        <option value="">No aplica</option>
-                                        @foreach ($convenios as $cv)
-                                            <option value="{{ $cv->id }}" wire:key="conv-{{ $cv->id }}">{{ $cv->nombre }} ({{ rtrim(rtrim($cv->porcentaje_descuento, '0'), '.') }}%)</option>
-                                        @endforeach
-                                    </select>
-                                </x-campo>
+                                @if ($existente)
+                                    <div class="sm:col-span-2 text-[12.5px] anim-aparece" wire:key="cliente-existente-{{ $existente->id }}">{{ __('convenios.cliente_existente', ['nombre' => $existente->nombres]) }}</div>
+                                    <x-selector-convenio :cliente="$existente" class="sm:col-span-2" />
+                                @else
+                                    <x-campo label="Nombre / Razón social" :req="true" error="nuevo.nombres" class="sm:col-span-2">
+                                        <input class="inp" wire:model="nuevo.nombres">
+                                    </x-campo>
+                                    <x-campo label="Teléfono WhatsApp" :req="true" error="nuevo.telefono">
+                                        <input class="inp" wire:model="nuevo.telefono" inputmode="tel" placeholder="09XXXXXXXX">
+                                    </x-campo>
+                                    <x-campo label="Correo (opcional)" error="nuevo.email">
+                                        <input type="email" class="inp" wire:model="nuevo.email">
+                                    </x-campo>
+                                    <x-campo label="Dirección (opcional)" error="nuevo.direccion" class="sm:col-span-2">
+                                        <input class="inp" wire:model="nuevo.direccion">
+                                    </x-campo>
+                                    <x-selector-convenio model="nuevo.empresa_colaboradora_id" :convenios="$convenios" class="sm:col-span-2" />
+                                @endif
                             </div>
                         </fieldset>
-                    @endunless
+                    @endif
                     <fieldset>
                         <legend class="font-semibold mb-2">Vehículo</legend>
                         <div class="grid sm:grid-cols-3 gap-3">
