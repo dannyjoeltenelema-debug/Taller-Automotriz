@@ -178,6 +178,7 @@ final class RegistroErrores
         $esLivewire = $componente !== null || ($r && self::esPeticionLivewire($r));
         $user = Auth::hasUser() ? Auth::user() : null;
         $ahora = now();
+        [$archivo, $linea] = self::ubicacion($origen);
 
         $tipo = match (true) {
             $estado === 404 => 'http_404',
@@ -194,8 +195,8 @@ final class RegistroErrores
             'codigo_http' => $r ? $estado : null,
             'mensaje' => self::recortar(self::redactar(self::mensaje($origen, $estado)), (int) config('taller.errores.mensaje_max', 1000)),
             'clase_excepcion' => $origen::class,
-            'archivo' => self::relativo($origen->getFile()),
-            'linea' => $origen->getLine(),
+            'archivo' => $archivo,
+            'linea' => $linea,
             'traza' => self::traza($origen),
             'metodo' => $r ? $r->getMethod() : 'CLI',
             'url' => $r ? self::recortar(self::redactarUrl($pagina ?? $r->fullUrl()), 1000) : null,
@@ -240,6 +241,29 @@ final class RegistroErrores
             || $previa instanceof TokenMismatchException || $previa instanceof RecordsNotFoundException
             || $previa instanceof SuspiciousOperationException
         ) ? $previa : $e;
+    }
+
+    /**
+     * Dónde ocurrió: si la excepción nace en vendor (findOrFail, abort de un paquete), la primera línea
+     * del proyecto que llamó; es la que hay que mirar y la que distingue un error de otro.
+     *
+     * @return array{0: string, 1: int}
+     */
+    private static function ubicacion(Throwable $e): array
+    {
+        $archivo = self::relativo($e->getFile());
+        if (! str_starts_with($archivo, 'vendor/')) {
+            return [$archivo, $e->getLine()];
+        }
+        foreach ($e->getTrace() as $f) {
+            $rel = isset($f['file']) ? self::relativo($f['file']) : null;
+            // index.php/artisan son la entrada (no dicen nada) y tests/ es quien hizo la petición en una prueba.
+            if ($rel !== null && ! str_starts_with($rel, 'vendor/') && ! str_starts_with($rel, 'tests/') && ! in_array($rel, ['public/index.php', 'artisan'], true)) {
+                return [$rel, (int) ($f['line'] ?? 0)];
+            }
+        }
+
+        return [$archivo, $e->getLine()];
     }
 
     private static function mensaje(Throwable $e, int $estado): string

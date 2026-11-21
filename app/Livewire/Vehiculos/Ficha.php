@@ -8,6 +8,7 @@ use App\Support\Catalogos;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
+use Livewire\Mechanisms\PersistentMiddleware\PersistentMiddleware;
 
 #[Layout('components.layouts.panel')]
 class Ficha extends Component
@@ -30,7 +31,9 @@ class Ficha extends Component
     private function vehiculo(): ?Vehiculo
     {
         if (! $this->vehiculo) {
-            $this->vehiculo = Vehiculo::with(['modelo.marca', 'cliente'])->find($this->vehiculoId);
+            // En una petición de Livewire la ruta ya resolvió el vehículo (PersistentMiddleware): se reutiliza.
+            $this->vehiculo = (app(PersistentMiddleware::class)->getResolvedRouteModel(Vehiculo::class, $this->vehiculoId)
+                ?? Vehiculo::find($this->vehiculoId))?->loadMissing(['modelo.marca', 'cliente']);
             $this->vehiculo && Catalogos::asignarConvenios($this->vehiculo->cliente);
         }
 
