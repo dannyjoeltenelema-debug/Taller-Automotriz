@@ -48,8 +48,15 @@ Comandos destructivos (`migrate:fresh`, `migrate:reset`, `db:wipe`, borrar tabla
 - **Contra MySQL** (`phpunit.mysql.xml`, BD `taller_automotriz_test` en 3307; crearla si no existe):
   `php vendor/bin/phpunit --configuration=phpunit.mysql.xml`. Incluye el grupo `mysql` (concurrencia real del código OT con procesos en paralelo).
   Alternativa con variables de entorno (PowerShell): `$env:DB_CONNECTION="mysql"; $env:DB_PORT="3307"; $env:DB_DATABASE="taller_automotriz_test"; php artisan test` (no corre el grupo `mysql`; luego `Remove-Item Env:DB_*`).
-- **Medición por pantalla** (consultas, ms, KB): `php vendor/bin/phpunit --group=medicion` → `storage/app/medicion/*.md`.
-- Antes de terminar: la suite debe pasar en **SQLite y en MySQL**.
+- **Medición por pantalla** (consultas, ms, KB): `php vendor/bin/phpunit --group=medicion` → `storage/app/medicion/*.md` (medir con `$env:DEBUGBAR_ENABLED="false"`).
+- **En paralelo** (paratest, 3 procesos = lo más rápido en esta máquina de 4 núcleos):
+  | Atajo | Qué corre | Equivalente en PowerShell |
+  |---|---|---|
+  | `composer test:rapido` | SQLite en paralelo (el día a día) | `php artisan test --parallel --processes=3` |
+  | `composer test:mysql` | MySQL en paralelo sin el grupo `mysql` + `test:serie` | `php artisan test --parallel --processes=3 --configuration=phpunit.mysql.xml --exclude-group=mysql` |
+  | `composer test:serie` | Solo lo que NO va en paralelo: grupo `mysql` (concurrencia del código OT) | `php vendor/bin/phpunit --configuration=phpunit.mysql.xml --group=mysql` |
+  Laravel crea `taller_automotriz_test_test_1…N` en 3307. Si un test falla solo en paralelo es un bug de aislamiento del test: se arregla, no se excluye. Un test nuevo que lance procesos propios o comparta archivos en `storage/` va en `#[Group('mysql')]` o usa un nombre de archivo propio.
+- Antes de terminar: la suite debe pasar en **SQLite y en MySQL** (y una corrida en serie de vez en cuando, para que el paralelo no esconda nada).
 
 ---
 
@@ -115,6 +122,8 @@ Patrón: la ruta apunta a un componente Livewire de página; el componente valid
 
 - **Código OT `OT-YYYY-NNNN`**: solo vía `app/Services/GeneradorCodigoOT.php` (prefijo y relleno en `config/taller.php → codigo_ot`). Bloquea primero la fila de `empresa` y luego usa `lockForUpdate`. **No cambies ese orden** (resolvió deadlocks). Sin fila `empresa` lanza una excepción clara.
 - **Descuento**: solo vía `app/Services/CalculadorDescuento.php` (% de la empresa colaboradora del cliente; 0 si "No aplica").
+- **Empresas colaboradoras reales**: las 13 las crea la migración de datos `2026_11_24_000001_insertar_empresas_colaboradoras_iniciales` (0 %, una sola vez por BD, sin duplicar ni pisar cambios). **No se insertan en seeders**: si un seeder o test las necesita, las busca por nombre. Para agregar otra empresa "de fábrica", migración de datos nueva (nunca editar esa).
+- **Selector de convenio**: un solo componente, `<x-selector-convenio>` (Clientes y registro rápido de la OT), alimentado por `Catalogos::convenios()`; textos en `lang/es/convenios.php`. El registro rápido no cambia el convenio de un cliente existente: lo muestra de solo lectura con enlace a editarlo.
 - **IVA**: el vigente está en `empresa.iva_porcentaje`. **Cada OT guarda su `iva_porcentaje`** al crearse; al editarla y en su PDF se usa el guardado, nunca el actual. Nunca escribir `0.15` ni `15` en código.
 - **Dinero**: `decimal` en BD y cálculo exacto con `App\Support\Dinero` (BCMath; respaldo en centavos enteros). Nunca `float`.
 - **Estados de OT**: constantes en `OrdenTrabajo::ESTADOS`; las **transiciones permitidas** en `config/taller.php → ordenes.transiciones`. `entregado` y `cancelado` son finales: solo el superadmin reabre (queda auditado). Entregar con cobro pendiente pide confirmación. Usar `OrdenTrabajo::puedePasarA()` / `estadosElegibles()`.

@@ -2,7 +2,7 @@
 
 > Documento de referencia para personas y agentes (Claude Code) que trabajan en el proyecto.
 > Explica **qué hace cada parte**, cómo se conectan y qué reglas no se rompen.
-> Actualizado: **2026-11-20** · Verificado contra la rama `feature/panel-sistema`, commit `ae4e4df` (último commit de código; los commits posteriores solo agregan documentación).
+> Actualizado: **2026-11-21** · Verificado contra la rama `feature/empresas-colaboradoras`, commit `HASH_FINAL`.
 > Entrega comprometida: **11 de diciembre de 2026**.
 > Fuente original: documento de traspaso del 2026-11-20. Lo que se verificó contra el código ya no es supuesto; lo que sigue abierto está en §15.
 
@@ -93,6 +93,7 @@ Un usuario puede estar **bloqueado** (`users.bloqueado_at`): no puede iniciar se
 | barryvdh/laravel-dompdf | 3.1.2 (PDF de OT y de auditoría) |
 | simplesoftwareio/simple-qrcode | 4.2.0 (QR de vehículos) |
 | barryvdh/laravel-debugbar | 4.4.5 (solo `require-dev`) |
+| brianium/paratest | 7.8.6 (solo `require-dev`; tests en paralelo) |
 | MySQL | 8.4.3 |
 | CSS | Tailwind 4 (plano) |
 
@@ -108,6 +109,7 @@ Un usuario puede estar **bloqueado** (`users.bloqueado_at`): no puede iniciar se
 | MySQL | puerto **3307**. BD `taller_automotriz` (desarrollo) y `taller_automotriz_test` (tests en MySQL) |
 | Sesiones / caché | `SESSION_DRIVER=database`, `CACHE_STORE=database` |
 | Zona horaria / idioma | `America/Guayaquil` / `es` |
+| OPcache (Apache) | Activo con valores de desarrollo desde el 2026-11-21; producción aparte. Ver `docs/RENDIMIENTO_PHP.md` |
 
 Trampa conocida: variables de entorno "fantasma" (`DB_*`, `APP_KEY`) de otro proyecto pueden pisar el `.env`. Revisar con `Get-ChildItem Env:` y limpiar con `Remove-Item Env:DB_*,Env:APP_KEY`.
 
@@ -187,6 +189,7 @@ resources/
   css/panel.css       Componentes del panel (alias --c-* de la paleta)
   css/movimiento.css  Utilidades de animación (únicas, reutilizadas)
   js/app.js           Componentes Alpine: indicadorNav, toasts, cerrarSesion; resaltado de fila nueva
+  views/components/selector-convenio.blade.php  Select "Empresa colaboradora" (único; Clientes y registro rápido de la OT)
   views/components/layouts/
     panel.blade.php   Layout del panel: marco persistente @persist('marco-panel') = cabecera + menú
     app.blade.php     Layout por defecto (Mi perfil): envuelve el del panel
@@ -208,10 +211,10 @@ routes/
   inventario.php      ⚠ ZONA DEL SEGUNDO DEV (hoy vacío)
 
 database/
-  migrations/         2026_11_20_1000xx_* (esquema base) + 2026_11_21/22/23_* (ver §7.5)
+  migrations/         2026_11_20_1000xx_* (esquema base) + 2026_11_21/22/23/24_* (ver §7.5; la del 24 es de DATOS)
   seeders/            RolesSeeder, OrganizacionSeeder, CatalogosSeeder, DemoOperacionSeeder
 
-lang/es/              validation.php, passwords.php (los textos de las vistas siguen en Blade: ver §15)
+lang/es/              validation.php, passwords.php, convenios.php (textos del selector de convenio; el resto de las vistas sigue en Blade: ver §15)
 tests/Feature/        Ver §13
 tests/Unit/           MovimientoCssTest (reglas de animación)
 tests/Concurrencia/   Proceso hijo del test de concurrencia del código OT
@@ -368,6 +371,18 @@ No hay índice compuesto `(sede_id, estado)` en OT: el listado no filtra por sed
 | `2026_11_23_000002_create_auditorias_table` | Tabla de auditoría |
 | `2026_11_23_000003_add_bloqueado_at_to_users_table` | Bloqueo de acceso |
 | `2026_11_23_000004_add_iva_porcentaje_to_ordenes_trabajo_table` | IVA histórico (rellenado con el % vigente) |
+| `2026_11_24_000001_insertar_empresas_colaboradoras_iniciales` | **Migración de datos**: crea las 13 empresas colaboradoras reales con 0 % (ver §7.6) |
+
+### 7.6 Datos iniciales que vienen de migraciones (no de seeders)
+
+Las 13 empresas colaboradoras reales (Avianca, Colegio Fernandez Madrid, ALAMBREC, Canada School LIEDNEL, AGRIPAC, Foot Print LIEDNEL, DEPRATI, QUIFATEX, PICHINCHA, LEVAPAN, Amable Arauz, Hauwei, CFN) las crea la migración `2026_11_24_000001_insertar_empresas_colaboradoras_iniciales`, con 0 % de descuento hasta que el admin o el superadmin les ponga su porcentaje.
+
+- **Por qué migración y no seeder:** en cualquier máquina (y en producción) siempre se corre `migrate`, no siempre `db:seed`; y la tabla `migrations` garantiza que corre **una sola vez por BD**. Si luego el admin renombra (p. ej. corrige "Hauwei") o elimina una, no vuelve a aparecer.
+- Usa el query builder (no el modelo): es una foto del momento. La lista va escrita en la migración, tal cual la dio el taller.
+- `up()`: compara por nombre con TRIM y sin distinguir mayúsculas, **incluidas las eliminadas** (soft delete). Si existe, no la toca (ni porcentaje, ni restaura). Si no, la inserta. Al final invalida la caché de catálogos (el insert por query builder no dispara eventos).
+- `down()`: borra solo las que siguen intactas (0 %, sin RUC/contacto/teléfono, sin clientes, sin eliminar, nunca editadas ni auditadas). Las demás se quedan y lo anota en el log.
+- Los seeders **no** crean empresas colaboradoras; `DemoOperacionSeeder` vincula clientes de demo a las reales **buscándolas por nombre** y no les cambia el porcentaje.
+- No hay índice UNIQUE en `empresas_colaboradoras.nombre` (ver §15).
 
 ---
 
@@ -419,7 +434,7 @@ stateDiagram-v2
 
 Pasos de creación:
 
-1. Buscar o registrar vehículo (alta rápida, VIN oculto).
+1. Buscar o registrar vehículo (alta rápida, VIN oculto). En el registro rápido el campo **Empresa colaboradora** (`<x-selector-convenio>`) arranca en "No aplica" (`empresa_colaboradora_id = null`) y lista las empresas vigentes desde la caché ("Avianca — 0 %"). Si el documento escrito ya es de un cliente (se detecta al salir del campo), el vehículo se registra a su nombre y su convenio se muestra **de solo lectura** con enlace a *Clientes* (`?editar=ID`): el registro rápido nunca cambia el convenio de un cliente existente.
 2. El cliente sale del vehículo; su convenio determina el descuento.
 3. Líneas en `ot_items`: `servicio_fijo` (precio de `servicios`), `libre` (manual), `producto` (**integración Inventario**, `// TODO INVENTARIO` en `app/Livewire/Ordenes/Formulario.php`).
 4. Técnico (empleado activo con cargo en `cargos_tecnico`) y asesor (el empleado del usuario; si no tiene, se elige entre `cargos_asesor`).
@@ -511,7 +526,7 @@ flowchart LR
 | `CalculadorDescuento` | `app/Services/` | Totales de OT con `Dinero` (exacto) |
 | `GestorConvenios` | `app/Services/` | Eliminar (clientes → "No aplica" + soft delete, en transacción) y restaurar |
 | `Dinero` | `app/Support/` | Redondeo half-up a 2 decimales con BCMath; respaldo en centavos enteros |
-| `Catalogos` | `app/Support/` | Catálogos en UNA clave de caché; se invalida al guardar (`InvalidaCatalogos`) |
+| `Catalogos` | `app/Support/` | Catálogos en UNA clave de caché; se invalida al guardar (`InvalidaCatalogos`). `asignarConvenios()` carga el convenio de clientes desde la caché (0 consultas) |
 | IVA | `empresa.iva_porcentaje` / `ordenes_trabajo.iva_porcentaje` | Vigente / histórico |
 | `OrdenTrabajoObserver` | `app/Observers/` | Código, IVA histórico, traza en `ot_estados`, `fecha_entrega`, km del vehículo |
 | `VehiculoObserver` | `app/Observers/` | Genera `qr_token` |
@@ -533,7 +548,8 @@ Orden de cálculo (verificado en `CalculadorDescuento`): `subtotal = Σ round(ca
 | `wire:model.live.debounce.300ms` | Buscadores | Nunca `.live` sin debounce en texto |
 | `wire:key` | Todo `@foreach`, incluidos `<option>` | Obligatorio |
 | `#[Computed]` | Datos derivados | En vez de propiedades públicas pesadas |
-| `#[Lazy]` + placeholder | Estado del sistema, Logs | Carga diferida con skeleton |
+| `#[Lazy]` + placeholder | Auditoría, Estado del sistema, Logs | La página abre al instante con el skeleton; el bloque llega en una segunda petición y aparece con fundido |
+| Datos por pestaña | Catálogos | Solo se consulta la pestaña visible (de 4 a 1 consulta) |
 | Bajo demanda | Diff de auditoría | Se renderiza solo la fila abierta (de 245 KB a 72 KB) |
 | Eager loading + `preventLazyLoading` | Consultas | Un N+1 lanza excepción fuera de producción |
 | Paginación (`config/taller.php → paginacion`) | Listados | Nunca `->get()` de tablas que crecen |
@@ -562,7 +578,8 @@ Reglas: sin degradados, sombras grandes, ilustraciones, emojis ni look "startup/
 
 | Elemento | Animación |
 |---|---|
-| Cambio de página | Fundido corto del contenido (`.pagina-entra`) |
+| Cambio de página (panel y portal) | Fundido + 4 px hacia arriba del contenido, una vez al abrir la página (`.pagina-entra`); no se repite en actualizaciones de Livewire |
+| Bloque `#[Lazy]` que reemplaza su skeleton | Solo fundido (`anim-aparece`) |
 | Ítem activo del menú | Indicador que se desliza (`transform`) |
 | Modales | Fondo con fundido; panel fundido + escala 0.98 → 1; al cerrar, fundido de salida (`wire:transition`) |
 | Fila eliminada | Se desvanece (`wire:transition` en la fila) |
@@ -593,9 +610,15 @@ Reglas: sin degradados, sombras grandes, ilustraciones, emojis ni look "startup/
 
 ## 13. Pruebas y calidad
 
-- **Por defecto SQLite en memoria** (`phpunit.xml`): `php artisan test` → 110 tests.
-- **MySQL** (`phpunit.mysql.xml`, BD `taller_automotriz_test` en 3307): `php vendor/bin/phpunit --configuration=phpunit.mysql.xml` → 111 tests (incluye el grupo `mysql`: concurrencia real del código OT). Alternativa con variables: `$env:DB_CONNECTION="mysql"; $env:DB_PORT="3307"; $env:DB_DATABASE="taller_automotriz_test"; php artisan test`.
+- **Por defecto SQLite en memoria** (`phpunit.xml`): `php artisan test` → 126 tests.
+- **MySQL** (`phpunit.mysql.xml`, BD `taller_automotriz_test` en 3307): `php vendor/bin/phpunit --configuration=phpunit.mysql.xml` → 127 tests (incluye el grupo `mysql`: concurrencia real del código OT).
+- **En paralelo** (paratest, 3 procesos: lo más rápido medido en esta máquina de 4 núcleos con MySQL local):
+  - `composer test:rapido` → SQLite en paralelo (~25 s frente a ~50 s en serie).
+  - `composer test:mysql` → MySQL en paralelo sin el grupo `mysql` (Laravel crea `taller_automotriz_test_test_1…3`) y luego `test:serie`.
+  - `composer test:serie` → solo el grupo `mysql` (concurrencia del código OT: lanza sus propios procesos y no debe competir con otros).
+  - Equivalentes: `php artisan test --parallel --processes=3` / `php artisan test --parallel --processes=3 --configuration=phpunit.mysql.xml --exclude-group=mysql` / `php vendor/bin/phpunit --configuration=phpunit.mysql.xml --group=mysql`. Alternativa con variables: `$env:DB_CONNECTION="mysql"; $env:DB_PORT="3307"; $env:DB_DATABASE="taller_automotriz_test"; php artisan test`.
 - **Medición** (grupo `medicion`, fuera de la suite): `php vendor/bin/phpunit --group=medicion`.
+- Suites nuevas: `EmpresasColaboradorasInicialesTest` (migración de datos: 13, sin duplicar, respeta cambios y eliminadas, `down()` conservador), `RegistroRapidoConvenioTest` (selector, validación, cliente existente, descuento en la OT, consultas).
 - Suites relevantes: `HumoRutasTest` (todas las rutas GET × invitado/sin rol/admin/superadmin), `MontajeComponentesTest` (cada componente con su rol + acciones), `NavegacionTest`, `RendimientoConsultasTest`, `AuditoriaTest`, `SistemaTest`, `ConveniosEliminarTest`, `BugsVerificacionTest`, `ConcurrenciaCodigoOtTest`, `TallerOrdenesTest`, `TallerModulosTest`, auth y settings, `MovimientoCssTest`.
 - Toda funcionalidad nueva lleva un test Feature del camino feliz y uno de validación. Antes de un PR: ambas suites en verde.
 
@@ -662,6 +685,10 @@ gitGraph
 | 11 | Textos en `lang/es` | Las vistas tienen los textos en Blade | Pendiente (fuera de alcance de esta sesión) |
 | 12 | Otros módulos con `activo` | Empleados, vehículos, servicios, checklist, sedes | Pendiente de decidir (ver reporte) |
 | 13 | Filtrado por sede | Los listados muestran todas las sedes | Pendiente: definir si el admin ve solo su sede |
+| 14 | Nombre de empresa colaboradora único | Sin índice UNIQUE en `nombre` (con soft delete complicaría recrear una eliminada) | Pendiente. Propuesta: validación `Rule::unique(...)->whereNull('deleted_at')` en la pantalla + columna generada `nombre_normalizado` (LOWER/TRIM) con UNIQUE `(nombre_normalizado, deleted_at)` si se quiere a nivel de BD |
+| 15 | Porcentajes reales de convenio | Las 13 empresas nacen en 0 % | **Abierto (negocio)**: el admin los define en *Empresas colaboradoras* |
+| 16 | Empresas de demo en BD de desarrollo | "Corporación Petroandina S.A." (10 %) y "Cooperativa de Taxis Pichincha Unidos" (15 %) siguen ahí con 3 clientes de demo | El admin decide si las elimina desde la pantalla |
+| 17 | CSS de Flux en el bundle del panel | `app.css` importa `flux.css` y escanea los stubs de Flux (338 KB, 40 KB gzip) aunque el panel no usa Flux | Pendiente: separar un bundle para "Mi perfil"/auth y probarlo en el navegador |
 
 ---
 
