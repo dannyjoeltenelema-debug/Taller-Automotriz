@@ -1,5 +1,6 @@
 <?php
 
+use App\Support\Catalogos;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -121,10 +122,10 @@ return new class extends Migration
     {
         try {
             Cache::forget(self::CLAVE_CACHE);
-            if (class_exists(\App\Support\Catalogos::class)) {
-                \App\Support\Catalogos::olvidar(); // clave vigente (si cambió de versión) + memo del request
+            if (class_exists(Catalogos::class)) {
+                Catalogos::olvidar(); // clave vigente (si cambió de versión) + memo del request
             }
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             // Sin caché disponible (p. ej. tabla cache aún no creada): expira sola por el TTL de respaldo.
             Log::notice('Migración empresas colaboradoras: no se pudo limpiar la caché de catálogos: '.$e->getMessage());
         }

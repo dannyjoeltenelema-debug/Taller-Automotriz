@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Models\ChecklistItem;
+use App\Models\Cliente;
 use App\Models\Empleado;
 use App\Models\Empresa;
 use App\Models\EmpresaColaboradora;
@@ -70,7 +71,7 @@ class Catalogos
      * en vez de un eager load. Mismo resultado: las eliminadas no están en la caché y sus clientes
      * ya pasaron a "No aplica" al eliminarlas (GestorConvenios).
      *
-     * @param  \App\Models\Cliente|iterable<\App\Models\Cliente>|null  $clientes
+     * @param  Cliente|iterable<Cliente>|null  $clientes
      */
     public static function asignarConvenios($clientes): void
     {
