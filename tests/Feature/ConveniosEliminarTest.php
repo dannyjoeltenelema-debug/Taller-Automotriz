@@ -40,7 +40,7 @@ class ConveniosEliminarTest extends TestCase
 
     public function test_eliminar_pide_confirmacion_y_deja_a_los_clientes_en_no_aplica_sin_tocar_las_ot(): void
     {
-        $convenio = EmpresaColaboradora::where('porcentaje_descuento', 10)->firstOrFail();
+        $convenio = EmpresaColaboradora::where('nombre', 'Avianca')->firstOrFail(); // tiene clientes de demo
         $clientes = Cliente::where('empresa_colaboradora_id', $convenio->id)->pluck('id');
         $this->assertNotEmpty($clientes);
         $totales = OrdenTrabajo::whereIn('cliente_id', $clientes)->pluck('total', 'id')->all();
@@ -85,7 +85,8 @@ class ConveniosEliminarTest extends TestCase
 
     public function test_el_ruc_de_un_convenio_eliminado_avisa_que_se_restaura(): void
     {
-        $convenio = EmpresaColaboradora::whereNotNull('ruc')->firstOrFail();
+        $convenio = EmpresaColaboradora::where('nombre', 'AGRIPAC')->firstOrFail();
+        $convenio->update(['ruc' => '1790012345001']);
         $convenio->delete();
 
         Livewire::actingAs($this->admin())->test(Listado::class)
@@ -104,8 +105,8 @@ class ConveniosEliminarTest extends TestCase
         $migracion = require database_path('migrations/2026_11_23_000001_soft_delete_empresas_colaboradoras.php');
         $migracion->down();
 
-        $activa = DB::table('empresas_colaboradoras')->where('porcentaje_descuento', 10)->value('id');
-        $inactiva = DB::table('empresas_colaboradoras')->where('porcentaje_descuento', 15)->value('id');
+        $activa = DB::table('empresas_colaboradoras')->where('nombre', 'Avianca')->value('id');
+        $inactiva = DB::table('empresas_colaboradoras')->where('nombre', 'PICHINCHA')->value('id');
         DB::table('empresas_colaboradoras')->where('id', $inactiva)->update(['activo' => false]);
         $deLaInactiva = DB::table('clientes')->where('empresa_colaboradora_id', $inactiva)->pluck('id');
         $this->assertNotEmpty($deLaInactiva);

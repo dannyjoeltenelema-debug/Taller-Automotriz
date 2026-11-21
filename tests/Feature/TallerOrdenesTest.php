@@ -64,7 +64,9 @@ class TallerOrdenesTest extends TestCase
 
     public function test_crea_ot_con_alta_rapida_y_descuento_por_convenio(): void
     {
-        $convenio = EmpresaColaboradora::where('porcentaje_descuento', 10)->first();
+        // Las empresas reales nacen en 0 %: el test le asigna su porcentaje como lo haría el admin.
+        $convenio = EmpresaColaboradora::where('nombre', 'Avianca')->firstOrFail();
+        $convenio->update(['porcentaje_descuento' => 10]);
         $aceite = Servicio::where('nombre', 'Cambio de aceite y filtro')->first(); // 35.00
 
         Livewire::actingAs($this->admin())->test(Formulario::class)

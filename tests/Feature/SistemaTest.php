@@ -163,7 +163,7 @@ class SistemaTest extends TestCase
 
     public function test_registros_eliminados_restaura_sin_revincular_clientes(): void
     {
-        $convenio = EmpresaColaboradora::where('porcentaje_descuento', 10)->firstOrFail();
+        $convenio = EmpresaColaboradora::where('nombre', 'Avianca')->firstOrFail(); // tiene clientes de demo
         $cliente = Cliente::where('empresa_colaboradora_id', $convenio->id)->firstOrFail();
         app(GestorConvenios::class)->eliminar($convenio);
 

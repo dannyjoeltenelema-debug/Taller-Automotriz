@@ -3,7 +3,6 @@
 namespace Database\Seeders;
 
 use App\Models\ChecklistItem;
-use App\Models\EmpresaColaboradora;
 use App\Models\Marca;
 use App\Models\Servicio;
 use Illuminate\Database\Seeder;
@@ -48,13 +47,7 @@ class CatalogosSeeder extends Seeder
             ChecklistItem::create(['nombre' => $n, 'orden' => $i + 1]);
         }
 
-        EmpresaColaboradora::create([
-            'nombre' => 'Corporación Petroandina S.A.', 'ruc' => '1790012345001', 'porcentaje_descuento' => 10,
-            'contacto' => 'Ing. Patricio Erazo', 'telefono' => '022987654',
-        ]);
-        EmpresaColaboradora::create([
-            'nombre' => 'Cooperativa de Taxis Pichincha Unidos', 'ruc' => '1791122334001', 'porcentaje_descuento' => 15,
-            'contacto' => 'Sr. Marco Yánez', 'telefono' => '0987001122',
-        ]);
+        // Las empresas colaboradoras NO se siembran aquí: las crea la migración de datos
+        // 2026_11_24_000001_insertar_empresas_colaboradoras_iniciales (corre siempre con migrate).
     }
 }

@@ -20,14 +20,15 @@ class DemoOperacionSeeder extends Seeder
 {
     public function run(): void
     {
-        $petro = EmpresaColaboradora::where('porcentaje_descuento', 10)->first();
-        $taxis = EmpresaColaboradora::where('porcentaje_descuento', 15)->first();
+        // Convenios reales (los crea una migración de datos). Se buscan por nombre, nunca por id,
+        // y el seeder NO les cambia el porcentaje: siguen en 0 % hasta que el admin lo defina.
+        $convenio = fn (string $nombre) => EmpresaColaboradora::where('nombre', $nombre)->value('id');
 
         $clientes = [
             'juan' => ['cedula', '1722223334', 'Juan Carlos Pérez Andrade', '0991234567', 'jperez@correo.ec', null],
-            'ana' => ['cedula', '0912345675', 'Ana Lucía Torres Villacís', '0987654321', 'anatorres@correo.ec', $petro->id],
-            'trans' => ['ruc', '1791234567001', 'Transportes Andinos S.A.', '022334455', 'flota@transandinos.ec', $taxis->id],
-            'roberto' => ['cedula', '1713579132', 'Roberto Vásquez Mora', '0976543210', null, $taxis->id],
+            'ana' => ['cedula', '0912345675', 'Ana Lucía Torres Villacís', '0987654321', 'anatorres@correo.ec', $convenio('Avianca')],
+            'trans' => ['ruc', '1791234567001', 'Transportes Andinos S.A.', '022334455', 'flota@transandinos.ec', $convenio('PICHINCHA')],
+            'roberto' => ['cedula', '1713579132', 'Roberto Vásquez Mora', '0976543210', null, $convenio('DEPRATI')],
             'comercial' => ['ruc', '0990011223001', 'Comercial El Ejido Cía. Ltda.', '042567890', 'compras@elejido.ec', null],
         ];
         $c = [];
