@@ -124,11 +124,11 @@ Se aplicó en la BD de desarrollo con `php artisan migrate` (304 ms).
 
 | Corrida | Línea base | Final |
 |---|---|---|
-| `composer test:rapido` (SQLite, 3 procesos) | 141 OK (26,0 s) | PENDIENTE_RAPIDO |
-| `composer test:mysql`, parte paralela | 141 OK, 1 skip (50,0 s) | PENDIENTE_MYSQL |
-| `composer test:serie` (grupo `mysql`) | 1 OK (8,2 s) | PENDIENTE_SERIE |
-| SQLite en serie (`php artisan test`) | — | PENDIENTE_SQLITE_SERIE |
-| MySQL en serie (`phpunit.mysql.xml`) | — | PENDIENTE_MYSQL_SERIE |
+| `composer test:rapido` (SQLite, 3 procesos) | 141 OK (26,0 s) | **168 OK** (35,0 s) |
+| `composer test:mysql`, parte paralela | 141 OK, 1 skip (50,0 s) | **168 OK**, 1 skip (el mismo de la línea base); con `test:serie`, 67,3 s en total |
+| `composer test:serie` (grupo `mysql`) | 1 OK (8,2 s) | **1 OK** (8,6 s) |
+| SQLite en serie (`php artisan test`) | — | **168 OK** (63,2 s) |
+| MySQL en serie (`phpunit.mysql.xml`) | — | **169 OK**, 1 skip (119,2 s) |
 
 Tests nuevos (27, más uno de medición):
 - `HumoAccionesLivewireTest` (2). Recorre 23 escenarios con más de 100 pasos (`set`/`call`) y hace POST real a 22 pantallas × 4 perfiles. Compruebo que detecta un `findOrFail` reintroducido a propósito: lo reporta como `clientes.listado · paso 6 call editar → http_404 … (app/Livewire/Clientes/Listado.php:66)`.
