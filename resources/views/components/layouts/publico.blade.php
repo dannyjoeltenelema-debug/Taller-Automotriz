@@ -12,7 +12,7 @@
 <body class="ui min-h-screen flex flex-col">
     @include('partials.topbar-publico')
 
-    <main class="flex-1 w-full max-w-3xl mx-auto px-4 py-6">
+    <main class="flex-1 w-full max-w-3xl mx-auto px-4 py-6 pagina-entra">
         {{ $slot }}
     </main>
 

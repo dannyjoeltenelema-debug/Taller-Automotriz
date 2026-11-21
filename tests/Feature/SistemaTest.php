@@ -74,7 +74,7 @@ class SistemaTest extends TestCase
 
         $id = Registro::where('accion', 'actualizado')->where('auditable_type', EmpresaColaboradora::class)->latest('id')->value('id');
 
-        Livewire::actingAs($this->super())->test(Auditoria::class)
+        Livewire::actingAs($this->super())->withoutLazyLoading()->test(Auditoria::class)
             ->assertDontSee('Contacto auditado') // el diff se carga al pedirlo
             ->call('verDetalle', $id)->assertSee('Contacto auditado')
             ->set('usuario', (string) $this->admin()->id)->assertSee('Contacto auditado')

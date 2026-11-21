@@ -1,4 +1,4 @@
-<div>
+<div class="anim-aparece">
     <div class="mb-3">
         <h1 class="page-title">Logs del sistema</h1>
         <div class="page-sub">storage/logs, solo lectura. Lo más reciente primero</div>

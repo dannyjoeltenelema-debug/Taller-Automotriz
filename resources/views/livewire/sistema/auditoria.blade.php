@@ -1,5 +1,5 @@
 @php use App\Models\Auditoria; @endphp
-<div>
+<div class="anim-aparece">
     <div class="flex flex-wrap items-end justify-between gap-2 mb-3">
         <div>
             <h1 class="page-title">Auditoría</h1>

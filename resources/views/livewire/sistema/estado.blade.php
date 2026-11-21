@@ -1,4 +1,4 @@
-<div>
+<div class="anim-aparece">
     <div class="flex flex-wrap items-end justify-between gap-2 mb-3">
         <div>
             <h1 class="page-title">Estado del sistema</h1>

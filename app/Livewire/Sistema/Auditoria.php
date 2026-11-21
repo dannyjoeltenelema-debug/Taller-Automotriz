@@ -8,6 +8,7 @@ use App\Models\User;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Layout;
+use Livewire\Attributes\Lazy;
 use Livewire\Attributes\Title;
 use Livewire\Attributes\Url;
 use Livewire\Component;
@@ -16,9 +17,15 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 #[Layout('components.layouts.panel')]
 #[Title('Auditoría')]
+#[Lazy] // la tabla (50 filas) llega en una segunda petición: la página abre al instante con el skeleton
 class Auditoria extends Component
 {
     use SoloSuperadmin, WithPagination;
+
+    public function placeholder()
+    {
+        return view('livewire.sistema.partials.cargando', ['titulo' => 'Auditoría']);
+    }
 
     #[Url(except: '')]
     public string $usuario = '';
