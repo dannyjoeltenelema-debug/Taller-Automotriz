@@ -5,6 +5,8 @@ namespace App\Livewire\Convenios;
 use App\Models\EmpresaColaboradora;
 use App\Rules\CedulaRucEcuador;
 use App\Services\GestorConvenios;
+use App\Support\NombreNormalizado;
+use Illuminate\Database\QueryException;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
@@ -56,8 +58,14 @@ class Listado extends Component
 
     public function guardar(): void
     {
+        $this->nombre = NombreNormalizado::limpio($this->nombre);
         $datos = $this->validate([
-            'nombre' => ['required', 'string', 'max:150'],
+            // Único normalizado, incluidas las eliminadas (mismo criterio que el UNIQUE de nombre_normalizado).
+            'nombre' => ['required', 'string', 'max:150', function (string $attr, $valor, \Closure $fail) {
+                if ($mensaje = $this->mensajeNombreRepetido((string) $valor)) {
+                    $fail($mensaje);
+                }
+            }],
             // El UNIQUE de BD incluye los eliminados: si el RUC es de uno eliminado, se restaura desde Sistema.
             'ruc' => ['nullable', 'digits:13', new CedulaRucEcuador('ruc'), Rule::unique('empresas_colaboradoras', 'ruc')->ignore($this->editandoId)],
             'porcentaje_descuento' => ['required', 'numeric', 'min:0', 'max:100'],
@@ -69,13 +77,38 @@ class Listado extends Component
 
         $datos['ruc'] = $datos['ruc'] ?: null;
         $nueva = ! $this->editandoId;
-        $e = EmpresaColaboradora::updateOrCreate(['id' => $this->editandoId], $datos);
+        try {
+            $e = EmpresaColaboradora::updateOrCreate(['id' => $this->editandoId], $datos);
+        } catch (QueryException $ex) {
+            // Carrera: otro usuario guardó el mismo nombre entre la validación y el INSERT/UPDATE.
+            if (($ex->errorInfo[0] ?? $ex->getCode()) !== '23000' || ! str_contains($ex->getMessage(), 'nombre_normalizado')) {
+                throw $ex;
+            }
+            $this->addError('nombre', $this->mensajeNombreRepetido($this->nombre) ?? __('convenios.nombre_duplicado'));
+
+            return;
+        }
 
         $this->modal = false;
         $this->dispatch('toast', mensaje: 'Empresa colaboradora guardada.');
         if ($nueva) {
             $this->dispatch('fila-nueva', id: 'emp-'.$e->id);
         }
+    }
+
+    /** Mensaje si el nombre (normalizado) ya existe en otra empresa, activa o eliminada; null si está libre. 1 consulta. */
+    private function mensajeNombreRepetido(string $nombre): ?string
+    {
+        $otra = EmpresaColaboradora::withTrashed()
+            ->where('nombre_normalizado', NombreNormalizado::de($nombre))
+            ->when($this->editandoId, fn ($q) => $q->whereKeyNot($this->editandoId))
+            ->first(['id', 'deleted_at']);
+
+        return match (true) {
+            $otra === null => null,
+            $otra->trashed() => __('convenios.nombre_eliminado'),
+            default => __('convenios.nombre_duplicado'),
+        };
     }
 
     // ───────────── Eliminar (soft delete) ─────────────

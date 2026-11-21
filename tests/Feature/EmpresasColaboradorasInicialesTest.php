@@ -98,11 +98,10 @@ class EmpresasColaboradorasInicialesTest extends TestCase
 
         $quedan = DB::table('empresas_colaboradoras')->pluck('nombre')->all();
         $this->assertEqualsCanonicalizing(['Avianca', 'PICHINCHA', 'DEPRATI', 'CFN', 'LEVAPAN'], $quedan);
-
-        // Y up() vuelve a crear solo las que faltan.
-        $this->migracion()->up();
-        $this->assertSame(13, DB::table('empresas_colaboradoras')->count());
         $this->assertSame('5.00', (string) EmpresaColaboradora::where('nombre', 'CFN')->value('porcentaje_descuento'));
+        // Volver a correr up() aquí ya no aplica: desde 2026_11_25_000001 la columna nombre_normalizado es
+        // NOT NULL y esta migración (que no se edita) inserta sin ella. El recorrido real
+        // (rollback de ambas y migrate) está en NombreNormalizadoMigracionTest.
     }
 
     public function test_admin_y_superadmin_editan_el_porcentaje_y_aplica_solo_a_ot_nuevas(): void

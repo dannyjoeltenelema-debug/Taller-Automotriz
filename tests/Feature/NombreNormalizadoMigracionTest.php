@@ -1,0 +1,72 @@
+<?php
+
+namespace Tests\Feature;
+
+use Illuminate\Foundation\Testing\DatabaseMigrations;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+use RuntimeException;
+use Tests\TestCase;
+
+/**
+ * Migración 2026_11_25_000001_add_nombre_normalizado_to_empresas_colaboradoras.
+ * Usa DatabaseMigrations (migrate:fresh real + rollback al final) porque prueba DDL,
+ * que en MySQL no cabe en la transacción de RefreshDatabase.
+ */
+class NombreNormalizadoMigracionTest extends TestCase
+{
+    use DatabaseMigrations;
+
+    private const MIGRACION = '2026_11_25_000001_add_nombre_normalizado_to_empresas_colaboradoras.php';
+
+    private function normalizados(): array
+    {
+        return DB::table('empresas_colaboradoras')->orderBy('nombre_normalizado')->pluck('nombre_normalizado')->all();
+    }
+
+    public function test_bd_nueva_deja_las_13_con_nombre_normalizado_y_el_rollback_funciona(): void
+    {
+        $esperados = ['AGRIPAC', 'ALAMBREC', 'AMABLE ARAUZ', 'AVIANCA', 'CANADA SCHOOL LIEDNEL', 'CFN',
+            'COLEGIO FERNANDEZ MADRID', 'DEPRATI', 'FOOT PRINT LIEDNEL', 'HAUWEI', 'LEVAPAN', 'PICHINCHA', 'QUIFATEX'];
+
+        // migrate:fresh: primero se insertan las 13 y después se rellena nombre_normalizado.
+        $this->assertSame($esperados, $this->normalizados());
+
+        // down() de esta migración y de la de datos; y de nuevo up(): mismo resultado.
+        $this->artisan('migrate:rollback', ['--step' => 2])->assertSuccessful();
+        $this->assertFalse(Schema::hasColumn('empresas_colaboradoras', 'nombre_normalizado'));
+        $this->assertSame(0, DB::table('empresas_colaboradoras')->count());
+
+        $this->artisan('migrate')->assertSuccessful();
+        $this->assertSame($esperados, $this->normalizados());
+    }
+
+    public function test_se_detiene_con_mensaje_claro_si_hay_duplicados_previos_sin_tocar_el_esquema(): void
+    {
+        $this->artisan('migrate:rollback', ['--step' => 1])->assertSuccessful();
+        $ahora = now();
+        $antes = DB::table('empresas_colaboradoras')->max('id');
+        DB::table('empresas_colaboradoras')->insert([
+            ['nombre' => ' avianca ', 'porcentaje_descuento' => 0, 'created_at' => $ahora, 'updated_at' => $ahora, 'deleted_at' => $ahora],
+            ['nombre' => 'Colegio Fernández Madrid', 'porcentaje_descuento' => 0, 'created_at' => $ahora, 'updated_at' => $ahora, 'deleted_at' => null],
+        ]);
+
+        try {
+            (require database_path('migrations/'.self::MIGRACION))->up();
+            $this->fail('La migración debía detenerse por duplicados.');
+        } catch (RuntimeException $e) {
+            $this->assertStringContainsString('hay nombres duplicados', $e->getMessage());
+            $this->assertStringContainsString('«AVIANCA»', $e->getMessage());
+            $this->assertStringContainsString('" avianca " (eliminada)', $e->getMessage());
+            $this->assertStringContainsString('«COLEGIO FERNANDEZ MADRID»', $e->getMessage());
+        }
+
+        // Se verificó antes de cualquier ALTER: el esquema quedó intacto y se puede reintentar.
+        $this->assertFalse(Schema::hasColumn('empresas_colaboradoras', 'nombre_normalizado'));
+
+        // Por id: MySQL compara nombres sin tildes ni mayúsculas y borraría también las reales.
+        DB::table('empresas_colaboradoras')->where('id', '>', $antes)->delete();
+        $this->artisan('migrate')->assertSuccessful();
+        $this->assertCount(13, $this->normalizados());
+    }
+}
