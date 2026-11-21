@@ -19,6 +19,15 @@ class NombreNormalizadoMigracionTest extends TestCase
 
     private const MIGRACION = '2026_11_25_000001_add_nombre_normalizado_to_empresas_colaboradoras.php';
 
+    /**
+     * Pasos de rollback para deshacer hasta esta migración (incluida), contando las que vinieron después
+     * (p. ej. 2026_11_26_000001_create_registros_error_table): el test no depende de ser la última.
+     */
+    private function pasosHasta(string $migracion): int
+    {
+        return count(array_filter(glob(database_path('migrations/*.php')), fn ($f) => basename($f) >= $migracion));
+    }
+
     private function normalizados(): array
     {
         return DB::table('empresas_colaboradoras')->orderBy('nombre_normalizado')->pluck('nombre_normalizado')->all();
@@ -33,7 +42,7 @@ class NombreNormalizadoMigracionTest extends TestCase
         $this->assertSame($esperados, $this->normalizados());
 
         // down() de esta migración y de la de datos; y de nuevo up(): mismo resultado.
-        $this->artisan('migrate:rollback', ['--step' => 2])->assertSuccessful();
+        $this->artisan('migrate:rollback', ['--step' => $this->pasosHasta('2026_11_24_000001_insertar_empresas_colaboradoras_iniciales.php')])->assertSuccessful();
         $this->assertFalse(Schema::hasColumn('empresas_colaboradoras', 'nombre_normalizado'));
         $this->assertSame(0, DB::table('empresas_colaboradoras')->count());
 
@@ -43,7 +52,7 @@ class NombreNormalizadoMigracionTest extends TestCase
 
     public function test_se_detiene_con_mensaje_claro_si_hay_duplicados_previos_sin_tocar_el_esquema(): void
     {
-        $this->artisan('migrate:rollback', ['--step' => 1])->assertSuccessful();
+        $this->artisan('migrate:rollback', ['--step' => $this->pasosHasta(self::MIGRACION)])->assertSuccessful();
         $ahora = now();
         $antes = DB::table('empresas_colaboradoras')->max('id');
         DB::table('empresas_colaboradoras')->insert([

@@ -1,5 +1,10 @@
 <?php
 
+use Illuminate\Auth\AuthenticationException;
+use Illuminate\Http\Exceptions\HttpResponseException;
+use Illuminate\Http\Exceptions\ThrottleRequestsException;
+use Illuminate\Validation\ValidationException;
+
 /*
 |--------------------------------------------------------------------------
 | Parámetros operativos del taller
@@ -51,6 +56,7 @@ return [
         'auditoria' => 50,
         'usuarios' => 25,
         'logs' => 100,
+        'errores' => 25,
     ],
 
     // Código de OT: {prefijo}-{año}-{número con relleno}. Ej.: OT-2026-0001.
@@ -82,6 +88,34 @@ return [
     'auditoria' => [
         // Tope de filas al exportar a PDF (dompdf arma el documento en memoria).
         'max_filas_pdf' => (int) env('TALLER_AUDITORIA_MAX_PDF', 1000),
+    ],
+
+    // Registro de errores (Sistema > Registro de errores). Ver App\Support\RegistroErrores.
+    'errores' => [
+        'activo' => (bool) env('TALLER_ERRORES_ACTIVO', true),
+        // Conexión donde se escribe (null = la de por defecto). Permite separarlo de la BD del negocio.
+        'conexion' => env('TALLER_ERRORES_CONEXION'),
+        'mensaje_max' => 1000,
+        'traza_max_bytes' => (int) env('TALLER_ERRORES_TRAZA_MAX', 20000),
+        // Purga (php artisan errores:purgar, programado a diario): resueltos con más de N días y
+        // cualquiera sin repetirse en más de M días.
+        'dias_resueltos' => (int) env('TALLER_ERRORES_DIAS_RESUELTOS', 30),
+        'dias_retencion' => (int) env('TALLER_ERRORES_DIAS_RETENCION', 90),
+        'max_filas_pdf' => (int) env('TALLER_ERRORES_MAX_PDF', 500),
+        // Contador del menú (no resueltos de las últimas N horas), en caché este tiempo.
+        'contador_horas' => 24,
+        'contador_ttl_seg' => 60,
+        // En local se puede volver al modal de detalle de Livewire en vez del toast (por defecto: toast).
+        'modal_livewire_en_local' => (bool) env('TALLER_ERRORES_MODAL_LOCAL', false),
+        // Excepciones que no son errores del sistema: no se registran.
+        'ignorar' => [
+            ValidationException::class,
+            AuthenticationException::class,
+            ThrottleRequestsException::class,
+            HttpResponseException::class,
+        ],
+        // Toda clave que contenga una de estas palabras se guarda como [oculto] (URL, mensaje).
+        'claves_sensibles' => ['password', 'passwd', 'pwd', 'token', 'secret', 'key', 'authorization', 'cookie', 'signature', 'credential'],
     ],
 
     'cache' => [

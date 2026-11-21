@@ -26,7 +26,7 @@ class Auditoria extends Model
         'login' => 'Inició sesión', 'logout' => 'Cerró sesión', 'login_fallido' => 'Acceso fallido',
         'reabierto' => 'Reabrió OT', 'sesion_cerrada' => 'Cerró una sesión', 'cache_limpiada' => 'Limpió cachés',
         'bloqueado' => 'Bloqueó acceso', 'desbloqueado' => 'Desbloqueó acceso', 'password_restablecida' => 'Restableció contraseña',
-        'exportado' => 'Exportó',
+        'exportado' => 'Exportó', 'error_resuelto' => 'Marcó error resuelto', 'error_reabierto' => 'Reabrió error',
     ];
 
     /** Nombre legible del módulo según el modelo auditado. */
@@ -44,6 +44,7 @@ class Auditoria extends Model
         Sede::class => 'Sedes',
         Empresa::class => 'Datos del taller',
         User::class => 'Usuarios',
+        RegistroError::class => 'Registro de errores',
     ];
 
     /** Campos que nunca se guardan en claro (solo se registra que cambiaron). */
