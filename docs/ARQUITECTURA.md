@@ -697,8 +697,8 @@ Reglas: sin degradados, sombras grandes, ilustraciones, emojis ni look "startup/
 
 ## 13. Pruebas y calidad
 
-- **Por defecto SQLite en memoria** (`phpunit.xml`): `php artisan test` → 170 tests.
-- **MySQL** (`phpunit.mysql.xml`, BD `taller_automotriz_test` en 3307): `php vendor/bin/phpunit --configuration=phpunit.mysql.xml` → 171 tests (incluye el grupo `mysql`: concurrencia real del código OT).
+- **Por defecto SQLite en memoria** (`phpunit.xml`): `php artisan test` → 168 tests.
+- **MySQL** (`phpunit.mysql.xml`, BD `taller_automotriz_test` en 3307): `php vendor/bin/phpunit --configuration=phpunit.mysql.xml` → 169 tests (incluye el grupo `mysql`: concurrencia real del código OT).
 - **En paralelo** (paratest, 3 procesos: lo más rápido medido en esta máquina de 4 núcleos con MySQL local):
   - `composer test:rapido` → SQLite en paralelo (~25 s frente a ~50 s en serie).
   - `composer test:mysql` → MySQL en paralelo sin el grupo `mysql` (Laravel crea `taller_automotriz_test_test_1…3`) y luego `test:serie`.
