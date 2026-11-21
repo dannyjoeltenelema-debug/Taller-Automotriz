@@ -2,7 +2,7 @@
 
 > Documento de referencia para personas y agentes (Claude Code) que trabajan en el proyecto.
 > Explica **qué hace cada parte**, cómo se conectan y qué reglas no se rompen.
-> Actualizado: **2026-11-21** · Verificado contra la rama `feature/convenios-limpieza`, commit `2aa6f29` (último commit de código; los siguientes solo agregan documentación y el reporte).
+> Actualizado: **2026-11-21** · Verificado contra la rama `feature/errores-y-logs`, commit `14fb9f6` (último commit de código; los siguientes solo agregan documentación y el reporte).
 > Entrega comprometida: **11 de diciembre de 2026**.
 > Fuente original: documento de traspaso del 2026-11-20. Lo que se verificó contra el código ya no es supuesto; lo que sigue abierto está en §15.
 
@@ -35,7 +35,7 @@ Sistema web para **dar seguimiento a los vehículos que pasan por un taller auto
 
 Tiene dos caras:
 
-- **Panel interno** (con login): el personal administrativo registra clientes, vehículos, órdenes de trabajo (OT), citas, empleados, convenios y configuración. El superadmin tiene además la sección **Sistema** (auditoría, usuarios, sesiones, eliminados, estado, logs).
+- **Panel interno** (con login): el personal administrativo registra clientes, vehículos, órdenes de trabajo (OT), citas, empleados, convenios y configuración. El superadmin tiene además la sección **Sistema** (auditoría, usuarios, sesiones, eliminados, estado, registro de errores y logs).
 - **Portal público** (sin login): el cliente escribe su **placa** o su **cédula/RUC** (o escanea el **QR** del vehículo) y ve la descripción del vehículo, su historial de mantenimiento y la orden en curso; puede pedir cita.
 
 ```mermaid
@@ -164,13 +164,15 @@ app/
     Empleados/        Personal, cargo, sede; opcionalmente crea su usuario de acceso
     Configuracion/    DatosEmpresa (solo superadmin: razón social, RUC, IVA…), Catalogos (servicios,
                       checklist de recepción, marcas/modelos)
-    Sistema/          Solo superadmin: Auditoria, Usuarios, Sesiones, Eliminados, Estado, Logs (+ trait SoloSuperadmin)
+    Sistema/          Solo superadmin: Auditoria, Usuarios, Sesiones, Eliminados, Estado, Errores (registro de errores), Logs
+                      (+ trait SoloSuperadmin)
+    Concerns/         AvisaRegistroInexistente (toast en vez de 404 cuando el registro de una acción ya no existe)
     Publico/          Inicio (consulta por placa o cédula/RUC), VistaVehiculo (/q/{token}: ficha y solicitud de cita)
     Actions/          Logout (invocable: lo usa la ruta POST /logout)
     Inventario/       ⚠ ZONA DEL SEGUNDO DEV (vacío)
   Models/             Empresa, Sede, User, Empleado, EmpresaColaboradora (SoftDeletes), Cliente, Marca, Modelo,
                       Vehiculo, Servicio, ChecklistItem, OtEstado (historial), OrdenTrabajo, OtItem, Cita,
-                      Factura, FacturaDetalle, Auditoria
+                      Factura, FacturaDetalle, Auditoria, RegistroError (registro de errores, sin Auditable)
     Concerns/         Auditable (auditoría automática), InvalidaCatalogos (borra la caché al guardar)
     Inventario/       ⚠ ZONA DEL SEGUNDO DEV (CategoriaProducto, Proveedor, Producto, Inventario, MovimientoInventario)
   Observers/          OrdenTrabajoObserver (código, IVA, traza de estados, km), VehiculoObserver (qr_token)
@@ -179,7 +181,9 @@ app/
   Http/Middleware/    BloquearUsuarioInhabilitado (cierra la sesión de un usuario bloqueado)
   Http/Controllers/   OrdenPdfController, EtiquetaQrController
   Rules/              CedulaRucEcuador, PlacaEcuador
-  Support/            Catalogos (caché), Dinero (BCMath), Placa, Mascara (portal), LectorLog (visor de logs)
+  Support/            Catalogos (caché), Dinero (BCMath), Placa, Mascara (portal), LectorLog (visor de logs),
+                      RegistroErrores (captura, agrupación y redacción de errores; §8.9)
+  Console/Commands/   PurgarErrores (errores:purgar, programado a diario en routes/console.php)
 
 config/
   taller.php          Parámetros del sistema (ver §12)
@@ -197,7 +201,9 @@ resources/
     publico.blade.php Layout del portal
     auth/simple.blade.php  Login y recuperación
   views/livewire/<modulo>/…   Vistas de cada componente (inventario/: ⚠ segundo dev)
-  views/pdf/          orden.blade.php, auditoria.blade.php
+  views/pdf/          orden.blade.php, auditoria.blade.php, errores.blade.php
+  views/errors/       pagina.blade.php (403/404/419/429/500/503, 4xx, 5xx): paleta del panel, código ERR y enlace para volver
+  views/partials/toasts.blade.php  Toasts (panel, portal y login); también muestran los fallos de Livewire (§8.9)
 
 routes/
   web.php             settings/* (auth + rol del panel) y carga los demás
@@ -236,7 +242,7 @@ tests/Concurrencia/   Proceso hijo del test de concurrencia del código OT
 | Citas | Sebastian | Agenda en franjas configurables (08–14, 60 min) | `citas` | Hecho |
 | Empleados | Sebastian | Personal, cargo, sede, vínculo opcional a usuario | `empleados` | Hecho |
 | Configuración | Sebastian | Datos del taller e IVA (superadmin); catálogos (servicios, checklist, marcas/modelos). **No hay pantalla de sedes** (se cargan por seeder) | `empresa`, catálogos | Hecho |
-| Sistema | Sebastian | Auditoría (filtros, diff, PDF), usuarios y roles, sesiones activas, registros eliminados, estado del sistema, visor de logs | `auditorias`, `users`, `sessions` | Hecho |
+| Sistema | Sebastian | Auditoría (filtros, diff, PDF), usuarios y roles, sesiones activas, registros eliminados, estado del sistema, registro de errores (filtros, detalle con traza, resolver, PDF) y visor de logs | `auditorias`, `registros_error`, `users`, `sessions` | Hecho |
 | Portal público | Sebastian | Consulta por placa / cédula-RUC / QR; solicitud de cita | lectura de varias | Hecho |
 | **Inventario** | **Segundo dev** | Productos, categorías, proveedores, stock por sede, kardex | 6 tablas de inventario | Por hacer |
 | Facturación | — | UI de facturas y SRI | `facturas`, `factura_detalles` | Diferido |
@@ -245,7 +251,7 @@ tests/Concurrencia/   Proceso hijo del test de concurrencia del código OT
 
 ## 7. Modelo de datos
 
-23 tablas de negocio (22 del esquema base + `auditorias`), más las de Laravel (`users`, `sessions`, `cache`, `jobs`…) y Spatie.
+24 tablas de negocio (22 del esquema base + `auditorias` + `registros_error`), más las de Laravel (`users`, `sessions`, `cache`, `jobs`…) y Spatie.
 
 ### 7.1 Grupos
 
@@ -256,7 +262,7 @@ tests/Concurrencia/   Proceso hijo del test de concurrencia del código OT
 - **Inventario:** `categorias_producto`, `proveedores`, `productos`, `producto_proveedor`, `inventarios`, `movimientos_inventario`
 - **Facturación (diferida):** `facturas`, `factura_detalles`
 - **Citas:** `citas`
-- **Sistema:** `auditorias`
+- **Sistema:** `auditorias`, `registros_error`
 
 ### 7.2 Diagrama entidad-relación (simplificado)
 
@@ -360,6 +366,7 @@ erDiagram
 | `users` | UNIQUE `cedula` | Login |
 | `empresas_colaboradoras` | UNIQUE `ruc`, UNIQUE `nombre_normalizado` | Sin convenios repetidos (incluye eliminadas) |
 | `auditorias` | `(auditable_type, auditable_id)`, `(user_id, created_at)`, `created_at` | Historial de un registro, filtros por usuario y fecha |
+| `registros_error` | UNIQUE `huella_abierta`, `huella`, `(tipo, ultima_vez)`, `(user_id, ultima_vez)`, `ultima_vez` | Una sola fila abierta por error (upsert), búsqueda por código ERR, filtros (§8.9) |
 
 No hay índice compuesto `(sede_id, estado)` en OT: el listado no filtra por sede (ver §15, filtrado por sede).
 
@@ -375,6 +382,7 @@ No hay índice compuesto `(sede_id, estado)` en OT: el listado no filtra por sed
 | `2026_11_23_000004_add_iva_porcentaje_to_ordenes_trabajo_table` | IVA histórico (rellenado con el % vigente) |
 | `2026_11_24_000001_insertar_empresas_colaboradoras_iniciales` | **Migración de datos**: crea las 13 empresas colaboradoras reales con 0 % (ver §7.6) |
 | `2026_11_25_000001_add_nombre_normalizado_to_empresas_colaboradoras` | `nombre_normalizado` NOT NULL + UNIQUE (ver §7.6). Antes de cualquier ALTER verifica duplicados y, si los hay, se detiene listándolos (no fusiona ni borra). `down()`: quita índice y columna |
+| `2026_11_26_000001_create_registros_error_table` | Registro de errores (§8.9). `down()`: borra solo esa tabla |
 
 ### 7.6 Datos iniciales que vienen de migraciones (no de seeders)
 
@@ -522,6 +530,77 @@ flowchart LR
 - `actualizado` guarda solo los campos que cambiaron (antes/después). `password` y secretos se registran como `[oculto]`; `remember_token` no se registra.
 - Los updates masivos por query builder no disparan eventos (no quedan auditados).
 
+
+### 8.8 El modal "404 Not Found" en Nueva OT (causa y cómo se evita)
+
+**Síntoma:** en `/panel/ordenes/nueva`, a veces una acción de Livewire (`POST /livewire-357b71be/update`) abría el modal "404 Not Found". La página cargaba bien y al reintentar funcionaba.
+
+**Causa (demostrada):** el entorno, no el componente. Apache de Laragon corre PHP como módulo con hilos (`mod_php` ZTS + `mpm_winnt`: un proceso, muchos hilos). Laravel cargaba el `.env` con `putenv()` y lo leía con `getenv()`, que usan el entorno **del proceso**, compartido por las peticiones concurrentes; además PHP lo restaura al terminar cada petición. Como el repositorio de Dotenv es inmutable, una petición veía `APP_KEY` puesto por otro hilo, no lo escribía en la suya y, cuando ese hilo terminaba, se quedaba sin `APP_KEY`, `APP_DEBUG` ni `DB_*`. Sin `APP_KEY`, el endpoint de Livewire (`livewire-<8 hex del sha256 de APP_KEY>/update`) pasa a otro hash, la ruta pedida no existe y la respuesta es **404**. Sin `APP_DEBUG` tampoco hay Debugbar, por eso no quedaba rastro. Pasaba cuando dos peticiones coincidían: un clic que dispara una acción mientras corre otra, o el `GET /_debugbar/open` en paralelo.
+
+Pruebas: el `access_log` de Apache tenía `POST /livewire-357b71be/update 404 6586` sin su `GET /_debugbar/open` detrás. Una ráfaga de 12 peticiones concurrentes reprodujo 4 × 404 y 6 × 500, con `production.ERROR: No application encryption key has been specified` y conexiones a `3306 / laravel` (los valores por defecto) en `laravel.log`. Con el arreglo, 1.680 peticiones concurrentes respondieron 200.
+
+**Arreglo:** `Env::disablePutenv()` al principio de `bootstrap/app.php`. Así el `.env` se lee solo de `$_SERVER`/`$_ENV`, que son propios de cada petición. **No quitarlo.** `tests/Feature/EntornoConcurrenteTest.php` reproduce la carrera de forma determinista. Efecto secundario bueno: otra app Laravel servida por el mismo Apache ya no puede "prestarnos" sus variables.
+
+**Descartado (con prueba):**
+- Caché de rutas o de config vieja: no hay `routes-v7.php` ni `config.php` en `bootstrap/cache`, y `route:list` da el mismo hash.
+- `.htaccess` y VirtualHost: los POST llegan a `index.php`.
+- Modelo que ya no existe al rehidratar, o `findOrFail` en acciones: todas las interacciones del formulario por HTTP real dieron 200.
+- Componente `#[Lazy]` o caché de componentes: el formulario no tiene hijos diferidos.
+- Debugbar: no causa el 404, pero su `GET /_debugbar/open` es una de las peticiones concurrentes que lo disparaban.
+
+**Lo que se endureció además (eran 404 posibles):**
+- **Propiedades públicas de Livewire como ids, no modelos.** `Ordenes\Formulario::$ordenId`, `Vehiculos\Formulario::$vehiculoId` y `Vehiculos\Ficha::$vehiculoId` son `#[Locked]`. El modelo sale de un `#[Computed]` que reutiliza el que ya resolvió la ruta (`PersistentMiddleware::getResolvedRouteModel`), así que no suma consultas. Un modelo público se vuelve a buscar con `findOrFail` en cada petición y, si ya no existe, Livewire responde 404.
+- **Nada de `findOrFail`/`abort(404)` en acciones de Livewire**: se usa `find()` y, si no está, un toast (`AvisaRegistroInexistente`) o un error en el campo. El caso más grave era `Convenios\Listado::render()`: si otro usuario eliminaba el convenio con el modal abierto, cada render daba 404.
+- El `@click.outside` del buscador de la OT solo va al servidor si hay texto. Antes, cada clic en la página era una petición.
+- En desarrollo **no** se usa `route:cache`, `config:cache` ni `optimize`: el hash del endpoint depende de `APP_KEY` y una caché vieja daría el mismo 404. Si alguien los corrió: `php artisan optimize:clear`.
+
+### 8.9 Registro de errores (Sistema › Registro de errores)
+
+Inspirado en el aviso de errores de otro sistema de la casa (ver el reporte de la sesión), reescrito con nuestras convenciones y con tabla propia.
+
+```mermaid
+flowchart LR
+    EX[Excepción] -->|render| C[RegistroErrores::capturar]
+    EX -->|report: comandos, colas| C
+    C -->|huella sha256| U{¿transacción abierta?}
+    U -->|no| UP[(upsert registros_error)]
+    U -->|sí| T[al terminar la petición] --> UP
+    C -.BD caída o error de conexión.-> LOG[laravel.log]
+    C -->|código ERR-XXXXXX| R[respond: cabecera X-Codigo-Error]
+    R --> TO[Toast de Livewire / página de error]
+    UP --> P[Sistema › Registro de errores]
+    P -->|resolver / reabrir| AU[(auditorias)]
+    S[scheduler 03:15] --> PU[errores:purgar]
+```
+
+- **Captura** (`bootstrap/app.php → withExceptions`):
+  - `render` registra toda excepción que termina en una respuesta, también los 404/403/419 que Laravel no reporta.
+  - `respond` pone el código en la cabecera `X-Codigo-Error`.
+  - `report` cubre lo que no pasa por una respuesta (comandos, colas, `report()` manual).
+  - Una misma excepción se registra una sola vez. Se ignoran la validación, el 401 (login), el 429 y `HttpResponseException` (config `taller.errores.ignorar`), y todo 4xx que no sea 403, 404 o 419.
+- **Qué guarda:** nivel (`critical` para errores de PHP, de BD o falta de APP_KEY; `error`; `warning` para 4xx), tipo (`excepcion`, `livewire`, `http_404/403/419/500`), código HTTP, mensaje redactado, clase, archivo y línea (si nace en `vendor`, la primera línea **del proyecto** que llamó), traza **sin argumentos** y truncada, método, URL (en Livewire, la de la pantalla), ruta, componente y acción de Livewire (sacados del payload sin guardarlo), usuario, sede (solo si ya estaba cargada), IP y navegador.
+- **Agrupación:** la huella es el sha256 de tipo + clase + archivo + línea + (componente@acción, o ruta, o path normalizado); nunca el mensaje. Un mismo error es **una fila**: el upsert suma `ocurrencias` y mueve `ultima_vez`. `huella_abierta` vale la huella mientras el error está sin resolver y NULL al resolverlo, y tiene índice UNIQUE: una sola fila abierta por error, igual en MySQL y en SQLite. Si un error resuelto vuelve, nace una fila nueva y la vieja queda como historial.
+- **404 de bots:** los 404 de visitantes **sin sesión** fuera de `/panel`, `/settings` y Livewire se cuentan en **una sola fila agregada**, con la última URL. Los del panel y los de usuarios con sesión se registran agrupados por error. Limitación: en una ruta que no existe Laravel no inicia la sesión, así que ese 404 queda sin usuario.
+- **Privacidad:** no guarda payload, snapshot, cookies ni cabeceras. En la URL y el mensaje redacta toda clave que contenga `password`, `token`, `secret`, `key`, `authorization`, `cookie`, `signature` o `credential`, los hashes bcrypt y los valores secretos de la configuración (APP_KEY, contraseñas de BD, de correo y de redis).
+- **Nunca rompe la petición:** todo va en `try/catch`. Si la BD del registro falla, o el error es de conexión a la BD, o falta APP_KEY, se escribe una línea en `laravel.log` y la respuesta sale igual.
+  - Coste: 1 upsert por error y **ninguna consulta** en las peticiones sin error.
+  - Si hay una transacción abierta, la escritura espera al final de la petición para no deshacerse con ella.
+  - `taller.errores.conexion` permite escribir en otra conexión.
+- **Código de referencia:** `ERR-` + los 6 primeros hex de la huella (`ERR-7F3A9C`). Es estable para el mismo error y se puede buscar en la pantalla.
+- **Cara al usuario:** `resources/js/app.js` registra `Livewire.interceptRequest(...).onError` y cambia el modal por un toast: "No se pudo completar la acción. Código ERR-…".
+  - 419: "Su sesión expiró", con enlace para iniciar sesión.
+  - 403: "No tiene permiso".
+  - Sin red: aviso de conexión.
+  - En local se puede volver al modal de detalle con `TALLER_ERRORES_MODAL_LOCAL=true`.
+  - Las páginas 403/404/419/429/500/503 (`resources/views/errors/`) usan la paleta y muestran el código y un enlace para volver (`wire:navigate`).
+- **Pantalla** (`/panel/sistema/errores`, `Sistema\Errores`, solo superadmin):
+  - Filtros por tipo, nivel, usuario, fechas y estado; búsqueda con debounce por mensaje, URL, componente, ruta o código ERR.
+  - Detalle en modal con la traza (líneas del proyecto resaltadas, las de vendor plegadas) y "Copiar detalle" como texto.
+  - Marcar resuelto / reabrir (auditado como `error_resuelto` / `error_reabierto`) y exportar el filtro a PDF (auditado).
+  - El ítem del menú muestra los **errores** (`error`/`critical`) sin resolver de las últimas 24 h, de caché (60 s). Los avisos (404/403/419) no cuentan.
+  - El visor de archivos de `storage/logs` sigue como pestaña "Archivos de log".
+- **Purga:** `php artisan errores:purgar [--simular]` borra los resueltos con más de `dias_resueltos` (30) y todo lo que no se repite hace más de `dias_retencion` (90), en lotes de 500. Está programado a las 03:15 en `routes/console.php`. **El scheduler no corre solo.** En Laragon: Programador de tareas de Windows → una tarea que se repite cada minuto y ejecuta `C:\laragon\bin\php\php-8.3.36-Win32-vs16-x64\php.exe artisan schedule:run`, iniciando en la carpeta del proyecto. En Linux: cron `* * * * * php artisan schedule:run`.
+
 ---
 
 ## 9. Lógica de negocio
@@ -561,8 +640,9 @@ Orden de cálculo (verificado en `CalculadorDescuento`): `subtotal = Σ round(ca
 | Paginación (`config/taller.php → paginacion`) | Listados | Nunca `->get()` de tablas que crecen |
 | Caché de catálogos con invalidación | Catálogos, empresa | Una lectura por request |
 | `wire:loading` / `wire:dirty` | Botones y formularios | "Guardando…", "Cambios sin guardar" |
+| Ids en propiedades públicas | Componentes que reciben un modelo | `#[Locked]` id + `#[Computed]` que reutiliza el modelo de la ruta: snapshot chico, sin 404 al rehidratar, sin consultas extra (§8.8) |
 
-Medición: `php vendor/bin/phpunit --group=medicion` (consultas, ms, HTML y payload Livewire por pantalla) y `RendimientoConsultasTest` (topes y N+1).
+Medición: `php vendor/bin/phpunit --group=medicion` (consultas, ms, HTML y payload Livewire por pantalla; `MedicionAccionesTest`: KB, consultas y ms de cada petición de update) y `RendimientoConsultasTest` (topes y N+1).
 
 ---
 
@@ -575,6 +655,7 @@ Medición: `php vendor/bin/phpunit --group=medicion` (consultas, ms, HTML y payl
 | `--color-erp-texto` | `#1F2937` | Texto principal |
 | `--color-erp-acento` | `#1E40AF` | Botón primario, enlaces, foco, ítem activo, barra de progreso |
 | `--c-whatsapp` (panel.css) | `#15803D` | Única excepción: botón de WhatsApp |
+| `--color-erp-nivel-error` / `--color-erp-nivel-aviso` (+ `-suave`) | `#991B1B` / `#92400E` | Solo como color semántico del nivel en el registro de errores (siempre con texto) |
 
 `panel.css` usa alias `--c-*` que apuntan a `--color-erp-*`: los hex viven en un solo lugar. Los PDF (dompdf) llevan sus colores en línea porque dompdf no lee variables CSS.
 
@@ -604,20 +685,20 @@ Reglas: sin degradados, sombras grandes, ilustraciones, emojis ni look "startup/
 | Dónde | Qué va |
 |---|---|
 | `.env` | Credenciales, URL, puertos (`DB_PORT=3307`), entorno, drivers |
-| `config/taller.php` | `iva_por_defecto` (respaldo), `mantenimiento.intervalo_km`, `citas` (apertura, cierre, `duracion_franja_min`, días máx.), `portal` (throttle y límites), `paginacion` (por listado), `codigo_ot` (prefijo, relleno), `ordenes` (`cargos_tecnico`, `cargos_asesor`, `transiciones`, `reabrir_a`), `auditoria.max_filas_pdf`, `cache.ttl_seg` |
+| `config/taller.php` | `iva_por_defecto` (respaldo), `mantenimiento.intervalo_km`, `citas` (apertura, cierre, `duracion_franja_min`, días máx.), `portal` (throttle y límites), `paginacion` (por listado), `codigo_ot` (prefijo, relleno), `ordenes` (`cargos_tecnico`, `cargos_asesor`, `transiciones`, `reabrir_a`), `auditoria.max_filas_pdf`, `cache.ttl_seg`, `errores` (activo, conexión, tamaños, días de purga, contador del menú, modal en local, excepciones ignoradas, claves sensibles) |
 | `config/livewire.php` | Layout por defecto y barra de progreso |
 | Tabla `empresa` | Nombre, RUC, dirección, teléfono, `iva_porcentaje` vigente |
 | Tablas de catálogo | Marcas, modelos, servicios, checklist |
 | Constantes de modelo | Estados de OT/citas, cargos, formas de cobro, combustibles: el código ramifica por ellos (las **transiciones** sí están en config) |
 | Spatie | Roles como datos |
-| `lang/es/*` | Validación y contraseñas. Los textos de las vistas siguen en Blade (pendiente, §15) |
+| `lang/es/*` | Validación, contraseñas, `convenios.php` y `errores.php` (toast, páginas de error, avisos de registro inexistente). El resto de los textos de las vistas sigue en Blade (pendiente, §15) |
 
 ---
 
 ## 13. Pruebas y calidad
 
-- **Por defecto SQLite en memoria** (`phpunit.xml`): `php artisan test` → 141 tests.
-- **MySQL** (`phpunit.mysql.xml`, BD `taller_automotriz_test` en 3307): `php vendor/bin/phpunit --configuration=phpunit.mysql.xml` → 142 tests (incluye el grupo `mysql`: concurrencia real del código OT).
+- **Por defecto SQLite en memoria** (`phpunit.xml`): `php artisan test` → 170 tests.
+- **MySQL** (`phpunit.mysql.xml`, BD `taller_automotriz_test` en 3307): `php vendor/bin/phpunit --configuration=phpunit.mysql.xml` → 171 tests (incluye el grupo `mysql`: concurrencia real del código OT).
 - **En paralelo** (paratest, 3 procesos: lo más rápido medido en esta máquina de 4 núcleos con MySQL local):
   - `composer test:rapido` → SQLite en paralelo (~25 s frente a ~50 s en serie).
   - `composer test:mysql` → MySQL en paralelo sin el grupo `mysql` (Laravel crea `taller_automotriz_test_test_1…3`) y luego `test:serie`.
@@ -625,6 +706,7 @@ Reglas: sin degradados, sombras grandes, ilustraciones, emojis ni look "startup/
   - Equivalentes: `php artisan test --parallel --processes=3` / `php artisan test --parallel --processes=3 --configuration=phpunit.mysql.xml --exclude-group=mysql --exclude-group=medicion` / `php vendor/bin/phpunit --configuration=phpunit.mysql.xml --group=mysql`. Alternativa con variables: `$env:DB_CONNECTION="mysql"; $env:DB_PORT="3307"; $env:DB_DATABASE="taller_automotriz_test"; php artisan test`.
 - **Medición** (grupo `medicion`, fuera de la suite): `php vendor/bin/phpunit --group=medicion`.
 - Suites nuevas: `ConveniosNombreUnicoTest` (variantes de mayúsculas/tildes/espacios, editar, eliminadas, restaurar, índice, carrera), `NombreNormalizadoMigracionTest` (`DatabaseMigrations`: BD nueva, rollback y migración detenida por duplicados), `EmpresasColaboradorasInicialesTest` (migración de datos: 13, sin duplicar, respeta cambios y eliminadas, `down()` conservador), `RegistroRapidoConvenioTest` (selector, validación, cliente existente, descuento en la OT, consultas).
+- Suites de la sesión de errores: `HumoAccionesLivewireTest` (**permanente**: cada componente con su rol, propiedades y acciones con casos borde, y POST real al endpoint de update por pantalla con los 4 perfiles; todo componente nuevo entra aquí), `EntornoConcurrenteTest` (la carrera de `putenv`), `NuevaOt404Test` (secuencia del usuario, ruta real de update, registros que ya no existen), `RegistroErroresTest` (captura, agrupación, bots, privacidad, BD caída, transacción, purga, páginas de error), `SistemaRegistroErroresTest` (pantalla). Helper `tests/Concerns/PeticionLivewire`: hace el POST de update como el navegador.
 - Suites relevantes: `HumoRutasTest` (todas las rutas GET × invitado/sin rol/admin/superadmin), `MontajeComponentesTest` (cada componente con su rol + acciones), `NavegacionTest`, `RendimientoConsultasTest`, `AuditoriaTest`, `SistemaTest`, `ConveniosEliminarTest`, `BugsVerificacionTest`, `ConcurrenciaCodigoOtTest`, `TallerOrdenesTest`, `TallerModulosTest`, auth y settings, `MovimientoCssTest`.
 - Toda funcionalidad nueva lleva un test Feature del camino feliz y uno de validación. Antes de un PR: ambas suites en verde.
 
@@ -695,6 +777,8 @@ gitGraph
 | 15 | Porcentajes reales de convenio | Las 13 empresas nacen en 0 % | **Abierto (negocio)**: el admin los define en *Empresas colaboradoras* |
 | 16 | Empresas de demo en BD de desarrollo | — | **Resuelto**: eliminadas (soft delete) el 2026-11-21, restaurables desde Sistema |
 | 17 | CSS de Flux en el bundle del panel | `app.css` importa `flux.css` y escanea los stubs de Flux (338 KB, 40 KB gzip) aunque el panel no usa Flux | Pendiente: separar un bundle para "Mi perfil"/auth y probarlo en el navegador |
+| 18 | PHP como módulo con hilos en Apache | `mod_php` ZTS comparte el entorno del proceso: con `putenv` las peticiones concurrentes perdían APP_KEY (§8.8) | **Resuelto** con `Env::disablePutenv()`. En producción conviene PHP-FPM/FastCGI de todos modos |
+| 19 | Usuario en 404 de rutas inexistentes | Laravel no inicia la sesión si la ruta no existe: el registro de errores no sabe quién era | Aceptado (registrarlo costaría una sesión por cada bot) |
 
 ---
 

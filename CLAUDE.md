@@ -11,7 +11,7 @@
 Sistema Laravel para dar seguimiento a vehículos de un taller automotriz **multi-sede** en Quito, Ecuador.
 
 - **Panel interno** con login por **cédula** (roles Spatie `superadmin` y `admin`). Los técnicos no tienen cuenta en v1: son `empleados` con `user_id = null`.
-- **Sistema** (solo `superadmin`): auditoría, usuarios y roles, sesiones activas, registros eliminados, estado del sistema y logs.
+- **Sistema** (solo `superadmin`): auditoría, usuarios y roles, sesiones activas, registros eliminados, estado del sistema, registro de errores y logs.
 - **Portal público** sin login: consulta por **placa**, **cédula/RUC** o **QR** → descripción del vehículo, órdenes de servicio e historial de mantenimiento.
 - Entrega: **11 de diciembre de 2026**. Prioriza terminar y estabilizar sobre añadir funciones nuevas.
 
@@ -41,6 +41,9 @@ PHP 8.3 · Laravel 13.43.0 · Livewire 4.4.8 · Volt 1.11.2 (solo auth) · Flux 
 
 Si `artisan` apunta a otra BD o dice "No APP_KEY": hay variables de entorno fantasma. Revisa `Get-ChildItem Env:` y limpia con `Remove-Item Env:DB_*,Env:APP_KEY`.
 
+- **`Env::disablePutenv()` en `bootstrap/app.php` no se quita.** Apache de Laragon corre PHP como módulo con hilos: con `putenv` las peticiones concurrentes perdían APP_KEY y Livewire respondía 404 (ver `docs/ARQUITECTURA.md` §8.8).
+- **En desarrollo no se usa `route:cache`, `config:cache` ni `optimize`.** El endpoint de Livewire (`livewire-<hash de APP_KEY>/update`) y el `.env` cambian; una caché vieja da 404. Para limpiar: `php artisan optimize:clear`.
+
 Comandos destructivos (`migrate:fresh`, `migrate:reset`, `db:wipe`, borrar tablas o datos): **pide confirmación antes**, y nunca contra una BD que no sea local. En `taller_automotriz` solo `php artisan migrate` (aditivo).
 
 ### Tests
@@ -55,7 +58,8 @@ Comandos destructivos (`migrate:fresh`, `migrate:reset`, `db:wipe`, borrar tabla
   | `composer test:rapido` | SQLite en paralelo (el día a día) | `php artisan test --parallel --processes=3` |
   | `composer test:mysql` | MySQL en paralelo sin el grupo `mysql` + `test:serie` | `php artisan test --parallel --processes=3 --configuration=phpunit.mysql.xml --exclude-group=mysql --exclude-group=medicion` |
   | `composer test:serie` | Solo lo que NO va en paralelo: grupo `mysql` (concurrencia del código OT) | `php vendor/bin/phpunit --configuration=phpunit.mysql.xml --group=mysql` |
-  Laravel crea `taller_automotriz_test_test_1…N` en 3307. Si un test falla solo en paralelo es un bug de aislamiento del test: se arregla, no se excluye. Un test nuevo que lance procesos propios o comparta archivos en `storage/` va en `#[Group('mysql')]` o usa un nombre de archivo propio.
+  Laravel crea `taller_automotriz_test_test_1…N` en 3307.
+- **Humo de acciones (`HumoAccionesLivewireTest`)**: todo componente Livewire nuevo (panel, Sistema o portal) entra en su tabla de escenarios con su rol, sus propiedades y sus acciones principales, incluidos los casos borde (id inexistente, registro eliminado). `HumoRutasTest` solo hace GET. Si un test falla solo en paralelo es un bug de aislamiento del test: se arregla, no se excluye. Un test nuevo que lance procesos propios o comparta archivos en `storage/` va en `#[Group('mysql')]` o usa un nombre de archivo propio.
 - Antes de terminar: la suite debe pasar en **SQLite y en MySQL** (y una corrida en serie de vez en cuando, para que el paralelo no esconda nada).
 
 ---
@@ -84,6 +88,8 @@ Aplica siempre, en todo componente que crees o modifiques:
 - Listados paginados; nunca `->get()` sobre tablas que crecen.
 - `wire:key` en todo `@foreach`.
 - `#[Computed]` para datos derivados; propiedades públicas pequeñas (IDs, no colecciones).
+- **Propiedades públicas de Livewire = ids (`#[Locked]`), nunca modelos Eloquent.** El modelo sale de un `#[Computed]` que reutiliza el resuelto por la ruta (`PersistentMiddleware::getResolvedRouteModel`). Un modelo público se re-busca con `findOrFail` en cada petición: si ya no existe, 404.
+- **Nada de `findOrFail`, `firstOrFail` ni `abort(404)` dentro de acciones o `render()` de Livewire.** `find()` y, si no está, toast con el trait `App\Livewire\Concerns\AvisaRegistroInexistente` o error de validación en el campo.
 - Buscadores: `wire:model.live.debounce.300ms`. Formularios: `wire:model` diferido o `.blur`.
 - `#[Lazy]` con placeholder para bloques costosos.
 - `wire:loading` / `wire:dirty` para feedback inmediato (botón: `wire:loading.attr="disabled"` + "Guardando…"; pie de formulario: "Cambios sin guardar").
@@ -106,6 +112,7 @@ Aplica siempre, en todo componente que crees o modifiques:
 |---|---|
 | Pantallas | `app/Livewire/{Modulo}/` + `resources/views/livewire/{modulo}/` |
 | Auditoría | trait `app/Models/Concerns/Auditable.php`, modelo `app/Models/Auditoria.php`, listener `app/Listeners/AuditarAcceso.php` |
+| Registro de errores | `app/Support/RegistroErrores.php` (se engancha en `bootstrap/app.php → withExceptions`), modelo `RegistroError`, pantalla `Sistema\Errores`, purga `errores:purgar` |
 | Reglas de negocio reutilizables o transaccionales | `app/Services/` |
 | Efectos automáticos al guardar | `app/Observers/` |
 | Validaciones ecuatorianas | `app/Rules/CedulaRucEcuador`, `app/Rules/PlacaEcuador` |
@@ -137,6 +144,7 @@ Patrón: la ruta apunta a un componente Livewire de página; el componente valid
 - **Login**: por `users.cedula` + contraseña. Registro público deshabilitado. Un usuario con `bloqueado_at` no entra y pierde la sesión abierta. `settings/*` exige rol del panel.
 - **Cargo ≠ rol**: `empleados.cargo` es descriptivo; el acceso lo dan los roles Spatie.
 - **Portal público**: no mostrar precios internos, notas internas ni datos de otras personas.
+- **Errores**: no silenciar el 404/500 ni tapar excepciones. Toda excepción que llega a una respuesta queda en `registros_error` (una fila por error, agrupada por huella) con código `ERR-XXXXXX`; el usuario ve un toast o la página de error con ese código. Nunca guardar payload, snapshot, contraseñas, `_token`, cookies, APP_KEY ni valores del `.env` (los redacta `RegistroErrores`).
 
 ---
 
@@ -186,6 +194,8 @@ Pendiente / riesgos:
 ## 10. Qué NO hacer
 
 - `php artisan serve`, puerto 3306, `composer update`, `npm update`.
+- `route:cache`, `config:cache` u `optimize` en desarrollo; quitar `Env::disablePutenv()`.
+- Modelos Eloquent como propiedades públicas de Livewire; `findOrFail`/`abort(404)` en acciones de Livewire.
 - Recargas completas de página, `<form method="POST">` clásico, redirects que no sean de Livewire navegables.
 - Flux en el panel, colores fuera de la paleta, logos o iconos de marca inventados.
 - Constantes de negocio en código (IVA, horarios, porcentajes, transiciones de OT, tamaños de página). Los estados y cargos sí son constantes de modelo (`ESTADOS`, `CARGOS`) porque el código ramifica por ellos.
