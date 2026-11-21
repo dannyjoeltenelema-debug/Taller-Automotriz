@@ -20,7 +20,7 @@
         ['sistema.sesiones', 'Sesiones activas'],
         ['sistema.eliminados', 'Registros eliminados'],
         ['sistema.estado', 'Estado del sistema'],
-        ['sistema.logs', 'Logs'],
+        ['sistema.errores', 'Registro de errores'],
     ];
 @endphp
 <!DOCTYPE html>
@@ -91,13 +91,27 @@
                 @role('superadmin')
                     <div class="nav-title">Sistema</div>
                     @foreach ($sistema as [$ruta, $texto])
-                        <a href="{{ route($ruta) }}" wire:navigate class="nav-link">{{ $texto }}</a>
+                        @if ($ruta === 'sistema.errores')
+                            {{-- También queda activo en la pestaña "Archivos de log". El número lo pone Alpine (el menú es persistente). --}}
+                            <a href="{{ route($ruta) }}" wire:navigate class="nav-link flex items-center" data-activo-tambien="{{ route('sistema.logs', absolute: false) }}"
+                               x-data="{ n: 0 }" x-init="n = Number(document.getElementById('contador-errores')?.dataset.n ?? 0)"
+                               x-on:livewire:navigated.window="n = Number(document.getElementById('contador-errores')?.dataset.n ?? n)">
+                                {{ $texto }} <span class="contador-menu" x-show="n > 0" x-cloak x-text="n" :title="n + ' errores sin resolver en las últimas {{ config('taller.errores.contador_horas') }} h'"></span>
+                            </a>
+                        @else
+                            <a href="{{ route($ruta) }}" wire:navigate class="nav-link">{{ $texto }}</a>
+                        @endif
                     @endforeach
                 @endrole
             </nav>
         </aside>
     </div>
     @endpersist
+
+    @role('superadmin')
+        {{-- Fuera del marco persistente: se renderiza en cada navegación y el menú lee el número de aquí (de caché). --}}
+        <span id="contador-errores" data-n="{{ \App\Support\RegistroErrores::contadorMenu() }}" hidden></span>
+    @endrole
 
     <main class="md:ml-56 pt-12 min-w-0">
         {{-- Contenido: se reemplaza al navegar y entra con un fundido corto. --}}

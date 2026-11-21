@@ -4,6 +4,8 @@
         <div class="page-sub">storage/logs, solo lectura. Lo más reciente primero</div>
     </div>
 
+    @include('livewire.sistema.partials.pestanas-errores', ['activa' => 'logs'])
+
     <div class="panel">
         <div class="panel-head justify-start flex-wrap">
             <select class="inp w-auto" wire:model.live="archivo" aria-label="Archivo">
