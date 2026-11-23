@@ -3,6 +3,42 @@
 // Textos de la pantalla Nueva / editar orden de trabajo (Ordenes\Formulario).
 return [
 
+    'secciones' => [
+        'cliente' => ['titulo' => 'Cliente y vehículo', 'ayuda' => 'Busque por cédula/RUC, nombre o placa, o registre un cliente y su vehículo.'],
+        'ingreso' => ['titulo' => 'Ingreso', 'ayuda' => 'Sede y momento en que el vehículo entra al taller.'],
+        'recepcion' => ['titulo' => 'Recepción', 'ayuda' => 'Kilometraje, combustible, estado del vehículo y lo que pide el cliente.'],
+        'diagnostico' => ['titulo' => 'Diagnóstico y presupuesto', 'ayuda' => 'Servicios fijos del taller con un clic o ítems libres para trabajos puntuales.'],
+        'tecnico' => ['titulo' => 'Técnico y estado', 'ayuda' => 'Quién trabaja el vehículo, quién lo recibe y en qué estado está la orden.'],
+        'resumen' => ['titulo' => 'Resumen'],
+        'cobro' => ['titulo' => 'Cobro'],
+        'historial' => ['titulo' => 'Historial de estados'],
+    ],
+
+    'campos' => [
+        'tecnico' => 'Técnico asignado',
+        'sin_asignar' => '— Sin asignar —',
+        'asesor' => 'Asesor',
+        'seleccione' => '— Seleccione —',
+        'estado' => 'Estado de la orden',
+        'kilometraje' => 'Kilometraje de ingreso (km)',
+        'kilometraje_placeholder' => 'Ej. 85400',
+        'ultimo_km' => 'Último registrado: :km km',
+        'proximo_km' => 'Próximo km recomendado',
+        'proximo_ayuda' => 'km + :intervalo (editable)',
+        'recalcular' => 'Recalcular (km + intervalo)',
+        'combustible' => 'Nivel de combustible al ingreso',
+        'diagnostico' => 'Diagnóstico',
+        'diagnostico_placeholder' => 'Hallazgos del técnico y trabajo recomendado.',
+    ],
+
+    'acciones' => [
+        'cancelar' => 'Cancelar',
+        'guardar' => 'Guardar orden de trabajo',
+        'guardando' => 'Guardando…',
+        'sin_guardar' => 'Cambios sin guardar',
+        'imprimir' => 'Imprimir OT (PDF)',
+    ],
+
     'recepcion' => [
         'observaciones' => 'Observaciones generales / Motivo de ingreso',
         'observaciones_placeholder' => 'Síntomas que reporta el cliente, golpes o rayones previos, objetos de valor en la cabina, pedidos especiales…',

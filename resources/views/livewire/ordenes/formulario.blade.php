@@ -19,29 +19,22 @@
             </h1>
             @if ($cita_id)<div class="page-sub">Convirtiendo la cita #{{ $cita_id }} en orden de trabajo.</div>@endif
         </div>
-        <div class="flex gap-2 items-center">
-            <span class="muted text-[12px]" wire:dirty>Cambios sin guardar</span>
-            @if ($orden)
-                <a href="{{ route('ordenes.pdf', $orden) }}" target="_blank" class="btn">Imprimir OT (PDF)</a>
-            @endif
-            <button type="button" x-data="resumenOt" @click="guardar()" wire:loading.attr="disabled" wire:target="guardar" class="btn btn-primary">
-                <span wire:loading.remove wire:target="guardar">Guardar orden</span>
-                <span wire:loading wire:target="guardar">Guardando…</span>
-            </button>
-        </div>
+        @if ($orden)
+            <a href="{{ route('ordenes.pdf', $orden) }}" target="_blank" class="btn">{{ __('ordenes.acciones.imprimir') }}</a>
+        @endif
     </div>
 
     @if ($errors->any())
         <div class="alert alert-err mb-3">Revise los campos marcados ({{ $errors->count() }}).</div>
     @endif
 
-    <div class="grid lg:grid-cols-3 gap-3">
-        <div class="lg:col-span-2 space-y-3">
+    {{-- Debajo de lg la columna derecha pasa después del formulario; arriba de lg acompaña el scroll (sticky). --}}
+    <div class="grid lg:grid-cols-3 gap-3 items-start">
+        <div class="lg:col-span-2 space-y-3 min-w-0">
 
             {{-- ── Cliente y vehículo ── --}}
-            <section class="panel">
-                <div class="panel-head">1. Cliente y vehículo</div>
-                <div class="panel-body space-y-3">
+            <x-seccion-ot id="ot-seccion-cliente" numero="1" :titulo="__('ordenes.secciones.cliente.titulo')" :ayuda="__('ordenes.secciones.cliente.ayuda')">
+                <div class="space-y-3">
                     @if (! $cli)
                         {{-- Cierra la lista al hacer clic fuera; solo va al servidor si había texto (antes, cada clic de la página era una petición). --}}
                         <div class="relative" x-data @click.outside="$wire.buscarCliente !== '' && $wire.set('buscarCliente', '')">
@@ -98,12 +91,11 @@
                         </div>
                     @endif
                 </div>
-            </section>
+            </x-seccion-ot>
 
-            {{-- ── Datos de ingreso ── --}}
-            <section class="panel">
-                <div class="panel-head">2. Datos de ingreso</div>
-                <div class="panel-body grid sm:grid-cols-3 gap-3">
+            {{-- ── Ingreso ── --}}
+            <x-seccion-ot id="ot-seccion-ingreso" numero="2" :titulo="__('ordenes.secciones.ingreso.titulo')" :ayuda="__('ordenes.secciones.ingreso.ayuda')">
+                <div class="grid sm:grid-cols-3 gap-3">
                     <x-campo label="Sede" :req="true" error="sede_id">
                         <select class="inp" wire:model="sede_id">
                             @foreach ($sedes as $s) <option value="{{ $s->id }}" wire:key="sede-{{ $s->id }}">{{ $s->nombre }}</option> @endforeach
@@ -111,22 +103,6 @@
                     </x-campo>
                     <x-campo label="Fecha y hora de ingreso" :req="true" error="fecha_ingreso">
                         <input type="datetime-local" class="inp" wire:model="fecha_ingreso">
-                    </x-campo>
-                    <x-campo label="Nivel de combustible" error="nivel_combustible">
-                        <select class="inp" wire:model="nivel_combustible">
-                            @foreach (OrdenTrabajo::NIVELES_COMBUSTIBLE as $k => $v) <option value="{{ $k }}" wire:key="opt-{{ $k }}">{{ $v }}</option> @endforeach
-                        </select>
-                    </x-campo>
-                    <x-campo label="Kilometraje de ingreso" :req="true" error="kilometraje_ingreso">
-                        <input type="number" min="0" class="inp" wire:model.live.debounce.500ms="kilometraje_ingreso" placeholder="Ej. 45380">
-                        @if ($veh?->kilometraje_actual)<div class="muted text-[11.5px]">Último registrado: {{ number_format($veh->kilometraje_actual, 0, ',', '.') }} km</div>@endif
-                    </x-campo>
-                    <x-campo label="Próximo km recomendado" error="proximo_kilometraje">
-                        <div class="flex gap-1">
-                            <input type="number" min="0" class="inp" wire:model.blur="proximo_kilometraje">
-                            <button type="button" class="btn btn-sm h-[31px]" title="Recalcular (km + intervalo)" wire:click="recalcularProximo(true)">↺</button>
-                        </div>
-                        <div class="muted text-[11.5px]">km + {{ number_format($veh?->intervalo_mantenimiento_km ?? config('taller.mantenimiento.intervalo_km'), 0, ',', '.') }} (editable)</div>
                     </x-campo>
                     <div class="flex items-end">
                         @if ($veh)
@@ -136,15 +112,32 @@
                         @endif
                     </div>
                 </div>
-            </section>
+            </x-seccion-ot>
 
             {{-- ── Recepción ── --}}
-            <section class="panel">
-                <div class="panel-head">3. Recepción</div>
-                <div class="panel-body">
+            <x-seccion-ot id="ot-seccion-recepcion" numero="3" :titulo="__('ordenes.secciones.recepcion.titulo')" :ayuda="__('ordenes.secciones.recepcion.ayuda')">
+                <div class="grid sm:grid-cols-3 gap-3 mb-3">
+                    <x-campo :label="__('ordenes.campos.kilometraje')" :req="true" error="kilometraje_ingreso">
+                        <input type="number" min="0" class="inp" wire:model.live.debounce.500ms="kilometraje_ingreso" placeholder="{{ __('ordenes.campos.kilometraje_placeholder') }}">
+                        @if ($veh?->kilometraje_actual)<div class="muted text-[11.5px]">{{ __('ordenes.campos.ultimo_km', ['km' => number_format($veh->kilometraje_actual, 0, ',', '.')]) }}</div>@endif
+                    </x-campo>
+                    <x-campo :label="__('ordenes.campos.proximo_km')" error="proximo_kilometraje">
+                        <div class="flex gap-1">
+                            <input type="number" min="0" class="inp" wire:model.blur="proximo_kilometraje">
+                            <button type="button" class="btn btn-sm h-[31px]" title="{{ __('ordenes.campos.recalcular') }}" aria-label="{{ __('ordenes.campos.recalcular') }}" wire:click="recalcularProximo(true)">↺</button>
+                        </div>
+                        <div class="muted text-[11.5px]">{{ __('ordenes.campos.proximo_ayuda', ['intervalo' => number_format($veh?->intervalo_mantenimiento_km ?? config('taller.mantenimiento.intervalo_km'), 0, ',', '.')]) }}</div>
+                    </x-campo>
+                    <x-campo :label="__('ordenes.campos.combustible')" error="nivel_combustible">
+                        <select class="inp" wire:model="nivel_combustible">
+                            @foreach (OrdenTrabajo::NIVELES_COMBUSTIBLE as $k => $v) <option value="{{ $k }}" wire:key="opt-{{ $k }}">{{ $v }}</option> @endforeach
+                        </select>
+                    </x-campo>
+                </div>
+                <div>
                     {{-- Estado en Alpine (entangle diferido): marcar, agregar y quitar no van al servidor. wire:ignore evita que
                          el morph de Livewire pise lo que el usuario está editando; los errores se pintan debajo, fuera de esta zona. --}}
-                    <div class="grid md:grid-cols-2 gap-3 items-stretch" wire:ignore
+                    <div class="grid xl:grid-cols-2 gap-3 items-stretch" wire:ignore
                          x-data="checklistRecepcion({
                             items: $wire.entangle('checklist'),
                             obs: $wire.entangle('observaciones_recepcion'),
@@ -203,14 +196,13 @@
                         <div class="err" wire:key="chk-err-{{ $loop->index }}">{{ $msg }}</div>
                     @endforeach
                 </div>
-            </section>
+            </x-seccion-ot>
 
             {{-- ── Diagnóstico y presupuesto ── --}}
-            <section class="panel">
-                <div class="panel-head">4. Diagnóstico y presupuesto</div>
-                <div class="panel-body space-y-3">
-                    <x-campo label="Diagnóstico" error="diagnostico">
-                        <textarea class="inp" rows="3" wire:model="diagnostico"></textarea>
+            <x-seccion-ot id="ot-seccion-diagnostico" numero="4" :titulo="__('ordenes.secciones.diagnostico.titulo')" :ayuda="__('ordenes.secciones.diagnostico.ayuda')">
+                <div class="space-y-3">
+                    <x-campo :label="__('ordenes.campos.diagnostico')" error="diagnostico">
+                        <textarea class="inp" rows="3" wire:model="diagnostico" placeholder="{{ __('ordenes.campos.diagnostico_placeholder') }}"></textarea>
                     </x-campo>
 
                     {{-- Chips + tabla en Alpine sobre $wire.items: agregar, editar, quitar y recalcular sin ir al servidor.
@@ -243,7 +235,7 @@
 
                         <div class="tbl-wrap border border-[var(--c-border)]">
                             <table class="tbl tbl-presupuesto">
-                                <colgroup><col><col class="w-28"><col class="w-24"><col class="w-32"><col class="w-28"><col class="w-10"></colgroup>
+                                <colgroup><col><col class="c-tipo"><col class="c-cant"><col class="c-precio"><col class="c-sub"><col class="c-x"></colgroup>
                                 <thead><tr>
                                     <th>{{ __('ordenes.presupuesto.descripcion') }}</th><th>{{ __('ordenes.presupuesto.tipo') }}</th>
                                     <th class="num">{{ __('ordenes.presupuesto.cantidad') }}</th><th class="num">{{ __('ordenes.presupuesto.precio_unitario') }}</th>
@@ -291,17 +283,17 @@
                     </div>
                     @error('items') <div class="err">{{ $message }}</div> @enderror
                 </div>
-            </section>
+            </x-seccion-ot>
         </div>
 
-        {{-- ── Columna derecha ── --}}
-        <div class="space-y-3">
-            <section class="panel">
-                <div class="panel-head">Técnico y estado</div>
-                <div class="panel-body space-y-3">
-                    <x-campo label="Técnico asignado" error="tecnico_id">
+        {{-- ── Columna derecha: acompaña el scroll en pantallas anchas (debajo de la cabecera fija de 48 px) ── --}}
+        <div class="space-y-3 min-w-0 lg:sticky lg:top-[60px] lg:max-h-[calc(100vh-130px)] lg:overflow-y-auto">
+            {{-- max-h: cabecera (48 px + margen) y barra inferior (~66 px); si no cabe, la columna hace scroll propio. --}}
+            <x-seccion-ot id="ot-seccion-tecnico" :titulo="__('ordenes.secciones.tecnico.titulo')" :ayuda="__('ordenes.secciones.tecnico.ayuda')">
+                <div class="space-y-3">
+                    <x-campo :label="__('ordenes.campos.tecnico')" error="tecnico_id">
                         <select class="inp" wire:model="tecnico_id">
-                            <option value="">— Sin asignar —</option>
+                            <option value="">{{ __('ordenes.campos.sin_asignar') }}</option>
                             @foreach ($tecnicos as $tec)
                                 <option value="{{ $tec->id }}" wire:key="tec-{{ $tec->id }}">{{ $tec->nombre_completo }}{{ $tec->especialidad ? ' · '.$tec->especialidad : '' }}</option>
                             @endforeach
@@ -309,31 +301,30 @@
                     </x-campo>
                     @if ($this->requiereAsesor)
                         {{-- Usuario sin empleado vinculado (p. ej. superadmin): elige quién figura como asesor. --}}
-                        <x-campo label="Asesor" :req="true" error="asesor_id">
+                        <x-campo :label="__('ordenes.campos.asesor')" :req="true" error="asesor_id">
                             <select class="inp" wire:model="asesor_id">
-                                <option value="">— Seleccione —</option>
+                                <option value="">{{ __('ordenes.campos.seleccione') }}</option>
                                 @foreach ($this->asesores as $as)
                                     <option value="{{ $as->id }}" wire:key="as-{{ $as->id }}">{{ $as->nombre_completo }}</option>
                                 @endforeach
                             </select>
                         </x-campo>
                     @else
-                        <x-campo label="Asesor">
+                        <x-campo :label="__('ordenes.campos.asesor')">
                             <input class="inp" readonly value="{{ $orden?->asesor?->nombre_completo ?? auth()->user()->empleado?->nombre_completo ?? auth()->user()->name }}">
                         </x-campo>
                     @endif
-                    <x-campo label="Estado de la orden" error="estado">
+                    <x-campo :label="__('ordenes.campos.estado')" :req="true" error="estado">
                         <select class="inp" wire:model="estado">
                             @foreach ($estados as $k) <option value="{{ $k }}" wire:key="est-{{ $k }}">{{ OrdenTrabajo::ESTADOS[$k] }}</option> @endforeach
                         </select>
                     </x-campo>
                 </div>
-            </section>
+            </x-seccion-ot>
 
-            <section class="panel">
-                <div class="panel-head">Resumen</div>
+            <x-seccion-ot id="ot-seccion-resumen" :titulo="__('ordenes.secciones.resumen.titulo')">
                 {{-- Totales en vivo desde $wire.items (Alpine): solo para mostrar. El primer pintado viene del servidor. --}}
-                <div class="panel-body" wire:ignore x-data="resumenOt">
+                <div wire:ignore x-data="resumenOt">
                     <table class="w-full text-[13.5px] tabular-nums">
                         <tr><td class="py-1">Subtotal</td><td class="text-right" x-text="mostrar(t.subtotal)">{{ Dinero::mostrar($t['subtotal']) }}</td></tr>
                         <tr><td class="py-1">Descuento <span class="muted" x-show="Number(p.descuento) > 0" x-text="'(' + (p.convenio ?? 'convenio') + ' ' + porcentaje(p.descuento) + '%)'"></span></td>
@@ -342,11 +333,10 @@
                         <tr class="border-t border-[var(--c-border)] font-semibold text-[15px]"><td class="pt-2">Total</td><td class="pt-2 text-right" x-text="mostrar(t.total)">{{ Dinero::mostrar($t['total']) }}</td></tr>
                     </table>
                 </div>
-            </section>
+            </x-seccion-ot>
 
-            <section class="panel">
-                <div class="panel-head">Cobro</div>
-                <div class="panel-body grid grid-cols-2 gap-2">
+            <x-seccion-ot id="ot-seccion-cobro" :titulo="__('ordenes.secciones.cobro.titulo')">
+                <div class="grid grid-cols-2 gap-2">
                     <x-campo label="Estado de cobro" error="estado_cobro">
                         <select class="inp" wire:model.live="estado_cobro">
                             <option value="pendiente">Pendiente</option>
@@ -360,11 +350,10 @@
                         </select>
                     </x-campo>
                 </div>
-            </section>
+            </x-seccion-ot>
 
             @if ($historial->isNotEmpty())
-                <section class="panel">
-                    <div class="panel-head">Historial de estados</div>
+                <x-seccion-ot id="ot-seccion-historial" :titulo="__('ordenes.secciones.historial.titulo')">
                     <table class="tbl">
                         @foreach ($historial as $h)
                             <tr wire:key="hist-{{ $h->id }}">
@@ -374,9 +363,19 @@
                             </tr>
                         @endforeach
                     </table>
-                </section>
+                </x-seccion-ot>
             @endif
         </div>
+    </div>
+
+    {{-- ── Barra de acciones fija abajo (como la referencia): siempre a mano sin volver arriba ── --}}
+    <div class="barra-ot">
+        <span class="muted text-[12px] mr-auto" wire:dirty>{{ __('ordenes.acciones.sin_guardar') }}</span>
+        <a href="{{ route('ordenes.index') }}" wire:navigate class="btn">{{ __('ordenes.acciones.cancelar') }}</a>
+        <button type="button" x-data="resumenOt" @click="guardar()" wire:loading.attr="disabled" wire:target="guardar" class="btn btn-primary">
+            <span wire:loading.remove wire:target="guardar">{{ __('ordenes.acciones.guardar') }}</span>
+            <span wire:loading wire:target="guardar">{{ __('ordenes.acciones.guardando') }}</span>
+        </button>
     </div>
 
     {{-- ── Modal: Registro rápido de cliente y vehículo ── --}}
