@@ -46,10 +46,21 @@ class MedicionFormularioOtTest extends TestCase
         $snapshot = $this->snapshotDe($html, 'ordenes.formulario');
         $carga = sprintf("| Carga inicial | %d | %.1f | %.1f | %.1f |\n", $consultasCarga, strlen($html) / 1024, strlen($snapshot) / 1024, $ms[intdiv(count($ms), 2)]);
 
-        // Clics en chips: cada uno, una petición de update (lo que ve el usuario mientras espera la fila).
+        // Clics en chips: antes, cada uno era una petición de update (lo que el usuario esperaba para ver la fila).
+        // Desde la FASE 2 el chip es Alpine: 0 peticiones; se mide en cambio Guardar con esas líneas.
         $ids = Catalogos::servicios()->pluck('id')->all();
         $filas = '';
-        for ($i = 0; $i < self::CLICS; $i++) {
+        $porServidor = str_contains($html, 'wire:click="agregarServicio');
+        if (! $porServidor) {
+            $items = array_map(fn ($id) => ['tipo' => 'servicio_fijo', 'servicio_id' => $id, 'descripcion' => 'Servicio', 'cantidad' => '1', 'precio_unitario' => '10.00'],
+                array_slice($ids, 0, self::CLICS));
+            $updates = ['items' => $items, 'cliente_id' => 1, 'vehiculo_id' => \App\Models\Vehiculo::where('cliente_id', 1)->value('id'), 'kilometraje_ingreso' => 50000, 'asesor_id' => \App\Models\Empleado::asesoresActivos()->value('id')];
+            $req = strlen(json_encode(['components' => [['snapshot' => $snapshot, 'updates' => $updates, 'calls' => [['path' => '', 'method' => 'guardar', 'params' => ['52.50']]]]]]));
+            [$r, $consultas, $t] = $this->medir(fn () => $this->postLivewire($snapshot, $updates, [['guardar', ['52.50']]])->assertOk());
+            $filas = sprintf("| 1 a %d | 0 (Alpine) | — | — | — | 0 | 0 |\n| Guardar con %d líneas | 1 | %.1f | %.1f | — | %d | %.1f |\n",
+                self::CLICS, self::CLICS, $req / 1024, strlen($r->getContent()) / 1024, $consultas, $t);
+        }
+        for ($i = 0; $porServidor && $i < self::CLICS; $i++) {
             $id = $ids[$i % count($ids)];
             $req = strlen(json_encode(['components' => [['snapshot' => $snapshot, 'updates' => (object) [], 'calls' => [['path' => '', 'method' => 'agregarServicio', 'params' => [$id]]]]]]));
             [$r, $consultas, $t] = $this->medir(fn () => $this->postLivewire($snapshot, [], [['agregarServicio', [$id]]])->assertOk());

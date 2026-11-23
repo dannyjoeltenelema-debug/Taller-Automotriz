@@ -24,7 +24,7 @@
             @if ($orden)
                 <a href="{{ route('ordenes.pdf', $orden) }}" target="_blank" class="btn">Imprimir OT (PDF)</a>
             @endif
-            <button type="button" wire:click="guardar" wire:loading.attr="disabled" wire:target="guardar" class="btn btn-primary">
+            <button type="button" x-data="resumenOt" @click="guardar()" wire:loading.attr="disabled" wire:target="guardar" class="btn btn-primary">
                 <span wire:loading.remove wire:target="guardar">Guardar orden</span>
                 <span wire:loading wire:target="guardar">Guardando…</span>
             </button>
@@ -213,50 +213,83 @@
                         <textarea class="inp" rows="3" wire:model="diagnostico"></textarea>
                     </x-campo>
 
-                    <div>
-                        <label class="lbl">Servicios fijos (clic para agregar)</label>
-                        <div class="flex flex-wrap gap-1">
-                            @foreach ($servicios as $s)
-                                <button type="button" class="btn btn-sm" wire:click="agregarServicio({{ $s->id }})" wire:key="srv-{{ $s->id }}">
-                                    {{ $s->nombre }} <span class="muted">{{ Dinero::mostrar($s->precio_referencial) }}</span>
-                                </button>
-                            @endforeach
-                            <button type="button" class="btn btn-sm" style="border-style:dashed" wire:click="agregarLibre">+ Agregar ítem libre</button>
+                    {{-- Chips + tabla en Alpine sobre $wire.items: agregar, editar, quitar y recalcular sin ir al servidor.
+                         El catálogo (caché de Catalogos, invalidada al guardar un servicio) llega una vez con la página. --}}
+                    <div class="space-y-3" wire:ignore
+                         x-data="presupuestoOt({
+                            servicios: @js($servicios->map(fn ($s) => ['id' => $s->id, 'nombre' => $s->nombre, 'precio' => Dinero::r($s->precio_referencial)])->values()),
+                            filtroDesde: {{ (int) config('taller.ordenes.filtro_servicios_desde') }},
+                            componente: @js($this->getId()),
+                         })">
+                        <div>
+                            <div class="flex flex-wrap items-center justify-between gap-2 mb-1">
+                                <span class="lbl mb-0">{{ __('ordenes.presupuesto.servicios_fijos') }} <span class="muted font-normal">· {{ __('ordenes.presupuesto.servicios_ayuda') }}</span></span>
+                                <input type="search" class="inp w-56" x-show="conFiltro" x-model="filtro" placeholder="{{ __('ordenes.presupuesto.filtrar') }}" aria-label="{{ __('ordenes.presupuesto.filtrar') }}">
+                            </div>
+                            <div class="flex flex-wrap gap-1">
+                                <template x-for="s in servicios" :key="s.id">
+                                    <button type="button" class="chip-srv" x-show="visible(s)" :class="agregado(s) && 'chip-srv-activo'" @click="agregar(s)" :aria-pressed="agregado(s) ? 'true' : 'false'">
+                                        <svg x-show="agregado(s)" viewBox="0 0 12 12" width="10" height="10" aria-hidden="true"><path d="M2 6.5l2.5 2.5L10 3.5" stroke="currentColor" stroke-width="1.8" fill="none"/></svg>
+                                        <span x-text="s.nombre"></span> <span class="chip-precio" x-text="precio(s)"></span>
+                                    </button>
+                                </template>
+                                <span class="muted text-[12px] self-center" x-show="conFiltro && sinCoincidencias">{{ __('ordenes.presupuesto.sin_coincidencias') }}</span>
+                            </div>
+                            <div class="flex flex-wrap items-center justify-between gap-2 mt-2">
+                                <button type="button" class="btn btn-sm chip-libre" @click="agregarLibre()">{{ __('ordenes.presupuesto.agregar_libre') }}</button>
+                                <span class="muted text-[11.5px]">{{ __('ordenes.presupuesto.edicion_ayuda') }}</span>
+                            </div>
                         </div>
-                        @error('items') <div class="err">{{ $message }}</div> @enderror
-                    </div>
 
-                    <div class="tbl-wrap border border-[var(--c-border)]">
-                        <table class="tbl">
-                            <thead><tr><th>Descripción</th><th>Tipo</th><th class="num w-20">Cant.</th><th class="num w-28">P. unit.</th><th class="num w-24">Subtotal</th><th class="w-8"></th></tr></thead>
-                            <tbody>
-                            @forelse ($items as $i => $it)
-                                <tr wire:key="item-{{ $i }}-{{ $it['tipo'] }}-{{ $it['servicio_id'] }}">
-                                    <td>
-                                        <input type="text" class="inp h-[26px]" wire:model.blur="items.{{ $i }}.descripcion" placeholder="Descripción del trabajo o repuesto">
-                                        @error("items.$i.descripcion") <div class="err">{{ $message }}</div> @enderror
-                                    </td>
-                                    <td class="whitespace-nowrap">{{ $it['tipo'] === 'servicio_fijo' ? 'Servicio fijo' : 'Libre' }}</td>
-                                    <td><input type="number" step="0.01" min="0" class="inp h-[26px] text-right" wire:model.blur="items.{{ $i }}.cantidad">
-                                        @error("items.$i.cantidad") <div class="err">{{ $message }}</div> @enderror</td>
-                                    <td><input type="number" step="0.01" min="0" class="inp h-[26px] text-right" wire:model.blur="items.{{ $i }}.precio_unitario">
-                                        @error("items.$i.precio_unitario") <div class="err">{{ $message }}</div> @enderror</td>
-                                    <td class="num">{{ Dinero::r(\App\Services\CalculadorDescuento::subtotalLinea(is_numeric($it['cantidad']) ? $it['cantidad'] : 0, is_numeric($it['precio_unitario']) ? $it['precio_unitario'] : 0)) }}</td>
-                                    <td><button type="button" class="btn btn-sm btn-danger" wire:click="quitarItem({{ $i }})" title="Quitar">✕</button></td>
-                                </tr>
-                            @empty
-                                <tr><td colspan="6" class="muted text-center py-3">Agregue servicios fijos o ítems libres.</td></tr>
-                            @endforelse
-                            {{-- Líneas tipo=producto: las gestiona el módulo Inventario (solo lectura aquí). --}}
-                            @foreach ($productos as $p)
-                                <tr class="muted" wire:key="prod-{{ $loop->index }}">
-                                    <td>{{ $p->descripcion }}</td><td>Producto</td>
-                                    <td class="num">{{ $p->cantidad }}</td><td class="num">{{ $p->precio_unitario }}</td><td class="num">{{ $p->subtotal }}</td><td></td>
-                                </tr>
-                            @endforeach
-                            </tbody>
-                        </table>
+                        <div class="tbl-wrap border border-[var(--c-border)]">
+                            <table class="tbl tbl-presupuesto">
+                                <colgroup><col><col class="w-28"><col class="w-24"><col class="w-32"><col class="w-28"><col class="w-10"></colgroup>
+                                <thead><tr>
+                                    <th>{{ __('ordenes.presupuesto.descripcion') }}</th><th>{{ __('ordenes.presupuesto.tipo') }}</th>
+                                    <th class="num">{{ __('ordenes.presupuesto.cantidad') }}</th><th class="num">{{ __('ordenes.presupuesto.precio_unitario') }}</th>
+                                    <th class="num">{{ __('ordenes.presupuesto.subtotal') }}</th><th><span class="sr-only">{{ __('ordenes.presupuesto.quitar') }}</span></th>
+                                </tr></thead>
+                                <tbody>
+                                    <template x-for="(it, i) in items" :key="i">
+                                        <tr :data-fila="`${componente}-item-${i}`">
+                                            <td>
+                                                <input type="text" class="inp h-[28px]" x-model="it.descripcion" maxlength="255" placeholder="{{ __('ordenes.presupuesto.descripcion_placeholder') }}">
+                                                <div class="err" x-show="error(i, 'descripcion') || error(i, 'servicio_id')" x-text="error(i, 'descripcion') || error(i, 'servicio_id')"></div>
+                                            </td>
+                                            <td><span class="tipo-linea" x-text="it.tipo === 'servicio_fijo' ? @js(__('ordenes.presupuesto.tipos.servicio_fijo')) : @js(__('ordenes.presupuesto.tipos.libre'))"></span></td>
+                                            <td>
+                                                <input type="text" inputmode="decimal" class="inp h-[28px] text-right" x-model="it.cantidad" @change="it.cantidad = String(it.cantidad).trim().replace(',', '.')" aria-label="{{ __('ordenes.presupuesto.cantidad') }}">
+                                                <div class="err" x-show="error(i, 'cantidad')" x-text="error(i, 'cantidad')"></div>
+                                            </td>
+                                            <td>
+                                                <input type="text" inputmode="decimal" class="inp h-[28px] text-right" x-model="it.precio_unitario" @change="it.precio_unitario = String(it.precio_unitario).trim().replace(',', '.')" aria-label="{{ __('ordenes.presupuesto.precio_unitario') }}">
+                                                <div class="err" x-show="error(i, 'precio_unitario')" x-text="error(i, 'precio_unitario')"></div>
+                                            </td>
+                                            <td class="num font-semibold" x-text="subtotal(i)"></td>
+                                            <td class="text-center">
+                                                <button type="button" class="chk-quitar" @click="quitar(i)" title="{{ __('ordenes.presupuesto.quitar') }}" aria-label="{{ __('ordenes.presupuesto.quitar') }}">
+                                                    <svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" stroke-width="1.6" fill="none"/></svg>
+                                                </button>
+                                            </td>
+                                        </tr>
+                                    </template>
+                                    <tr x-show="items.length === 0 && {{ $productos->isEmpty() ? 'true' : 'false' }}"><td colspan="6" class="muted text-center py-3">{{ __('ordenes.presupuesto.vacio') }}</td></tr>
+                                </tbody>
+                                {{-- Líneas tipo=producto: las gestiona el módulo Inventario (solo lectura aquí). --}}
+                                @if ($productos->isNotEmpty())
+                                    <tbody>
+                                    @foreach ($productos as $p)
+                                        <tr class="muted" wire:key="prod-{{ $loop->index }}">
+                                            <td>{{ $p->descripcion }}</td><td><span class="tipo-linea">{{ __('ordenes.presupuesto.tipos.producto') }}</span></td>
+                                            <td class="num">{{ $p->cantidad }}</td><td class="num">{{ Dinero::mostrar($p->precio_unitario) }}</td><td class="num">{{ Dinero::mostrar($p->subtotal) }}</td><td></td>
+                                        </tr>
+                                    @endforeach
+                                    </tbody>
+                                @endif
+                            </table>
+                        </div>
                     </div>
+                    @error('items') <div class="err">{{ $message }}</div> @enderror
                 </div>
             </section>
         </div>
@@ -299,13 +332,14 @@
 
             <section class="panel">
                 <div class="panel-head">Resumen</div>
-                <div class="panel-body">
-                    <table class="w-full text-[13.5px]">
-                        <tr><td class="py-1">Subtotal</td><td class="num text-right">{{ Dinero::mostrar($t['subtotal']) }}</td></tr>
-                        <tr><td class="py-1">Descuento @if($t['porcentaje_descuento'] > 0)<span class="muted">(convenio {{ rtrim(rtrim(number_format($t['porcentaje_descuento'], 2), '0'), '.') }}%)</span>@endif</td>
-                            <td class="text-right">− {{ Dinero::mostrar($t['descuento']) }}</td></tr>
-                        <tr><td class="py-1">IVA {{ rtrim(rtrim(number_format($t['porcentaje_iva'], 2), '0'), '.') }}%</td><td class="text-right">{{ Dinero::mostrar($t['iva']) }}</td></tr>
-                        <tr class="border-t border-[var(--c-border)] font-semibold text-[15px]"><td class="pt-2">Total</td><td class="pt-2 text-right">{{ Dinero::mostrar($t['total']) }}</td></tr>
+                {{-- Totales en vivo desde $wire.items (Alpine): solo para mostrar. El primer pintado viene del servidor. --}}
+                <div class="panel-body" wire:ignore x-data="resumenOt">
+                    <table class="w-full text-[13.5px] tabular-nums">
+                        <tr><td class="py-1">Subtotal</td><td class="text-right" x-text="mostrar(t.subtotal)">{{ Dinero::mostrar($t['subtotal']) }}</td></tr>
+                        <tr><td class="py-1">Descuento <span class="muted" x-show="Number(p.descuento) > 0" x-text="'(' + (p.convenio ?? 'convenio') + ' ' + porcentaje(p.descuento) + '%)'"></span></td>
+                            <td class="text-right" x-text="'− ' + mostrar(t.descuento)">− {{ Dinero::mostrar($t['descuento']) }}</td></tr>
+                        <tr><td class="py-1" x-text="'IVA ' + porcentaje(p.iva) + '%'">IVA {{ rtrim(rtrim(number_format($t['porcentaje_iva'], 2), '0'), '.') }}%</td><td class="text-right" x-text="mostrar(t.iva)">{{ Dinero::mostrar($t['iva']) }}</td></tr>
+                        <tr class="border-t border-[var(--c-border)] font-semibold text-[15px]"><td class="pt-2">Total</td><td class="pt-2 text-right" x-text="mostrar(t.total)">{{ Dinero::mostrar($t['total']) }}</td></tr>
                     </table>
                 </div>
             </section>

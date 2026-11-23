@@ -3,8 +3,156 @@
  | de cada página: así el layout pesa menos en cada navegación.
  | Alpine lo trae Livewire; se registran en "alpine:init".
  */
+/*
+ | Dinero en el navegador: SOLO para mostrar. Centavos enteros (nunca float) con el mismo redondeo half-up de
+ | App\Support\Dinero; el servidor recalcula todo con BCMath al guardar y es la fuente de verdad.
+ */
+const Dinero = {
+    // "12.345" → 1235 (redondea a 2 decimales); texto inválido → 0. Admite coma decimal.
+    centavos(v) {
+        let s = String(v ?? '').trim().replace(',', '.')
+        if (! /^-?(\d+\.?\d*|\.\d+)$/.test(s)) return 0
+        const neg = s.startsWith('-')
+        if (neg) s = s.slice(1)
+        const [ent, dec = ''] = s.split('.')
+        const milesimas = parseInt(ent || '0', 10) * 1000 + parseInt((dec + '000').slice(0, 3), 10)
+        const c = Math.floor((milesimas + 5) / 10)
+        return neg ? -c : c
+    },
+    // round(a × b, 2) con a y b en centavos.
+    multiplicar(aC, bC) {
+        const p = aC * bC
+        return Math.sign(p) * Math.floor((Math.abs(p) + 50) / 100)
+    },
+    // round(base × % / 100, 2) con base y % en centavos.
+    porcentaje(baseC, pctC) {
+        const p = baseC * pctC
+        return Math.sign(p) * Math.floor((Math.abs(p) + 5000) / 10000)
+    },
+    // Mismo formato que Dinero::mostrar(): "$ 1,234.50".
+    mostrar(c) {
+        const abs = Math.abs(c)
+        const ent = Math.floor(abs / 100).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',')
+        return '$ ' + (c < 0 ? '-' : '') + ent + '.' + String(abs % 100).padStart(2, '0')
+    },
+    texto(c) {
+        const abs = Math.abs(c)
+        return (c < 0 ? '-' : '') + Math.floor(abs / 100) + '.' + String(abs % 100).padStart(2, '0')
+    },
+}
+
+/*
+ | Totales de la OT a partir del estado de Livewire ($wire.items + $wire.presupuesto), en centavos.
+ | Mismo orden que CalculadorDescuento: subtotal = Σ round(cant × precio) → descuento → base → IVA → total.
+ */
+function totalesOt($wire) {
+    const lineas = ($wire.items ?? []).map((it) => Dinero.multiplicar(Dinero.centavos(it.cantidad), Dinero.centavos(it.precio_unitario)))
+    const p = $wire.presupuesto ?? {}
+    const subtotal = lineas.reduce((a, b) => a + b, 0) + Dinero.centavos(p.productos)
+    const descuento = Dinero.porcentaje(subtotal, Dinero.centavos(p.descuento))
+    const base = subtotal - descuento
+    const iva = Dinero.porcentaje(base, Dinero.centavos(p.iva))
+    return { lineas, subtotal, descuento, iva, total: base + iva }
+}
+window.TallerOt = { Dinero, totalesOt }
+
 document.addEventListener('alpine:init', () => {
     const Alpine = window.Alpine
+
+    // Presupuesto de la OT (chips + tabla de líneas): 0 peticiones por clic. Las líneas son $wire.items
+    // (estado local de Livewire, diferido): se envían con la siguiente acción (Guardar).
+    Alpine.data('presupuestoOt', ({ servicios, filtroDesde, componente }) => ({
+        servicios,
+        componente,
+        filtro: '',
+        errores: {},
+        init() {
+            // Los errores de validación de cada fila (items.N.campo): esta zona tiene wire:ignore, así que se
+            // copian del snapshot cada vez que Livewire responde.
+            const leer = () => { this.errores = { ...(this.$wire.$errors.messages() ?? {}) } }
+            leer()
+            this.$wire.$interceptMessage(({ onSuccess }) => onSuccess(({ onMorphed }) => onMorphed(leer)))
+        },
+        get items() {
+            return this.$wire.items
+        },
+        get totales() {
+            return totalesOt(this.$wire)
+        },
+        get conFiltro() {
+            return this.servicios.length > filtroDesde
+        },
+        visible(s) {
+            const f = this.filtro.trim().toLowerCase()
+            return f === '' || s.nombre.toLowerCase().includes(f)
+        },
+        get sinCoincidencias() {
+            return this.servicios.every((s) => ! this.visible(s))
+        },
+        indiceDe(servicioId) {
+            return this.items.findIndex((it) => it.tipo === 'servicio_fijo' && Number(it.servicio_id) === Number(servicioId))
+        },
+        agregado(s) {
+            return this.indiceDe(s.id) !== -1
+        },
+        agregar(s) {
+            let i = this.indiceDe(s.id)
+            if (i === -1) {
+                this.items.push({ tipo: 'servicio_fijo', servicio_id: s.id, descripcion: s.nombre, cantidad: '1', precio_unitario: s.precio })
+                i = this.items.length - 1
+            } else {
+                // Ya estaba: suma 1 (no duplica la línea).
+                const c = Dinero.centavos(this.items[i].cantidad) + 100
+                this.items[i].cantidad = Dinero.texto(c).replace(/\.00$/, '')
+            }
+            this.destello(i)
+        },
+        agregarLibre() {
+            this.items.push({ tipo: 'libre', servicio_id: null, descripcion: '', cantidad: '1', precio_unitario: '0.00' })
+            const i = this.items.length - 1
+            this.$nextTick(() => this.$root.querySelector(`[data-fila="${componente}-item-${i}"] input`)?.focus())
+        },
+        quitar(i) {
+            this.items.splice(i, 1)
+            // Los errores son por posición: tras quitar una fila ya no corresponden.
+            this.errores = {}
+        },
+        destello(i) {
+            window.dispatchEvent(new CustomEvent('fila-nueva', { detail: { id: `${componente}-item-${i}` } }))
+        },
+        error(i, campo) {
+            return (this.errores[`items.${i}.${campo}`] ?? [])[0] ?? ''
+        },
+        subtotal(i) {
+            return Dinero.mostrar(this.totales.lineas[i] ?? 0)
+        },
+        mostrar(c) {
+            return Dinero.mostrar(c)
+        },
+        precio(s) {
+            return Dinero.mostrar(Dinero.centavos(s.precio))
+        },
+    }))
+
+    // Resumen de totales en vivo (columna derecha). Solo muestra; el servidor recalcula al guardar.
+    Alpine.data('resumenOt', () => ({
+        get t() {
+            return totalesOt(this.$wire)
+        },
+        get p() {
+            return this.$wire.presupuesto ?? {}
+        },
+        mostrar(c) {
+            return Dinero.mostrar(c)
+        },
+        porcentaje(v) {
+            const s = String(v ?? '0')
+            return s.includes('.') ? s.replace(/0+$/, '').replace(/\.$/, '') : s
+        },
+        guardar() {
+            this.$wire.guardar(Dinero.texto(this.t.total))
+        },
+    }))
 
     // Menú persistente (@persist): marca el ítem activo según la URL (como wire:current: /panel/ordenes
     // cubre /panel/ordenes/nueva) y desliza el indicador con transform (la altura no se anima).

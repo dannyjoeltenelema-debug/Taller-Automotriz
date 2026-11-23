@@ -7,6 +7,7 @@ use App\Models\Auditoria;
 use App\Models\Cita;
 use App\Models\Cliente;
 use App\Models\Empleado;
+use App\Models\Empresa;
 use App\Models\Modelo;
 use App\Models\OrdenTrabajo;
 use App\Models\Servicio;
@@ -18,6 +19,7 @@ use App\Support\Catalogos;
 use App\Support\Dinero;
 use App\Support\Placa;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Computed;
@@ -83,8 +85,17 @@ class Formulario extends Component
     /** Solo si el usuario no tiene empleado vinculado (p. ej. un superadmin): quién figura como asesor. */
     public ?int $asesor_id = null;
 
-    // Presupuesto: ítems servicio_fijo | libre
+    // Presupuesto: ítems servicio_fijo | libre. Se editan en el navegador ($wire.items, sin petición por clic);
+    // el servidor los valida y recalcula los totales al guardar.
     public array $items = [];
+
+    /**
+     * Lo que el navegador necesita para mostrar los totales en vivo: % de descuento del convenio, % de IVA
+     * (el guardado en la OT o el vigente), subtotal de las líneas de Inventario (solo lectura) y nombre del
+     * convenio. Solo para mostrar: el servidor nunca lo usa para calcular.
+     */
+    #[Locked]
+    public array $presupuesto = ['descuento' => '0.00', 'iva' => '0.00', 'productos' => '0.00', 'convenio' => null];
 
     // Estado y cobro
     public string $estado = 'recibido';
@@ -117,6 +128,7 @@ class Formulario extends Component
                     'tipo' => $i->tipo, 'servicio_id' => $i->servicio_id, 'descripcion' => $i->descripcion,
                     'cantidad' => (string) $i->cantidad, 'precio_unitario' => (string) $i->precio_unitario,
                 ])->all();
+            $this->sincronizarPresupuesto();
 
             return;
         }
@@ -138,6 +150,25 @@ class Formulario extends Component
             $this->cliente_id = $vehiculo->cliente_id;
             $this->vehiculo_id = $vehiculo->id;
         }
+        $this->sincronizarPresupuesto();
+    }
+
+    /** Actualiza $presupuesto (convenio e IVA) tras cambiar de cliente. Reutiliza el computed cliente: 0 consultas extra. */
+    private function sincronizarPresupuesto(): void
+    {
+        unset($this->cliente);
+        $convenio = $this->cliente?->empresaColaboradora;
+        $this->presupuesto = [
+            'descuento' => Dinero::r($convenio?->porcentaje_descuento ?? 0),
+            'iva' => Dinero::r($this->orden?->iva_porcentaje ?? Empresa::ivaPorcentaje()),
+            'productos' => Dinero::sumar(...$this->productosExistentes->pluck('subtotal')->all()),
+            'convenio' => $convenio?->nombre,
+        ];
+    }
+
+    public function updatedClienteId(): void
+    {
+        $this->sincronizarPresupuesto();
     }
 
     private function prefillDesdeCita(Cita $cita): void
@@ -258,12 +289,14 @@ class Formulario extends Component
 
         $this->buscarCliente = '';
         $this->recalcularProximo();
+        $this->sincronizarPresupuesto();
     }
 
     public function quitarCliente(): void
     {
         $this->cliente_id = null;
         $this->vehiculo_id = null;
+        $this->sincronizarPresupuesto();
     }
 
     public function updatedVehiculoId(): void
@@ -393,6 +426,7 @@ class Formulario extends Component
         $this->modalAlta = false;
         $this->buscarCliente = '';
         $this->recalcularProximo();
+        $this->sincronizarPresupuesto();
     }
 
     // ───────────── Kilometraje ─────────────
@@ -525,8 +559,17 @@ class Formulario extends Component
             'tecnico_id' => ['nullable', Rule::exists('empleados', 'id')->whereIn('cargo', config('taller.ordenes.cargos_tecnico'))],
             'asesor_id' => [$this->requiereAsesor ? 'required' : 'nullable',
                 Rule::exists('empleados', 'id')->whereIn('cargo', config('taller.ordenes.cargos_asesor'))->where('activo', true)],
-            'items' => ['array'],
+            'items' => ['array', 'max:'.config('taller.ordenes.items_max')],
+            'items.*' => ['array'],
             'items.*.tipo' => ['required', Rule::in(['servicio_fijo', 'libre'])],
+            // Servicio fijo: del catálogo activo (caché, 0 consultas) o uno que esta OT ya tenía (aunque hoy esté inactivo).
+            'items.*.servicio_id' => ['nullable', 'required_if:items.*.tipo,servicio_fijo',
+                function (string $atributo, mixed $valor, \Closure $falla) {
+                    $tipo = data_get($this->items, str_replace(['items.', '.servicio_id'], '', $atributo).'.tipo');
+                    if ($tipo === 'servicio_fijo' && ! in_array((int) $valor, $this->serviciosPermitidos(), true)) {
+                        $falla(__('ordenes.presupuesto.servicio_no_disponible'));
+                    }
+                }],
             'items.*.descripcion' => ['required', 'string', 'max:255'],
             'items.*.cantidad' => ['required', 'numeric', 'min:0.01', 'max:9999'],
             'items.*.precio_unitario' => ['required', 'numeric', 'min:0', 'max:999999'],
@@ -534,6 +577,14 @@ class Formulario extends Component
             'estado_cobro' => ['required', Rule::in(['pendiente', 'pagado'])],
             'forma_cobro' => ['nullable', 'required_if:estado_cobro,pagado', Rule::in(array_keys(OrdenTrabajo::FORMAS_COBRO))],
         ];
+    }
+
+    /** @return list<int> ids de servicio que una línea servicio_fijo puede usar. */
+    private function serviciosPermitidos(): array
+    {
+        return once(fn () => Catalogos::servicios()->pluck('id')
+            ->merge($this->orden?->exists ? $this->orden->items()->whereNotNull('servicio_id')->pluck('servicio_id') : [])
+            ->map(fn ($id) => (int) $id)->unique()->values()->all());
     }
 
     protected function validationAttributes(): array
@@ -546,7 +597,11 @@ class Formulario extends Component
         ];
     }
 
-    public function guardar()
+    /**
+     * @param  string|null  $totalNavegador  el total que mostraba el navegador; solo se compara con el del servidor
+     *                                       (si difiere, manda el del servidor y queda una advertencia en el log).
+     */
+    public function guardar(?string $totalNavegador = null)
     {
         if ($this->ordenId && ! $this->orden) {
             $this->avisarInexistente('errores.orden_inexistente');
@@ -559,6 +614,11 @@ class Formulario extends Component
             'checklist.*.nombre.not_regex' => __('ordenes.recepcion.error_html'),
             'checklist.*.nombre.max' => __('ordenes.recepcion.error_largo', ['max' => config('taller.ordenes.checklist.nombre_max')]),
             'checklist.max' => __('ordenes.recepcion.error_total', ['max' => config('taller.ordenes.checklist.items_max')]),
+            'items.max' => __('ordenes.presupuesto.max_lineas', ['max' => config('taller.ordenes.items_max')]),
+            'items.*.cantidad.min' => __('ordenes.presupuesto.cantidad_mayor_cero'),
+            'items.*.precio_unitario.min' => __('ordenes.presupuesto.precio_no_negativo'),
+            'items.*.descripcion.required' => __('ordenes.presupuesto.descripcion_requerida'),
+            'items.*.servicio_id.required_if' => __('ordenes.presupuesto.servicio_no_disponible'),
         ]);
 
         // Asesor: el de la OT si ya existe; si no, el empleado del usuario; si no tiene, el elegido en el selector.
@@ -571,7 +631,7 @@ class Formulario extends Component
 
             $items = collect($this->items)->map(fn ($i) => [
                 'tipo' => $i['tipo'],
-                'servicio_id' => $i['tipo'] === 'servicio_fijo' ? $i['servicio_id'] : null,
+                'servicio_id' => $i['tipo'] === 'servicio_fijo' ? (int) $i['servicio_id'] : null,
                 'descripcion' => trim($i['descripcion']),
                 'cantidad' => Dinero::r($i['cantidad']),
                 'precio_unitario' => Dinero::r($i['precio_unitario']),
@@ -622,6 +682,13 @@ class Formulario extends Component
 
             return $orden;
         });
+
+        if ($totalNavegador !== null && (! is_numeric($totalNavegador) || Dinero::r($totalNavegador) !== Dinero::r($orden->total))) {
+            Log::warning('OT: el total del navegador no coincide con el del servidor; se guardó el del servidor.', [
+                'orden' => $orden->codigo, 'navegador' => mb_substr($totalNavegador, 0, 30), 'servidor' => Dinero::r($orden->total),
+                'user_id' => auth()->id(),
+            ]);
+        }
 
         session()->flash('ok', "Orden {$orden->codigo} guardada correctamente.");
 

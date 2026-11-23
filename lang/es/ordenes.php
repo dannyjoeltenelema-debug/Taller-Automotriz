@@ -25,4 +25,28 @@ return [
         'error_repetido' => 'Ese ítem ya está en la lista.',
     ],
 
+    'presupuesto' => [
+        'servicios_fijos' => 'Servicios fijos del taller',
+        'servicios_ayuda' => 'Clic para agregar; si ya está, suma 1 a la cantidad.',
+        'filtrar' => 'Filtrar servicios…',
+        'sin_coincidencias' => 'Ningún servicio coincide con el filtro.',
+        'agregar_libre' => '+ Agregar ítem libre',
+        'edicion_ayuda' => 'Descripción, cantidad y precio unitario se editan en la tabla.',
+        'descripcion' => 'Descripción',
+        'descripcion_placeholder' => 'Trabajo o diagnóstico puntual',
+        'tipo' => 'Tipo',
+        'cantidad' => 'Cant.',
+        'precio_unitario' => 'P. unit.',
+        'subtotal' => 'Subtotal',
+        'quitar' => 'Quitar línea',
+        'vacio' => 'Agregue servicios fijos o ítems libres.',
+        'tipos' => ['servicio_fijo' => 'Servicio fijo', 'libre' => 'Ítem libre', 'producto' => 'Producto'],
+        'agregado' => 'Agregado',
+        'servicio_no_disponible' => 'Ese servicio ya no está disponible en el catálogo. Quite la línea o elija otro.',
+        'cantidad_mayor_cero' => 'La cantidad debe ser mayor que 0.',
+        'precio_no_negativo' => 'El precio unitario no puede ser negativo.',
+        'descripcion_requerida' => 'Escriba la descripción del ítem.',
+        'max_lineas' => 'La orden admite hasta :max líneas.',
+    ],
+
 ];

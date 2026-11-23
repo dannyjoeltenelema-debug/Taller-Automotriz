@@ -84,6 +84,10 @@ return [
         // A qué estado vuelve una OT final cuando el superadmin la reabre.
         'reabrir_a' => 'en_proceso',
 
+        // Presupuesto de la OT: tope de líneas por orden y desde cuántos servicios se muestra el filtro de chips.
+        'items_max' => 100,
+        'filtro_servicios_desde' => 10,
+
         // Checklist de recepción de la OT (JSON en ordenes_trabajo.checklist). Los ítems propios de una
         // orden (manual = true) se guardan solo en esa OT, nunca en el catálogo checklist_items.
         'checklist' => [
