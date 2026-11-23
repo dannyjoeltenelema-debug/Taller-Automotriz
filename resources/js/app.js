@@ -70,6 +70,75 @@ document.addEventListener('alpine:init', () => {
             }
         },
     }))
+
+    // Recepción de la OT: checklist + Observaciones, 100 % en el navegador (0 peticiones por clic).
+    // items y obs vienen de $wire.entangle (diferido): Livewire los envía con la siguiente acción (Guardar).
+    // Marcar un ítem agrega "- Nombre" en línea propia a Observaciones; desmarcarlo quita SOLO esa línea y solo
+    // si sigue igual a como se agregó. Nunca toca lo que el usuario escribió.
+    Alpine.data('checklistRecepcion', ({ items, obs, manualesMax, nombreMax, textos }) => ({
+        items,
+        obs,
+        agregando: false,
+        nuevo: '',
+        error: '',
+        linea(it) {
+            return '- ' + it.nombre
+        },
+        lineas() {
+            return (this.obs ?? '').split('\n')
+        },
+        anotar(texto) {
+            if (this.lineas().some((l) => l.trimEnd() === texto)) return // sin duplicados
+            const o = this.obs ?? ''
+            this.obs = o === '' ? texto : (o.endsWith('\n') ? o + texto : o + '\n' + texto)
+        },
+        desanotar(texto) {
+            const ls = this.lineas()
+            const i = ls.findIndex((l) => l.trimEnd() === texto)
+            if (i === -1) return // el usuario la cambió o la borró: no se toca
+            ls.splice(i, 1)
+            this.obs = ls.join('\n')
+        },
+        alternar(i) {
+            const it = this.items[i]
+            it.ok = ! it.ok
+            it.ok ? this.anotar(this.linea(it)) : this.desanotar(this.linea(it))
+        },
+        get manuales() {
+            return this.items.filter((it) => it.manual).length
+        },
+        get revisados() {
+            return this.items.filter((it) => it.ok).length
+        },
+        abrir() {
+            this.agregando = true
+            this.nuevo = ''
+            this.error = ''
+            this.$nextTick(() => this.$refs.nuevo?.focus())
+        },
+        cancelar() {
+            this.agregando = false
+            this.error = ''
+            this.$nextTick(() => this.$refs.abrir?.focus())
+        },
+        confirmar() {
+            const nombre = this.nuevo.replace(/\s+/g, ' ').trim()
+            if (nombre === '') { this.error = textos.vacio; return }
+            if (/[<>]/.test(nombre)) { this.error = textos.html; return }
+            if (nombre.length > nombreMax) { this.error = textos.largo; return }
+            if (this.manuales >= manualesMax) { this.error = textos.max; return }
+            if (this.items.some((it) => it.nombre.toLowerCase() === nombre.toLowerCase())) { this.error = textos.repetido; return }
+            this.items.push({ nombre, ok: true, nota: '', manual: true })
+            this.anotar('- ' + nombre)
+            this.cancelar()
+        },
+        quitar(i) {
+            const it = this.items[i]
+            if (! it?.manual) return // los del catálogo solo se desmarcan
+            if (it.ok) this.desanotar(this.linea(it))
+            this.items.splice(i, 1)
+        },
+    }))
 })
 
 // Fila recién creada: resaltado tenue del acento que se apaga en ~1 s (clase .fila-nueva en movimiento.css).

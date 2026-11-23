@@ -141,27 +141,67 @@
             {{-- ── Recepción ── --}}
             <section class="panel">
                 <div class="panel-head">3. Recepción</div>
-                <div class="panel-body grid md:grid-cols-2 gap-3">
-                    <x-campo label="Observaciones generales" error="observaciones_recepcion">
-                        <textarea class="inp" rows="7" wire:model="observaciones_recepcion" placeholder="Estado general, pedido del cliente, objetos de valor…"></textarea>
-                    </x-campo>
-                    <div>
-                        <label class="lbl">Checklist de recepción</label>
-                        <table class="tbl border border-[var(--c-border)]">
-                            <thead><tr><th class="w-10">OK</th><th>Ítem</th><th>Nota</th></tr></thead>
-                            <tbody>
-                            @forelse ($checklist as $i => $c)
-                                <tr wire:key="chk-{{ $i }}">
-                                    <td class="text-center"><input type="checkbox" wire:model="checklist.{{ $i }}.ok"></td>
-                                    <td>{{ $c['nombre'] }}</td>
-                                    <td><input type="text" class="inp h-[25px]" wire:model="checklist.{{ $i }}.nota" maxlength="150"></td>
-                                </tr>
-                            @empty
-                                <tr><td colspan="3" class="muted">No hay ítems de checklist activos (ver Catálogos).</td></tr>
-                            @endforelse
-                            </tbody>
-                        </table>
+                <div class="panel-body">
+                    {{-- Estado en Alpine (entangle diferido): marcar, agregar y quitar no van al servidor. wire:ignore evita que
+                         el morph de Livewire pise lo que el usuario está editando; los errores se pintan debajo, fuera de esta zona. --}}
+                    <div class="grid md:grid-cols-2 gap-3 items-stretch" wire:ignore
+                         x-data="checklistRecepcion({
+                            items: $wire.entangle('checklist'),
+                            obs: $wire.entangle('observaciones_recepcion'),
+                            manualesMax: {{ (int) config('taller.ordenes.checklist.manuales_max') }},
+                            nombreMax: {{ (int) config('taller.ordenes.checklist.nombre_max') }},
+                            textos: @js([
+                                'vacio' => __('ordenes.recepcion.error_vacio'),
+                                'html' => __('ordenes.recepcion.error_html'),
+                                'largo' => __('ordenes.recepcion.error_largo', ['max' => config('taller.ordenes.checklist.nombre_max')]),
+                                'max' => __('ordenes.recepcion.error_max', ['max' => config('taller.ordenes.checklist.manuales_max')]),
+                                'repetido' => __('ordenes.recepcion.error_repetido'),
+                            ]),
+                         })">
+                        <div class="flex flex-col">
+                            <label class="lbl" for="ot-observaciones">{{ __('ordenes.recepcion.observaciones') }}</label>
+                            <textarea id="ot-observaciones" class="inp chk-obs" x-model="obs"
+                                      maxlength="2000" placeholder="{{ __('ordenes.recepcion.observaciones_placeholder') }}"></textarea>
+                        </div>
+                        <div class="flex flex-col">
+                            <div class="flex items-center justify-between gap-2 mb-[2px]">
+                                <span class="lbl mb-0" id="ot-checklist-titulo">{{ __('ordenes.recepcion.checklist') }}</span>
+                                <button type="button" class="link text-[12px]" x-ref="abrir" x-show="! agregando" @click="abrir()">{{ __('ordenes.recepcion.agregar_item') }}</button>
+                            </div>
+                            <div class="chk-lista" role="group" aria-labelledby="ot-checklist-titulo">
+                                <template x-for="(it, i) in items" :key="i + '|' + it.nombre">
+                                    <div class="chk-fila" role="checkbox" tabindex="0" :aria-checked="it.ok ? 'true' : 'false'"
+                                         @click="alternar(i)" @keydown.space.prevent="alternar(i)" @keydown.enter.prevent="alternar(i)">
+                                        <input type="checkbox" class="chk-caja" tabindex="-1" aria-hidden="true" :checked="it.ok">
+                                        <div class="min-w-0 flex-1">
+                                            <span x-text="it.nombre"></span>
+                                            <span x-show="it.manual" class="chk-etiqueta">{{ __('ordenes.recepcion.propio') }}</span>
+                                            {{-- Notas por ítem de OT antiguas: solo lectura. --}}
+                                            <div x-show="it.nota" class="muted text-[11.5px]" x-text="@js(__('ordenes.recepcion.nota')) + ': ' + it.nota"></div>
+                                        </div>
+                                        <button type="button" x-show="it.manual" class="chk-quitar" @click.stop="quitar(i)" @keydown.enter.stop @keydown.space.stop
+                                                title="{{ __('ordenes.recepcion.quitar_item') }}" aria-label="{{ __('ordenes.recepcion.quitar_item') }}">
+                                            <svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" stroke-width="1.6" fill="none"/></svg>
+                                        </button>
+                                    </div>
+                                </template>
+                                <div x-show="items.length === 0 && ! agregando" class="chk-fila muted cursor-default">{{ __('ordenes.recepcion.sin_items') }}</div>
+                                <div x-show="agregando" x-cloak class="chk-fila cursor-default">
+                                    <input type="text" class="inp h-[28px]" x-ref="nuevo" x-model="nuevo" maxlength="{{ (int) config('taller.ordenes.checklist.nombre_max') }}"
+                                           placeholder="{{ __('ordenes.recepcion.nuevo_placeholder') }}"
+                                           @keydown.enter.prevent="confirmar()" @keydown.escape.prevent="cancelar()" @input="error = ''">
+                                    <button type="button" class="btn btn-sm" @click="confirmar()">{{ __('ordenes.recepcion.agregar') }}</button>
+                                    <button type="button" class="btn btn-sm" @click="cancelar()">{{ __('ordenes.recepcion.cancelar') }}</button>
+                                </div>
+                            </div>
+                            <div class="err" x-show="error" x-text="error" role="alert"></div>
+                            <div class="muted text-[11.5px] mt-1" x-show="items.length">{{ __('ordenes.recepcion.checklist_ayuda') }}</div>
+                        </div>
                     </div>
+                    @error('observaciones_recepcion') <div class="err">{{ $message }}</div> @enderror
+                    @foreach (collect($errors->get('checklist'))->merge(collect($errors->get('checklist.*'))->flatten())->unique() as $msg)
+                        <div class="err" wire:key="chk-err-{{ $loop->index }}">{{ $msg }}</div>
+                    @endforeach
                 </div>
             </section>
 

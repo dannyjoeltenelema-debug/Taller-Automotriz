@@ -83,6 +83,14 @@ return [
         ],
         // A qué estado vuelve una OT final cuando el superadmin la reabre.
         'reabrir_a' => 'en_proceso',
+
+        // Checklist de recepción de la OT (JSON en ordenes_trabajo.checklist). Los ítems propios de una
+        // orden (manual = true) se guardan solo en esa OT, nunca en el catálogo checklist_items.
+        'checklist' => [
+            'manuales_max' => (int) env('TALLER_CHECKLIST_MANUALES_MAX', 10),
+            'nombre_max' => 100,   // igual que checklist_items.nombre
+            'items_max' => 60,     // tope total por OT (catálogo + propios), defensa ante payloads inflados
+        ],
     ],
 
     'auditoria' => [

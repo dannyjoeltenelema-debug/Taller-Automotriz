@@ -108,7 +108,7 @@ class Formulario extends Component
             $this->fecha_ingreso = $orden->fecha_ingreso->format('Y-m-d\TH:i');
             $this->observaciones_recepcion = (string) $orden->observaciones_recepcion;
             $this->diagnostico = (string) $orden->diagnostico;
-            $this->checklist = $orden->checklist ?? [];
+            $this->checklist = self::normalizarChecklist($orden->checklist ?? []);
             $this->proximoManual = true;
             $this->items = $orden->items()
                 ->whereIn('tipo', ['servicio_fijo', 'libre'])
@@ -123,8 +123,9 @@ class Formulario extends Component
 
         $this->fecha_ingreso = now()->format('Y-m-d\TH:i');
         $this->sede_id = auth()->user()->empleado?->sede_id ?? Catalogos::sedesActivas()->min('id');
+        // Sin marcar: al marcar un ítem (en el navegador) su texto se anota en Observaciones.
         $this->checklist = Catalogos::checklist()
-            ->map(fn ($c) => ['nombre' => $c->nombre, 'ok' => true, 'nota' => ''])->all();
+            ->map(fn ($c) => ['nombre' => $c->nombre, 'ok' => false, 'nota' => '', 'manual' => false])->values()->all();
         $this->resetNuevo();
 
         // ?cita=ID → "Convertir en OT" (sin parámetro no se consulta nada)
@@ -156,6 +157,30 @@ class Formulario extends Component
             $this->nuevo['telefono'] = $cita->cliente_telefono;
             $this->modalAlta = true;
         }
+    }
+
+    /**
+     * Checklist de la OT con las mismas claves siempre: {nombre, ok, nota, manual}. La nota por ítem ya no se
+     * edita en el formulario, pero la de las OT antiguas se conserva tal cual (se ve en el detalle y en el PDF).
+     *
+     * @return list<array{nombre: string, ok: bool, nota: string, manual: bool}>
+     */
+    private static function normalizarChecklist(iterable $checklist): array
+    {
+        $limpio = [];
+        foreach ($checklist as $c) {
+            if (! is_array($c)) {
+                continue;
+            }
+            $limpio[] = [
+                'nombre' => trim((string) preg_replace('/\s+/u', ' ', (string) ($c['nombre'] ?? ''))),
+                'ok' => (bool) ($c['ok'] ?? false),
+                'nota' => trim((string) ($c['nota'] ?? '')),
+                'manual' => (bool) ($c['manual'] ?? false),
+            ];
+        }
+
+        return $limpio;
     }
 
     private function resetNuevo(): void
@@ -485,8 +510,17 @@ class Formulario extends Component
             'nivel_combustible' => ['nullable', Rule::in(array_keys(OrdenTrabajo::NIVELES_COMBUSTIBLE))],
             'observaciones_recepcion' => ['nullable', 'string', 'max:2000'],
             'diagnostico' => ['nullable', 'string', 'max:4000'],
-            'checklist' => ['array'],
+            'checklist' => ['array', 'max:'.config('taller.ordenes.checklist.items_max'),
+                function (string $atributo, mixed $valor, \Closure $falla) {
+                    $max = config('taller.ordenes.checklist.manuales_max');
+                    if (is_array($valor) && collect($valor)->filter(fn ($c) => ! empty($c['manual']))->count() > $max) {
+                        $falla(__('ordenes.recepcion.error_max', ['max' => $max]));
+                    }
+                }],
+            'checklist.*' => ['array'],
+            'checklist.*.nombre' => ['required', 'string', 'max:'.config('taller.ordenes.checklist.nombre_max'), 'not_regex:/[<>]/'],
             'checklist.*.ok' => ['boolean'],
+            'checklist.*.manual' => ['sometimes', 'boolean'],
             'checklist.*.nota' => ['nullable', 'string', 'max:150'],
             'tecnico_id' => ['nullable', Rule::exists('empleados', 'id')->whereIn('cargo', config('taller.ordenes.cargos_tecnico'))],
             'asesor_id' => [$this->requiereAsesor ? 'required' : 'nullable',
@@ -507,6 +541,7 @@ class Formulario extends Component
         return [
             'cliente_id' => 'cliente', 'vehiculo_id' => 'vehículo', 'asesor_id' => 'asesor', 'kilometraje_ingreso' => 'kilometraje de ingreso',
             'proximo_kilometraje' => 'próximo kilometraje', 'items.*.descripcion' => 'descripción del ítem',
+            'checklist.*.nombre' => __('ordenes.recepcion.atributo_item'), 'observaciones_recepcion' => __('ordenes.recepcion.observaciones'),
             'items.*.cantidad' => 'cantidad', 'items.*.precio_unitario' => 'precio unitario', 'forma_cobro' => 'forma de cobro',
         ];
     }
@@ -521,6 +556,9 @@ class Formulario extends Component
 
         $this->validate(null, [
             'estado.in' => 'Ese cambio de estado no está permitido desde el estado actual de la orden.',
+            'checklist.*.nombre.not_regex' => __('ordenes.recepcion.error_html'),
+            'checklist.*.nombre.max' => __('ordenes.recepcion.error_largo', ['max' => config('taller.ordenes.checklist.nombre_max')]),
+            'checklist.max' => __('ordenes.recepcion.error_total', ['max' => config('taller.ordenes.checklist.items_max')]),
         ]);
 
         // Asesor: el de la OT si ya existe; si no, el empleado del usuario; si no tiene, el elegido en el selector.
@@ -557,7 +595,7 @@ class Formulario extends Component
                 'proximo_kilometraje' => $this->proximo_kilometraje ?: null,
                 'nivel_combustible' => $this->nivel_combustible ?: null,
                 'observaciones_recepcion' => $this->observaciones_recepcion ?: null,
-                'checklist' => array_values($this->checklist),
+                'checklist' => self::normalizarChecklist($this->checklist),
                 'diagnostico' => $this->diagnostico ?: null,
                 'estado' => $this->estado,
                 'estado_cobro' => $this->estado_cobro,

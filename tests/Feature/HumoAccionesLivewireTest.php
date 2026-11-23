@@ -88,6 +88,8 @@ class HumoAccionesLivewireTest extends TestCase
                 ['set', 'sede_id', 2], ['set', 'tecnico_id', $tecnicoOtraSede],
                 ['call', 'agregarServicio', $servicio], ['call', 'agregarServicio', $X], ['call', 'agregarLibre'],
                 ['set', 'items.1.descripcion', 'Lavado'], ['call', 'quitarItem', 1],
+                ['set', 'observaciones_recepcion', "Ruido al frenar\n- Antena doblada"],
+                ['set', 'checklist', [['nombre' => 'Luces', 'ok' => true, 'nota' => '', 'manual' => false], ['nombre' => 'Antena doblada', 'ok' => true, 'nota' => '', 'manual' => true]]],
                 ['call', 'guardar'],                                   // sin asesor: error de validación, no 404
                 ['set', 'asesor_id', $asesor], ['set', 'estado_cobro', 'pagado'], ['set', 'forma_cobro', 'efectivo'],
                 ['call', 'abrirAlta'], ['set', 'nuevo.empresa_colaboradora_id', $convenio], ['set', 'modalAlta', false],
