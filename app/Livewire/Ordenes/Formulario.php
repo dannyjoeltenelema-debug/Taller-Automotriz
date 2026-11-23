@@ -229,6 +229,18 @@ class Formulario extends Component
         return $limpio;
     }
 
+    /** Mismo checklist salvo el orden de las claves de cada ítem (el de los ítems sí importa). */
+    private static function mismoChecklist(array $a, array $b): bool
+    {
+        $canonico = fn (array $lista) => array_map(function ($c) {
+            ksort($c);
+
+            return $c;
+        }, self::normalizarChecklist($lista));
+
+        return $canonico($a) === $canonico($b);
+    }
+
     private function resetNuevo(): void
     {
         $this->nuevo = [
@@ -698,6 +710,11 @@ class Formulario extends Component
 
             if ($this->orden?->exists) {
                 $orden = $this->orden;
+                // El JSON de MySQL reordena las claves y Eloquent compara el array en orden estricto: sin esto, cada
+                // guardado sin cambios "modificaba" el checklist y dejaba una auditoría falsa.
+                if (self::mismoChecklist($orden->checklist ?? [], $datos['checklist'])) {
+                    unset($datos['checklist']);
+                }
                 $orden->update($datos);
                 if ($estadoAnterior !== $orden->estado && OrdenTrabajo::esEstadoFinal($estadoAnterior)) {
                     Auditoria::registrar('reabierto', $orden, ['estado' => $estadoAnterior], ['estado' => $orden->estado]);

@@ -127,6 +127,23 @@ class FormularioOtChecklistTest extends TestCase
             ->assertHasErrors(['checklist']);
     }
 
+    public function test_guardar_sin_cambios_no_audita_el_checklist_aunque_el_json_tenga_otro_orden_de_claves(): void
+    {
+        $ot = OrdenTrabajo::firstOrFail();
+        // Como lo devuelve MySQL: claves ordenadas por su tipo JSON, distinto del orden en que se guardaron.
+        $reordenado = collect($ot->checklist)->map(fn ($c) => ['ok' => (bool) $c['ok'], 'nota' => (string) ($c['nota'] ?? ''), 'manual' => false, 'nombre' => $c['nombre']])->all();
+        \Illuminate\Support\Facades\DB::table('ordenes_trabajo')->where('id', $ot->id)->update(['checklist' => json_encode($reordenado)]);
+        $ot = $ot->fresh();
+        $antes = \App\Models\Auditoria::count();
+
+        Livewire::actingAs($this->admin())->test(Formulario::class, ['orden' => $ot])->call('guardar')->assertHasNoErrors();
+
+        $nuevas = \App\Models\Auditoria::where('id', '>', 0)->latest('id')->take(\App\Models\Auditoria::count() - $antes)->get();
+        $this->assertFalse($nuevas->contains(fn ($a) => array_key_exists('checklist', $a->valores_despues ?? [])),
+            'Un guardado sin cambios no debe registrar el checklist como modificado.');
+        $this->assertSame($reordenado, $ot->fresh()->checklist, 'No se reescribe.');
+    }
+
     public function test_ot_antigua_conserva_y_muestra_sus_notas_por_item(): void
     {
         $ot = OrdenTrabajo::firstOrFail();
