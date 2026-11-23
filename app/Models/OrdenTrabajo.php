@@ -28,14 +28,29 @@ class OrdenTrabajo extends Model
 
     public const NIVELES_COMBUSTIBLE = ['reserva' => 'Reserva', '1/4' => '1/4', '1/2' => '1/2', '3/4' => '3/4', 'lleno' => 'Lleno'];
 
-    public const FORMAS_COBRO = ['efectivo' => 'Efectivo', 'transferencia' => 'Transferencia', 'tarjeta' => 'Tarjeta'];
+    /**
+     * Formas de cobro que se pueden elegir hoy (etiquetas en lang/es/ordenes.php → formas_cobro). La columna de la BD
+     * también admite 'tarjeta' (OT antiguas): se sigue mostrando, pero ya no se ofrece. Ver etiquetaFormaCobro().
+     */
+    public const FORMAS_COBRO = ['efectivo', 'transferencia'];
 
     protected $fillable = [
         'codigo', 'sede_id', 'vehiculo_id', 'cliente_id', 'asesor_id', 'tecnico_id',
         'fecha_ingreso', 'fecha_entrega', 'kilometraje_ingreso', 'proximo_kilometraje', 'nivel_combustible',
         'observaciones_recepcion', 'checklist', 'diagnostico', 'estado',
-        'subtotal', 'descuento', 'iva', 'iva_porcentaje', 'total', 'estado_cobro', 'forma_cobro',
+        'subtotal', 'descuento', 'iva', 'iva_porcentaje', 'incluye_iva', 'total', 'estado_cobro', 'forma_cobro',
     ];
+
+    /** Etiqueta de una forma de cobro (también las antiguas que ya no se ofrecen, como 'tarjeta'). */
+    public static function etiquetaFormaCobro(?string $forma): ?string
+    {
+        if ($forma === null || $forma === '') {
+            return null;
+        }
+        $clave = "ordenes.formas_cobro.{$forma}";
+
+        return __($clave) === $clave ? $forma : __($clave);
+    }
 
     protected $casts = [
         'fecha_ingreso' => 'datetime',
@@ -45,6 +60,7 @@ class OrdenTrabajo extends Model
         'descuento' => 'decimal:2',
         'iva' => 'decimal:2',
         'iva_porcentaje' => 'decimal:2',
+        'incluye_iva' => 'boolean',
         'total' => 'decimal:2',
     ];
 

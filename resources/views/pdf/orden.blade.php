@@ -85,14 +85,18 @@
     <tr>
         <td style="width:60%; vertical-align:top" class="muted">
             Cobro: <b>{{ $orden->estado_cobro === 'pagado' ? 'Pagado' : 'Pendiente' }}</b>
-            @if ($orden->forma_cobro) ({{ OrdenTrabajo::FORMAS_COBRO[$orden->forma_cobro] }}) @endif
+            @if ($orden->forma_cobro) ({{ OrdenTrabajo::etiquetaFormaCobro($orden->forma_cobro) }}) @endif
             <br>Valores en dólares de los Estados Unidos (USD). Este documento no es una factura.
         </td>
         <td style="width:40%">
             <table class="tot">
                 <tr><td>Subtotal</td><td class="r">{{ Dinero::mostrar($orden->subtotal) }}</td></tr>
                 <tr><td>Descuento @if($orden->cliente->empresaColaboradora && $orden->descuento > 0)({{ $pct($orden->cliente->empresaColaboradora->porcentaje_descuento) }}%)@endif</td><td class="r">− {{ Dinero::mostrar($orden->descuento) }}</td></tr>
-                <tr><td>IVA {{ $pct($orden->iva_porcentaje ?? $empresa?->iva_porcentaje ?? config('taller.iva_por_defecto')) }}%</td><td class="r">{{ Dinero::mostrar($orden->iva) }}</td></tr>
+                @if ($orden->incluye_iva ?? true)
+                    <tr><td>IVA {{ $pct($orden->iva_porcentaje ?? $empresa?->iva_porcentaje ?? config('taller.iva_por_defecto')) }}%</td><td class="r">{{ Dinero::mostrar($orden->iva) }}</td></tr>
+                @else
+                    <tr><td>{{ __('ordenes.resumen.sin_iva') }}</td><td class="r">{{ Dinero::mostrar(0) }}</td></tr>
+                @endif
                 <tr class="g"><td>TOTAL</td><td class="r">{{ Dinero::mostrar($orden->total) }}</td></tr>
             </table>
         </td>

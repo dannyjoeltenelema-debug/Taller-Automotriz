@@ -14,6 +14,8 @@ class FormularioOtDisenoTest extends TestCase
 
     private const SECCIONES = ['cliente', 'ingreso', 'recepcion', 'diagnostico', 'tecnico', 'resumen', 'cobro'];
 
+    private const TARJETAS = 8; // las 7 secciones + Progreso (FASE 4)
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -33,7 +35,7 @@ class FormularioOtDisenoTest extends TestCase
             $this->assertStringContainsString('id="ot-seccion-'.$s.'" class="seccion-ot"', $html, "Falta la sección {$s}.");
             $this->assertStringContainsString(e(__("ordenes.secciones.{$s}.titulo")), $html);
         }
-        $this->assertSame(7, substr_count($html, 'class="seccion-ot"'));
+        $this->assertSame(self::TARJETAS, substr_count($html, 'class="seccion-ot"'));
 
         // Una sola jerarquía de cajas: el formulario ya no usa la cabecera gris de .panel.
         $form = substr($html, strpos($html, 'ot-seccion-cliente'), strpos($html, 'barra-ot') - strpos($html, 'ot-seccion-cliente'));

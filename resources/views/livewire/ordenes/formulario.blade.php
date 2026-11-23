@@ -289,6 +289,46 @@
         {{-- ── Columna derecha: acompaña el scroll en pantallas anchas (debajo de la cabecera fija de 48 px) ── --}}
         <div class="space-y-3 min-w-0 lg:sticky lg:top-[60px] lg:max-h-[calc(100vh-130px)] lg:overflow-y-auto">
             {{-- max-h: cabecera (48 px + margen) y barra inferior (~66 px); si no cabe, la columna hace scroll propio. --}}
+            @php
+                $nombresPasos = __('ordenes.progreso.pasos');
+                $textosEstado = __('ordenes.progreso.estados');
+            @endphp
+            <x-seccion-ot id="ot-seccion-progreso" :titulo="__('ordenes.progreso.titulo')">
+                {{-- Pasos calculados en el navegador desde $wire (0 peticiones); los errores salen del último Guardar. --}}
+                <ol class="progreso-ot" wire:ignore
+                    x-data="progresoOt({
+                        requiereAsesor: @js($this->requiereAsesor),
+                        tecnicos: @js($tecnicos->mapWithKeys(fn ($tec) => [$tec->id => $tec->nombre_completo])),
+                        estados: @js(OrdenTrabajo::ESTADOS),
+                        estadosCobro: @js(__('ordenes.cobro.estados')),
+                        formas: @js(__('ordenes.formas_cobro')),
+                        textos: @js([
+                            'sin_vehiculo' => __('ordenes.progreso.sin_vehiculo'), 'sin_km' => __('ordenes.progreso.sin_km'),
+                            'revisados' => __('ordenes.progreso.revisados'), 'sin_tecnico' => __('ordenes.progreso.sin_tecnico'),
+                            'sin_forma' => __('ordenes.progreso.sin_forma'),
+                            'lineas' => [trans_choice('ordenes.progreso.lineas', 0), trans_choice('ordenes.progreso.lineas', 1), trans_choice('ordenes.progreso.lineas', 2, ['n' => ':n'])],
+                        ]),
+                    })">
+                    <template x-for="(p, i) in pasos" :key="p.id">
+                        <li>
+                            <button type="button" class="progreso-paso" :class="'progreso-' + p.estado" @click="ir(p.seccion)"
+                                    :title="@js(__('ordenes.progreso.ir'))">
+                                <span class="progreso-marca" aria-hidden="true">
+                                    <svg x-show="p.estado === 'pendiente'" viewBox="0 0 16 16" width="16" height="16"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
+                                    <svg x-show="p.estado === 'completo'" viewBox="0 0 16 16" width="16" height="16"><circle cx="8" cy="8" r="7.5" fill="currentColor"/><path d="M4.5 8.3l2.2 2.2 4.8-4.9" fill="none" stroke="#fff" stroke-width="1.7"/></svg>
+                                    <svg x-show="p.estado === 'error'" viewBox="0 0 16 16" width="16" height="16"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 4.6v4.3M8 10.6v1.1" stroke="currentColor" stroke-width="1.7"/></svg>
+                                </span>
+                                <span class="min-w-0 flex-1 text-left">
+                                    <span class="progreso-nombre" x-text="(i + 1) + '. ' + @js($nombresPasos)[p.id]"></span>
+                                    <span class="progreso-detalle" x-text="p.detalle"></span>
+                                </span>
+                                <span class="sr-only" x-text="@js($textosEstado)[p.estado]"></span>
+                            </button>
+                        </li>
+                    </template>
+                </ol>
+            </x-seccion-ot>
+
             <x-seccion-ot id="ot-seccion-tecnico" :titulo="__('ordenes.secciones.tecnico.titulo')" :ayuda="__('ordenes.secciones.tecnico.ayuda')">
                 <div class="space-y-3">
                     <x-campo :label="__('ordenes.campos.tecnico')" error="tecnico_id">
@@ -324,29 +364,43 @@
 
             <x-seccion-ot id="ot-seccion-resumen" :titulo="__('ordenes.secciones.resumen.titulo')">
                 {{-- Totales en vivo desde $wire.items (Alpine): solo para mostrar. El primer pintado viene del servidor. --}}
-                <div wire:ignore x-data="resumenOt">
+                <div wire:ignore x-data="resumenOt({ requiereAsesor: @js($this->requiereAsesor), nombresFaltantes: @js(__('ordenes.progreso.faltantes')) })">
+                    {{-- Interruptor de IVA: local (x-model sobre $wire, diferido); el servidor lo respeta al guardar. --}}
+                    <label class="switch-ot mb-2">
+                        <input type="checkbox" role="switch" class="sr-only peer" x-model="$wire.incluye_iva" @checked($incluye_iva)>
+                        <span class="switch-ot-pista" aria-hidden="true"><span class="switch-ot-perilla"></span></span>
+                        <span x-text="@js(__('ordenes.resumen.incluir_iva', ['porcentaje' => '__P__'])).replace('__P__', porcentaje(p.iva))">{{ __('ordenes.resumen.incluir_iva', ['porcentaje' => rtrim(rtrim(number_format($t['porcentaje_iva'], 2), '0'), '.')]) }}</span>
+                    </label>
                     <table class="w-full text-[13.5px] tabular-nums">
-                        <tr><td class="py-1">Subtotal</td><td class="text-right" x-text="mostrar(t.subtotal)">{{ Dinero::mostrar($t['subtotal']) }}</td></tr>
-                        <tr><td class="py-1">Descuento <span class="muted" x-show="Number(p.descuento) > 0" x-text="'(' + (p.convenio ?? 'convenio') + ' ' + porcentaje(p.descuento) + '%)'"></span></td>
+                        <tr><td class="py-1">{{ __('ordenes.resumen.subtotal') }}</td><td class="text-right" x-text="mostrar(t.subtotal)">{{ Dinero::mostrar($t['subtotal']) }}</td></tr>
+                        <tr><td class="py-1">{{ __('ordenes.resumen.descuento') }} <span class="muted" x-show="Number(p.descuento) > 0" x-text="'(' + (p.convenio ?? '') + ' ' + porcentaje(p.descuento) + '%)'"></span></td>
                             <td class="text-right" x-text="'− ' + mostrar(t.descuento)">− {{ Dinero::mostrar($t['descuento']) }}</td></tr>
-                        <tr><td class="py-1" x-text="'IVA ' + porcentaje(p.iva) + '%'">IVA {{ rtrim(rtrim(number_format($t['porcentaje_iva'], 2), '0'), '.') }}%</td><td class="text-right" x-text="mostrar(t.iva)">{{ Dinero::mostrar($t['iva']) }}</td></tr>
-                        <tr class="border-t border-[var(--c-border)] font-semibold text-[15px]"><td class="pt-2">Total</td><td class="pt-2 text-right" x-text="mostrar(t.total)">{{ Dinero::mostrar($t['total']) }}</td></tr>
+                        <tr>
+                            <td class="py-1" x-text="t.conIva ? @js(__('ordenes.resumen.iva', ['porcentaje' => '__P__'])).replace('__P__', porcentaje(p.iva)) : @js(__('ordenes.resumen.sin_iva'))">{{ $incluye_iva ? __('ordenes.resumen.iva', ['porcentaje' => rtrim(rtrim(number_format($t['porcentaje_iva'], 2), '0'), '.')]) : __('ordenes.resumen.sin_iva') }}</td>
+                            <td class="text-right" x-text="mostrar(t.iva)">{{ Dinero::mostrar($t['iva']) }}</td>
+                        </tr>
+                        <tr class="border-t border-[var(--c-border)]">
+                            <td class="pt-2 font-semibold text-[13px] uppercase tracking-wide">{{ __('ordenes.resumen.total') }}</td>
+                            <td class="pt-2 text-right total-ot" x-text="mostrar(t.total)">{{ Dinero::mostrar($t['total']) }}</td>
+                        </tr>
                     </table>
+                    <div class="muted text-[12px] mt-1 text-right" x-show="faltan" x-text="@js(__('ordenes.resumen.falta', ['campos' => '__C__'])).replace('__C__', faltan)"></div>
                 </div>
             </x-seccion-ot>
 
             <x-seccion-ot id="ot-seccion-cobro" :titulo="__('ordenes.secciones.cobro.titulo')">
                 <div class="grid grid-cols-2 gap-2">
-                    <x-campo label="Estado de cobro" error="estado_cobro">
+                    <x-campo :label="__('ordenes.cobro.estado')" error="estado_cobro">
                         <select class="inp" wire:model.live="estado_cobro">
-                            <option value="pendiente">Pendiente</option>
-                            <option value="pagado">Pagado</option>
+                            @foreach (__('ordenes.cobro.estados') as $k => $v) <option value="{{ $k }}" wire:key="ec-{{ $k }}">{{ $v }}</option> @endforeach
                         </select>
                     </x-campo>
-                    <x-campo label="Forma de cobro" error="forma_cobro">
+                    <x-campo :label="__('ordenes.cobro.forma')" :req="$estado_cobro === 'pagado'" error="forma_cobro">
                         <select class="inp" wire:model="forma_cobro" @disabled($estado_cobro !== 'pagado')>
                             <option value="">—</option>
-                            @foreach (OrdenTrabajo::FORMAS_COBRO as $k => $v) <option value="{{ $k }}" wire:key="opt-{{ $k }}">{{ $v }}</option> @endforeach
+                            @foreach ($formasCobro as $k)
+                                <option value="{{ $k }}" wire:key="fc-{{ $k }}">{{ in_array($k, OrdenTrabajo::FORMAS_COBRO, true) ? OrdenTrabajo::etiquetaFormaCobro($k) : __('ordenes.forma_anterior', ['forma' => OrdenTrabajo::etiquetaFormaCobro($k)]) }}</option>
+                            @endforeach
                         </select>
                     </x-campo>
                 </div>

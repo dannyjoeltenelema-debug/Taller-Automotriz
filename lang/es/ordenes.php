@@ -31,6 +31,59 @@ return [
         'diagnostico_placeholder' => 'Hallazgos del técnico y trabajo recomendado.',
     ],
 
+    // Formas de cobro (valores en OrdenTrabajo::FORMAS_COBRO). 'tarjeta' solo para mostrar OT antiguas.
+    'formas_cobro' => [
+        'efectivo' => 'Efectivo',
+        'transferencia' => 'Transferencia',
+        'tarjeta' => 'Tarjeta',
+    ],
+    'forma_anterior' => ':forma (ya no se ofrece)',
+
+    'cobro' => [
+        'estado' => 'Estado de cobro',
+        'forma' => 'Forma de cobro',
+        'estados' => ['pendiente' => 'Pendiente', 'pagado' => 'Pagado'],
+        'forma_requerida' => 'Elija la forma de cobro (Efectivo o Transferencia) cuando la orden está pagada.',
+        'forma_invalida' => 'La forma de cobro debe ser Efectivo o Transferencia.',
+    ],
+
+    'resumen' => [
+        'subtotal' => 'Subtotal',
+        'descuento' => 'Descuento',
+        'iva' => 'IVA :porcentaje%',
+        'incluir_iva' => 'Incluir IVA (:porcentaje%)',
+        'sin_iva' => 'Sin IVA',
+        'total' => 'Total',
+        'falta' => 'Falta: :campos',
+    ],
+
+    'progreso' => [
+        'titulo' => 'Progreso',
+        'ir' => 'Ir a la sección',
+        'estados' => ['pendiente' => 'Pendiente', 'completo' => 'Completo', 'error' => 'Con error'],
+        'pasos' => [
+            'cliente' => 'Vehículo y cliente',
+            'recepcion' => 'Recepción',
+            'diagnostico' => 'Diagnóstico',
+            'tecnico' => 'Técnico y estado',
+            'cobro' => 'Cobro',
+        ],
+        'sin_vehiculo' => 'Sin vehículo',
+        'sin_km' => 'Sin kilometraje',
+        'revisados' => ':n de :total ítems revisados',
+        'lineas' => '{0} Sin líneas|{1} 1 línea|[2,*] :n líneas',
+        'sin_tecnico' => 'Sin técnico',
+        'sin_forma' => 'sin forma de cobro',
+        // Nombres cortos de lo que falta (línea "Falta: …" bajo el total).
+        'faltantes' => [
+            'cliente' => 'cliente',
+            'vehiculo' => 'vehículo',
+            'kilometraje' => 'kilometraje',
+            'asesor' => 'asesor',
+            'forma_cobro' => 'forma de cobro',
+        ],
+    ],
+
     'acciones' => [
         'cancelar' => 'Cancelar',
         'guardar' => 'Guardar orden de trabajo',

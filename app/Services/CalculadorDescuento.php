@@ -20,10 +20,12 @@ class CalculadorDescuento
      * @param  iterable<array{cantidad: mixed, precio_unitario: mixed}>  $items
      * @return array{subtotal: string, descuento: string, iva: string, total: string, porcentaje_descuento: float, porcentaje_iva: float}
      */
-    public function calcular(iterable $items, ?Cliente $cliente = null, float|string|null $ivaPorcentaje = null): array
+    public function calcular(iterable $items, ?Cliente $cliente = null, float|string|null $ivaPorcentaje = null, bool $incluyeIva = true): array
     {
         $porcDesc = $cliente?->porcentajeDescuento() ?? 0.0;
         $porcIva = $ivaPorcentaje ?? Empresa::ivaPorcentaje();
+        // Sin IVA (interruptor de la OT): iva = 0; porcentaje_iva sigue siendo la tasa guardada, para mostrarla.
+        $tasaAplicada = $incluyeIva ? $porcIva : 0;
 
         $lineas = [];
         foreach ($items as $item) {
@@ -33,7 +35,7 @@ class CalculadorDescuento
 
         $descuento = Dinero::porcentaje($subtotal, $porcDesc);
         $base = Dinero::restar($subtotal, $descuento);
-        $iva = Dinero::porcentaje($base, $porcIva);
+        $iva = Dinero::porcentaje($base, $tasaAplicada);
         $total = Dinero::sumar($base, $iva);
 
         return [

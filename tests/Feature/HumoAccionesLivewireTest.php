@@ -91,7 +91,9 @@ class HumoAccionesLivewireTest extends TestCase
                 ['set', 'observaciones_recepcion', "Ruido al frenar\n- Antena doblada"],
                 ['set', 'checklist', [['nombre' => 'Luces', 'ok' => true, 'nota' => '', 'manual' => false], ['nombre' => 'Antena doblada', 'ok' => true, 'nota' => '', 'manual' => true]]],
                 ['call', 'guardar'],                                   // sin asesor: error de validación, no 404
-                ['set', 'asesor_id', $asesor], ['set', 'estado_cobro', 'pagado'], ['set', 'forma_cobro', 'efectivo'],
+                ['set', 'asesor_id', $asesor], ['set', 'estado_cobro', 'pagado'], ['set', 'forma_cobro', 'cheque'],
+                ['call', 'guardar', '0.00'],                           // forma de cobro inválida: error en el campo, no 500
+                ['set', 'forma_cobro', 'efectivo'], ['set', 'incluye_iva', false],
                 ['call', 'abrirAlta'], ['set', 'nuevo.empresa_colaboradora_id', $convenio], ['set', 'modalAlta', false],
                 ['call', 'abrirAlta', true], ['set', 'modalAlta', false], ['call', 'quitarCliente'], ['call', 'seleccionarCliente', $cliente],
                 ['call', 'guardar'],

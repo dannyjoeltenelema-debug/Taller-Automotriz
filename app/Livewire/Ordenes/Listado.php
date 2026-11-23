@@ -133,7 +133,7 @@ class Listado extends Component
     {
         // Solo las columnas que pinta la tabla (evita traer checklist JSON, diagnóstico, observaciones…).
         $q = OrdenTrabajo::query()
-            ->select(['id', 'codigo', 'fecha_ingreso', 'vehiculo_id', 'cliente_id', 'tecnico_id', 'total', 'estado', 'estado_cobro', 'forma_cobro'])
+            ->select(['id', 'codigo', 'fecha_ingreso', 'vehiculo_id', 'cliente_id', 'tecnico_id', 'total', 'incluye_iva', 'estado', 'estado_cobro', 'forma_cobro'])
             ->with([
                 'vehiculo:id,placa,modelo_id',
                 'vehiculo.modelo:id,marca_id,nombre',

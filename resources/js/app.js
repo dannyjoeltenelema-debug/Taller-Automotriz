@@ -51,10 +51,32 @@ function totalesOt($wire) {
     const subtotal = lineas.reduce((a, b) => a + b, 0) + Dinero.centavos(p.productos)
     const descuento = Dinero.porcentaje(subtotal, Dinero.centavos(p.descuento))
     const base = subtotal - descuento
-    const iva = Dinero.porcentaje(base, Dinero.centavos(p.iva))
-    return { lineas, subtotal, descuento, iva, total: base + iva }
+    const conIva = $wire.incluye_iva !== false // interruptor "Incluir IVA" (sin IVA → 0)
+    const iva = conIva ? Dinero.porcentaje(base, Dinero.centavos(p.iva)) : 0
+    return { lineas, subtotal, descuento, iva, total: base + iva, conIva }
 }
-window.TallerOt = { Dinero, totalesOt }
+
+// Qué falta para guardar la OT (mismo criterio que las reglas obligatorias del servidor). Solo para guiar.
+function faltantesOt($wire, requiereAsesor) {
+    const km = String($wire.kilometraje_ingreso ?? '').trim()
+    return [
+        ! $wire.cliente_id && 'cliente',
+        $wire.cliente_id && ! $wire.vehiculo_id && 'vehiculo',
+        (km === '' || ! /^\d+$/.test(km)) && 'kilometraje',
+        requiereAsesor && ! $wire.asesor_id && 'asesor',
+        $wire.estado_cobro === 'pagado' && ! $wire.forma_cobro && 'forma_cobro',
+    ].filter(Boolean)
+}
+
+// Primer mensaje de error visible del formulario: hace scroll suave hasta él (tras un Guardar con errores).
+function irAlPrimerError(raiz) {
+    const err = Array.from(raiz.querySelectorAll('.err')).find((e) => e.offsetParent !== null && e.textContent.trim() !== '')
+    const destino = err?.parentElement ?? err // el contenedor del campo (label + input + error)
+    destino?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' })
+    destino?.querySelector('input, select, textarea')?.focus({ preventScroll: true })
+}
+
+window.TallerOt = { Dinero, totalesOt, faltantesOt }
 
 document.addEventListener('alpine:init', () => {
     const Alpine = window.Alpine
@@ -134,13 +156,71 @@ document.addEventListener('alpine:init', () => {
         },
     }))
 
+    // Progreso de la OT por pasos (columna derecha). Estado de cada paso: pendiente / completo / error; clic → scroll
+    // suave a su sección. Lee $wire (reactivo): se actualiza con cada cambio, también los locales de Alpine.
+    // Tras un Guardar con errores marca los pasos con error y lleva al primer campo con error.
+    Alpine.data('progresoOt', ({ requiereAsesor, tecnicos, estados, estadosCobro, formas, textos }) => ({
+        errores: {},
+        init() {
+            const leer = () => { this.errores = { ...(this.$wire.$errors.messages() ?? {}) } }
+            leer()
+            this.$wire.$interceptMessage(({ onSuccess }) => onSuccess(({ onMorphed }) => onMorphed(leer)))
+            this.$wire.$interceptMessage('guardar', ({ onSuccess }) => onSuccess(({ onMorphed }) => onMorphed(() => {
+                if (Object.keys(this.$wire.$errors.messages() ?? {}).length) {
+                    requestAnimationFrame(() => irAlPrimerError(this.$root.closest('[wire\\:id]') ?? document))
+                }
+            })))
+        },
+        // Qué campos (claves de error del servidor) pertenecen a cada paso.
+        claves: {
+            cliente: ['cliente_id', 'vehiculo_id', 'sede_id', 'fecha_ingreso'],
+            recepcion: ['kilometraje_ingreso', 'proximo_kilometraje', 'nivel_combustible', 'observaciones_recepcion', 'checklist'],
+            diagnostico: ['diagnostico', 'items'],
+            tecnico: ['tecnico_id', 'asesor_id', 'estado'],
+            cobro: ['estado_cobro', 'forma_cobro', 'incluye_iva'],
+        },
+        tieneError(paso) {
+            return Object.keys(this.errores).some((k) => this.claves[paso].some((c) => k === c || k.startsWith(c + '.')))
+        },
+        get pasos() {
+            const w = this.$wire
+            const g = w.guia ?? {}
+            const km = String(w.kilometraje_ingreso ?? '').trim()
+            const lista = w.checklist ?? []
+            const n = (w.items ?? []).length
+            const falta = faltantesOt(w, requiereAsesor)
+            return [
+                { id: 'cliente', seccion: 'ot-seccion-cliente', completo: !! (w.cliente_id && w.vehiculo_id),
+                    detalle: g.placa ? `${g.placa} · ${g.cliente ?? ''}` : (g.cliente ?? textos.sin_vehiculo) },
+                { id: 'recepcion', seccion: 'ot-seccion-recepcion', completo: ! falta.includes('kilometraje'),
+                    detalle: (km !== '' ? `${Number(km).toLocaleString('es-EC')} km · ` : textos.sin_km + ' · ')
+                        + textos.revisados.replace(':n', lista.filter((c) => c.ok).length).replace(':total', lista.length) },
+                { id: 'diagnostico', seccion: 'ot-seccion-diagnostico', completo: n > 0,
+                    detalle: n === 0 ? textos.lineas[0] : (n === 1 ? textos.lineas[1] : textos.lineas[2].replace(':n', n)) },
+                { id: 'tecnico', seccion: 'ot-seccion-tecnico', completo: ! falta.includes('asesor') && !! w.estado,
+                    detalle: (tecnicos[w.tecnico_id] ?? textos.sin_tecnico) + ' · ' + (estados[w.estado] ?? '') },
+                { id: 'cobro', seccion: 'ot-seccion-cobro', completo: ! falta.includes('forma_cobro'),
+                    detalle: (estadosCobro[w.estado_cobro] ?? '') + (w.forma_cobro ? ' · ' + (formas[w.forma_cobro] ?? w.forma_cobro)
+                        : (w.estado_cobro === 'pagado' ? ' · ' + textos.sin_forma : '')) },
+            ].map((p) => ({ ...p, estado: this.tieneError(p.id) ? 'error' : (p.completo ? 'completo' : 'pendiente') }))
+        },
+        ir(seccion) {
+            document.getElementById(seccion)?.scrollIntoView({
+                behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start',
+            })
+        },
+    }))
+
     // Resumen de totales en vivo (columna derecha). Solo muestra; el servidor recalcula al guardar.
-    Alpine.data('resumenOt', () => ({
+    Alpine.data('resumenOt', ({ requiereAsesor = false, nombresFaltantes = {} } = {}) => ({
         get t() {
             return totalesOt(this.$wire)
         },
         get p() {
             return this.$wire.presupuesto ?? {}
+        },
+        get faltan() {
+            return faltantesOt(this.$wire, requiereAsesor).map((f) => nombresFaltantes[f] ?? f).join(', ')
         },
         mostrar(c) {
             return Dinero.mostrar(c)

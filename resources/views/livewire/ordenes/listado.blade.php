@@ -58,7 +58,7 @@
                             <div class="muted text-[12px]">{{ $o->cliente->numero_documento }}</div>
                         </td>
                         <td>{{ $o->tecnico?->nombre_completo ?? '—' }}</td>
-                        <td class="num">{{ \App\Support\Dinero::mostrar($o->total) }}</td>
+                        <td class="num">{{ \App\Support\Dinero::mostrar($o->total) }}@unless ($o->incluye_iva)<div class="muted text-[11.5px]">{{ __('ordenes.resumen.sin_iva') }}</div>@endunless</td>
                         <td>
                             @php $opciones = $o->estadosElegibles(auth()->user()); @endphp
                             @if (count($opciones) > 1)
@@ -76,7 +76,7 @@
                         </td>
                         <td>
                             <x-estado :estado="$o->estado_cobro" :labels="['pendiente' => 'Pendiente', 'pagado' => 'Pagado']" />
-                            @if ($o->forma_cobro)<div class="muted text-[11.5px]">{{ \App\Models\OrdenTrabajo::FORMAS_COBRO[$o->forma_cobro] }}</div>@endif
+                            @if ($o->forma_cobro)<div class="muted text-[11.5px]">{{ \App\Models\OrdenTrabajo::etiquetaFormaCobro($o->forma_cobro) }}</div>@endif
                         </td>
                         <td class="text-right whitespace-nowrap">
                             <a href="{{ route('ordenes.edit', $o) }}" wire:navigate class="btn btn-sm">Ver / Editar</a>

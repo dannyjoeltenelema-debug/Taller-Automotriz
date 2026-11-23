@@ -92,6 +92,28 @@
     .seccion-ot-ayuda { margin-top: 2px; font-size: 12px; color: var(--c-muted); }
     .barra-ot { position: sticky; bottom: 0; z-index: 10; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 12px; padding: 10px 16px; background: var(--c-surface); border: 1px solid var(--c-border); border-radius: 3px; }
 
+    /* Progreso de la OT (resumen guiado): marca SVG + nombre + detalle; clic lleva a la sección. */
+    .progreso-ot { display: flex; flex-direction: column; gap: 2px; }
+    .progreso-paso { display: flex; align-items: flex-start; gap: 8px; width: 100%; padding: 5px 6px; border-radius: 3px; cursor: pointer; }
+    .progreso-paso:hover { background: var(--c-row-hover); }
+    .progreso-paso:focus-visible { outline: 2px solid var(--c-accent); outline-offset: -2px; }
+    .progreso-marca { flex: none; margin-top: 1px; display: inline-flex; color: var(--c-muted); }
+    .progreso-completo .progreso-marca { color: var(--c-accent); }
+    .progreso-error .progreso-marca { color: var(--color-erp-nivel-error); }
+    .progreso-nombre { display: block; font-size: 12.5px; font-weight: 600; }
+    .progreso-error .progreso-nombre { color: var(--color-erp-nivel-error); }
+    .progreso-detalle { display: block; font-size: 11.5px; color: var(--c-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+    /* Interruptor (IVA) sin librerías: checkbox real con role="switch", pista y perilla en CSS. */
+    .switch-ot { display: inline-flex; align-items: center; gap: 8px; font-size: 12.5px; cursor: pointer; user-select: none; }
+    .switch-ot-pista { position: relative; width: 30px; height: 16px; flex: none; border-radius: 8px; background: var(--c-border); }
+    .switch-ot-perilla { position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%; background: var(--c-surface); transition: transform var(--mov-rapido) var(--mov-entrar); }
+    .switch-ot input:checked + .switch-ot-pista { background: var(--c-accent); }
+    .switch-ot input:checked + .switch-ot-pista .switch-ot-perilla { transform: translateX(14px); }
+    .switch-ot input:focus-visible + .switch-ot-pista { outline: 2px solid var(--c-accent); outline-offset: 2px; }
+    @media (prefers-reduced-motion: reduce) { .switch-ot-pista, .switch-ot-perilla { transition: none; } }
+    .total-ot { font-size: 19px; font-weight: 700; color: var(--c-accent); font-variant-numeric: tabular-nums; }
+
     /* Presupuesto de la OT: chips de servicios fijos (Alpine) y tabla de líneas con anchos fijos. */
     .chip-srv { display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 9px; border: 1px solid var(--c-border); border-radius: 3px; background: var(--c-surface); color: var(--c-text); font-size: 12.5px; white-space: nowrap; cursor: pointer; }
     .chip-srv:hover { background: var(--c-row-hover); }

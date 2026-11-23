@@ -104,6 +104,13 @@ class Formulario extends Component
 
     public ?string $forma_cobro = null;
 
+    /** Interruptor "Incluir IVA". Por defecto encendido; el servidor lo respeta al recalcular. */
+    public bool $incluye_iva = true;
+
+    /** Textos del resumen guiado que solo conoce el servidor (nombre del cliente y placa). Solo para mostrar. */
+    #[Locked]
+    public array $guia = ['cliente' => null, 'placa' => null];
+
     // Conversión desde cita
     public ?int $cita_id = null;
 
@@ -114,7 +121,7 @@ class Formulario extends Component
             $this->ordenId = $orden->id;
             $this->fill($orden->only([
                 'cliente_id', 'vehiculo_id', 'sede_id', 'kilometraje_ingreso', 'proximo_kilometraje', 'nivel_combustible',
-                'tecnico_id', 'estado', 'estado_cobro', 'forma_cobro',
+                'tecnico_id', 'estado', 'estado_cobro', 'forma_cobro', 'incluye_iva',
             ]));
             $this->fecha_ingreso = $orden->fecha_ingreso->format('Y-m-d\TH:i');
             $this->observaciones_recepcion = (string) $orden->observaciones_recepcion;
@@ -164,6 +171,14 @@ class Formulario extends Component
             'productos' => Dinero::sumar(...$this->productosExistentes->pluck('subtotal')->all()),
             'convenio' => $convenio?->nombre,
         ];
+        $this->sincronizarGuia();
+    }
+
+    /** Cliente y placa para el paso 1 del progreso (reutiliza los computed: 0 consultas extra). */
+    private function sincronizarGuia(): void
+    {
+        unset($this->vehiculo);
+        $this->guia = ['cliente' => $this->cliente?->nombres, 'placa' => $this->vehiculo?->placa_formateada];
     }
 
     public function updatedClienteId(): void
@@ -301,6 +316,7 @@ class Formulario extends Component
 
     public function updatedVehiculoId(): void
     {
+        $this->sincronizarGuia();
         $this->recalcularProximo();
     }
 
@@ -503,7 +519,7 @@ class Formulario extends Component
             ->concat($this->productosExistentes->map(fn ($p) => $p->only(['cantidad', 'precio_unitario'])));
 
         // IVA histórico: una OT existente usa el % guardado; una nueva, el vigente de empresa.
-        return app(CalculadorDescuento::class)->calcular($lineas, $this->cliente, $this->orden?->iva_porcentaje);
+        return app(CalculadorDescuento::class)->calcular($lineas, $this->cliente, $this->orden?->iva_porcentaje, $this->incluye_iva);
     }
 
     // ───────────── Asesor y estado ─────────────
@@ -575,8 +591,22 @@ class Formulario extends Component
             'items.*.precio_unitario' => ['required', 'numeric', 'min:0', 'max:999999'],
             'estado' => ['required', Rule::in($this->estadosElegibles)],
             'estado_cobro' => ['required', Rule::in(['pendiente', 'pagado'])],
-            'forma_cobro' => ['nullable', 'required_if:estado_cobro,pagado', Rule::in(array_keys(OrdenTrabajo::FORMAS_COBRO))],
+            'forma_cobro' => ['nullable', 'required_if:estado_cobro,pagado', Rule::in($this->formasCobro())],
+            'incluye_iva' => ['boolean'],
         ];
+    }
+
+    /**
+     * Formas de cobro elegibles: las vigentes (OrdenTrabajo::FORMAS_COBRO) y, al editar, la que la OT ya tenía aunque
+     * hoy no se ofrezca (p. ej. 'tarjeta' en OT antiguas): no se obliga a cambiar un dato histórico para guardar.
+     *
+     * @return list<string>
+     */
+    private function formasCobro(): array
+    {
+        $actual = $this->orden?->getRawOriginal('forma_cobro');
+
+        return array_values(array_unique(array_filter([...OrdenTrabajo::FORMAS_COBRO, $actual])));
     }
 
     /** @return list<int> ids de servicio que una línea servicio_fijo puede usar. */
@@ -619,6 +649,8 @@ class Formulario extends Component
             'items.*.precio_unitario.min' => __('ordenes.presupuesto.precio_no_negativo'),
             'items.*.descripcion.required' => __('ordenes.presupuesto.descripcion_requerida'),
             'items.*.servicio_id.required_if' => __('ordenes.presupuesto.servicio_no_disponible'),
+            'forma_cobro.required_if' => __('ordenes.cobro.forma_requerida'),
+            'forma_cobro.in' => __('ordenes.cobro.forma_invalida'),
         ]);
 
         // Asesor: el de la OT si ya existe; si no, el empleado del usuario; si no tiene, el elegido en el selector.
@@ -641,7 +673,8 @@ class Formulario extends Component
             $totales = app(CalculadorDescuento::class)->calcular(
                 $items->concat($this->productosExistentes->map(fn ($p) => $p->only(['cantidad', 'precio_unitario']))),
                 $cliente,
-                $this->orden?->iva_porcentaje // null en una OT nueva → IVA vigente (el observer lo guarda en la OT)
+                $this->orden?->iva_porcentaje, // null en una OT nueva → IVA vigente (el observer lo guarda en la OT)
+                $this->incluye_iva            // interruptor: sin IVA → iva = 0 (la tasa se conserva en la OT)
             );
 
             $datos = [
@@ -660,6 +693,7 @@ class Formulario extends Component
                 'estado' => $this->estado,
                 'estado_cobro' => $this->estado_cobro,
                 'forma_cobro' => $this->estado_cobro === 'pagado' ? $this->forma_cobro : null,
+                'incluye_iva' => $this->incluye_iva,
             ] + collect($totales)->only(['subtotal', 'descuento', 'iva', 'total'])->all();
 
             if ($this->orden?->exists) {
@@ -713,6 +747,7 @@ class Formulario extends Component
             'marcas' => Catalogos::marcas(),
             'productos' => $this->productosExistentes,
             'historial' => $this->orden?->historialEstados()->with('empleado:id,nombres,apellidos')->get() ?? collect(),
+            'formasCobro' => $this->formasCobro(),
         ])->title($this->orden ? 'OT '.$this->orden->codigo : 'Nueva orden de trabajo');
     }
 }
