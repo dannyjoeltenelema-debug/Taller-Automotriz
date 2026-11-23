@@ -96,6 +96,7 @@ Aplica siempre, en todo componente que crees o modifiques:
 - `wire:key` en todo `@foreach`, **incluidos los `<option>`**.
 - `Model::preventLazyLoading()` está activo fuera de producción: un N+1 lanza excepción en desarrollo y en tests.
 - Alpine para interacciones puramente visuales (pestañas, abrir/cerrar), sin ida al servidor.
+- **Interacciones de edición frecuentes en Alpine; el servidor valida y recalcula al guardar.** Marcar, agregar, sumar, editar líneas o recalcular totales se hace sobre `$wire` (diferido, `$wire.entangle()` / `$wire.prop`) con 0 peticiones por clic; la zona lleva `wire:ignore` y lee sus errores de `$wire.$errors`. Lo que calcula el navegador es solo para mostrar: el servidor nunca confía en sus totales (ver `docs/ARQUITECTURA.md` §8.10, formulario de OT).
 - Caché para catálogos y datos de `empresa`, **con invalidación** desde observers al guardar.
 - Índices en toda columna usada en `where`, `join` u `order by` frecuente (ver tabla en `docs/ARQUITECTURA.md` §7.4).
 

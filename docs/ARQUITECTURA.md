@@ -2,7 +2,7 @@
 
 > Documento de referencia para personas y agentes (Claude Code) que trabajan en el proyecto.
 > Explica **qué hace cada parte**, cómo se conectan y qué reglas no se rompen.
-> Actualizado: **2026-11-21** · Verificado contra la rama `feature/errores-y-logs`, commit `14fb9f6` (último commit de código; los siguientes solo agregan documentación y el reporte).
+> Actualizado: **2026-11-22** · Verificado contra la rama `feature/formulario-ot` (rediseño de Nueva OT: §8.10).
 > Entrega comprometida: **11 de diciembre de 2026**.
 > Fuente original: documento de traspaso del 2026-11-20. Lo que se verificó contra el código ya no es supuesto; lo que sigue abierto está en §15.
 
@@ -156,7 +156,7 @@ Regla práctica: si una regla se usa en más de un componente, o necesita transa
 app/
   Livewire/
     Ordenes/          Listado (KPIs, búsqueda, cambio de estado con transiciones), Formulario (crear/editar OT,
-                      alta rápida, ítems, técnico, asesor, checklist, totales, cobro)
+                      alta rápida, ítems, técnico, asesor, checklist, totales, cobro; edición frecuente en Alpine: §8.10)
     Vehiculos/        Listado, Formulario (alta/edición), Ficha (historial, QR)
     Clientes/         Listado con modal de alta/edición y convenio
     Convenios/        Empresas colaboradoras: alta/edición y "Eliminar" (soft delete con modal)
@@ -221,7 +221,7 @@ database/
   migrations/         2026_11_20_1000xx_* (esquema base) + 2026_11_21/22/23/24_* (ver §7.5; la del 24 es de DATOS)
   seeders/            RolesSeeder, OrganizacionSeeder, CatalogosSeeder, DemoOperacionSeeder
 
-lang/es/              validation.php, passwords.php, convenios.php (textos del selector de convenio; el resto de las vistas sigue en Blade: ver §15)
+lang/es/              validation.php, passwords.php, convenios.php (selector de convenio), errores.php, ordenes.php (formulario de OT); el resto de las vistas sigue en Blade: ver §15
 tests/Feature/        Ver §13
 tests/Unit/           MovimientoCssTest (reglas de animación)
 tests/Concurrencia/   Proceso hijo del test de concurrencia del código OT
@@ -310,8 +310,11 @@ erDiagram
     ORDENES_TRABAJO {
         string codigo UK "OT-YYYY-NNNN"
         enum estado "recibido | en_proceso | listo_entrega | entregado | cancelado"
-        decimal iva_porcentaje "IVA con que se calculó"
+        decimal iva_porcentaje "IVA con que se calculó (se guarda aunque no se aplique)"
+        boolean incluye_iva "interruptor Incluir IVA (default true)"
+        json checklist "[{nombre, ok, nota, manual}]"
         enum estado_cobro "pendiente | pagado"
+        enum forma_cobro "efectivo | transferencia | tarjeta (solo OT antiguas)"
     }
     OT_ESTADOS {
         string estado_anterior
@@ -383,6 +386,7 @@ No hay índice compuesto `(sede_id, estado)` en OT: el listado no filtra por sed
 | `2026_11_24_000001_insertar_empresas_colaboradoras_iniciales` | **Migración de datos**: crea las 13 empresas colaboradoras reales con 0 % (ver §7.6) |
 | `2026_11_25_000001_add_nombre_normalizado_to_empresas_colaboradoras` | `nombre_normalizado` NOT NULL + UNIQUE (ver §7.6). Antes de cualquier ALTER verifica duplicados y, si los hay, se detiene listándolos (no fusiona ni borra). `down()`: quita índice y columna |
 | `2026_11_26_000001_create_registros_error_table` | Registro de errores (§8.9). `down()`: borra solo esa tabla |
+| `2026_11_27_000001_add_incluye_iva_to_ordenes_trabajo_table` | `incluye_iva` boolean default `true` (las OT existentes quedan con IVA). `down()`: borra solo esa columna (§8.10) |
 
 ### 7.6 Datos iniciales que vienen de migraciones (no de seeders)
 
@@ -450,12 +454,12 @@ Pasos de creación:
 
 1. Buscar o registrar vehículo (alta rápida, VIN oculto). En el registro rápido el campo **Empresa colaboradora** (`<x-selector-convenio>`) arranca en "No aplica" (`empresa_colaboradora_id = null`) y lista las empresas vigentes desde la caché ("Avianca — 0 %"). Si el documento escrito ya es de un cliente (se detecta al salir del campo), el vehículo se registra a su nombre y su convenio se muestra **de solo lectura** con enlace a *Clientes* (`?editar=ID`): el registro rápido nunca cambia el convenio de un cliente existente.
 2. El cliente sale del vehículo; su convenio determina el descuento.
-3. Líneas en `ot_items`: `servicio_fijo` (precio de `servicios`), `libre` (manual), `producto` (**integración Inventario**, `// TODO INVENTARIO` en `app/Livewire/Ordenes/Formulario.php`).
+3. Líneas en `ot_items`: `servicio_fijo` (precio de `servicios`), `libre` (manual), `producto` (**integración Inventario**, `// TODO INVENTARIO` en `app/Livewire/Ordenes/Formulario.php`). Se editan en el navegador y el servidor las valida y recalcula al guardar (§8.10).
 4. Técnico (empleado activo con cargo en `cargos_tecnico`) y asesor (el empleado del usuario; si no tiene, se elige entre `cargos_asesor`).
-5. Checklist de recepción (`checklist_items`).
-6. Totales: subtotal → descuento (`CalculadorDescuento`) → IVA (de la OT o el vigente) → total.
+5. Checklist de recepción: copia del catálogo `checklist_items` + ítems propios de la OT, en el JSON `ordenes_trabajo.checklist` (§8.10).
+6. Totales: subtotal → descuento (`CalculadorDescuento`) → IVA (de la OT o el vigente; 0 si la OT tiene `incluye_iva = false`) → total.
 7. Guardar en transacción. `GeneradorCodigoOT` asigna el código de forma atómica; el observer guarda la traza en `ot_estados`.
-8. Cobro simple: `estado_cobro`, `forma_cobro`. PDF con dompdf (usa el IVA guardado).
+8. Cobro simple: `estado_cobro` y `forma_cobro` (Efectivo o Transferencia, obligatoria si está pagado). PDF con dompdf (usa el IVA guardado y muestra "Sin IVA").
 
 ### 8.3 Generación del código de OT (concurrencia)
 
@@ -601,6 +605,27 @@ flowchart LR
   - El visor de archivos de `storage/logs` sigue como pestaña "Archivos de log".
 - **Purga:** `php artisan errores:purgar [--simular]` borra los resueltos con más de `dias_resueltos` (30) y todo lo que no se repite hace más de `dias_retencion` (90), en lotes de 500. Está programado a las 03:15 en `routes/console.php`. **El scheduler no corre solo.** En Laragon: Programador de tareas de Windows → una tarea que se repite cada minuto y ejecuta `C:\laragon\bin\php\php-8.3.36-Win32-vs16-x64\php.exe artisan schedule:run`, iniciando en la carpeta del proyecto. En Linux: cron `* * * * * php artisan schedule:run`.
 
+### 8.10 Formulario de OT: edición en el navegador, validación en el servidor
+
+**Regla:** las interacciones de edición frecuentes viven en Alpine, sobre el estado de Livewire (`$wire`), sin ida al servidor. El servidor valida y recalcula todo al guardar. Lo que calcula el navegador es solo para mostrar.
+
+| Parte | En el navegador (0 peticiones) | En el servidor (al guardar) |
+|---|---|---|
+| **Checklist de recepción** (`checklistRecepcion`) | Clic en la fila (o Espacio/Enter) marca el ítem y agrega `- Nombre` en línea propia a Observaciones; desmarcar quita solo esa línea si sigue igual. "+ Agregar ítem de checklist": ítem propio de esta OT (Enter agrega, Esc cancela, "×" lo quita) | `checklist.*.nombre` obligatorio, sin `<` ni `>`, ≤ `nombre_max`; ≤ `manuales_max` propios y ≤ `items_max` en total. Se guarda en el JSON de la OT con `manual: true`; **nunca** en `checklist_items`. Las notas por ítem de OT antiguas se conservan y se muestran de solo lectura (detalle y PDF); el formulario ya no las edita |
+| **Presupuesto** (`presupuestoOt`) | Catálogo de servicios activos entregado una vez con la página (caché de `Catalogos`, invalidada por `InvalidaCatalogos`). Chip: agrega la línea o suma 1 si ya está (destello en la fila); chip agregado en el acento. Filtro local desde `filtro_servicios_desde` servicios. Cantidad, precio, descripción y quitar sobre `$wire.items` | Cada línea: servicio existente y activo (o uno que la OT ya tenía), cantidad > 0, precio ≥ 0, descripción. Totales con `CalculadorDescuento` (BCMath). `guardar(?string $totalNavegador)`: si el total del navegador no coincide, se guarda el del servidor y queda `Log::warning` |
+| **Resumen y progreso** (`resumenOt`, `progresoOt`) | Totales en vivo en centavos enteros (mismo redondeo que `Dinero`); interruptor "Incluir IVA (x%)"; línea "Falta: …"; 5 pasos (vehículo y cliente, recepción, diagnóstico, técnico y estado, cobro) con estado pendiente / completo / con error y clic que lleva a la sección. Tras un Guardar con errores, scroll al primer campo con error | `incluye_iva` (columna boolean, default true; auditada con `Auditable`). `iva_porcentaje` se guarda siempre (tasa del día de la OT) |
+| **Cobro** | — (el estado de cobro sí es `wire:model.live`: 1 petición para habilitar la forma) | `forma_cobro` ∈ `OrdenTrabajo::FORMAS_COBRO` (efectivo, transferencia), obligatoria si está pagado. Al editar se acepta la forma que la OT ya tenía (`tarjeta` en OT antiguas: "ya no se ofrece") |
+
+Detalles que no se rompen:
+- **`wire:ignore`** en las zonas que dibuja Alpine (checklist, chips + tabla, resumen, progreso): el morph de Livewire no pisa lo que el usuario edita. Los errores de esas zonas se leen de `$wire.$errors` cada vez que Livewire responde (`$wire.$interceptMessage`).
+- `$wire.entangle()` y `$wire.prop = …` son **diferidos**: viajan con la siguiente acción. No usar `.live` para estas interacciones.
+- Propiedades `#[Locked]` solo para mostrar: `presupuesto` (% de descuento del convenio, % de IVA, subtotal de líneas de Inventario, nombre del convenio) y `guia` (cliente y placa). Se actualizan al cambiar de cliente o vehículo, sin consultas extra.
+- Coma decimal en cantidad y precio: se cambia a punto al salir del campo.
+- Al editar, si el checklist es el mismo salvo el orden de las claves (el JSON de MySQL las reordena), no se reescribe: si no, cada guardado dejaba una auditoría falsa.
+- Diseño: una tarjeta por sección (`<x-seccion-ot>`: número, título en mayúsculas pequeñas y ayuda), columna derecha sticky con scroll propio, barra inferior sticky con Cancelar y Guardar.
+
+Medición (`MedicionFormularioOtTest`, `docs/REPORTE_2026-11-22_formulario_ot.md`): clic en un chip de 1 petición (24–34 KB, 163–201 ms en Apache con OPcache) a 0; carga inicial 1 consulta (igual).
+
 ---
 
 ## 9. Lógica de negocio
@@ -608,7 +633,7 @@ flowchart LR
 | Pieza | Ubicación | Qué hace |
 |---|---|---|
 | `GeneradorCodigoOT` | `app/Services/` | Código atómico por año (formato en config); excepción clara sin fila `empresa` |
-| `CalculadorDescuento` | `app/Services/` | Totales de OT con `Dinero` (exacto) |
+| `CalculadorDescuento` | `app/Services/` | Totales de OT con `Dinero` (exacto); parámetro `incluyeIva` (interruptor de la OT) |
 | `GestorConvenios` | `app/Services/` | Eliminar (clientes → "No aplica" + soft delete, en transacción) y restaurar |
 | `Dinero` | `app/Support/` | Redondeo half-up a 2 decimales con BCMath; respaldo en centavos enteros |
 | `Catalogos` | `app/Support/` | Catálogos en UNA clave de caché; se invalida al guardar (`InvalidaCatalogos`). `asignarConvenios()` carga el convenio de clientes desde la caché (0 consultas) |
@@ -619,7 +644,7 @@ flowchart LR
 | `CedulaRucEcuador` | `app/Rules/` | Cédula módulo 10; RUC natural = cédula + 001; sociedades por estructura |
 | `PlacaEcuador` | `app/Rules/` | `AAA1234`, `AAA123`, motos `AB123C`; se guarda en mayúsculas sin guion |
 
-Orden de cálculo (verificado en `CalculadorDescuento`): `subtotal = Σ round(cant × precio, 2)`, `descuento = round(subtotal × %convenio, 2)`, `base = subtotal − descuento`, `iva = round(base × iva%, 2)`, `total = base + iva`.
+Orden de cálculo (verificado en `CalculadorDescuento`): `subtotal = Σ round(cant × precio, 2)`, `descuento = round(subtotal × %convenio, 2)`, `base = subtotal − descuento`, `iva = round(base × iva%, 2)` (0 si la OT no incluye IVA), `total = base + iva`. El navegador repite el mismo cálculo en centavos enteros solo para mostrar (`resources/js/app.js → totalesOt`).
 
 ---
 
@@ -685,20 +710,20 @@ Reglas: sin degradados, sombras grandes, ilustraciones, emojis ni look "startup/
 | Dónde | Qué va |
 |---|---|
 | `.env` | Credenciales, URL, puertos (`DB_PORT=3307`), entorno, drivers |
-| `config/taller.php` | `iva_por_defecto` (respaldo), `mantenimiento.intervalo_km`, `citas` (apertura, cierre, `duracion_franja_min`, días máx.), `portal` (throttle y límites), `paginacion` (por listado), `codigo_ot` (prefijo, relleno), `ordenes` (`cargos_tecnico`, `cargos_asesor`, `transiciones`, `reabrir_a`), `auditoria.max_filas_pdf`, `cache.ttl_seg`, `errores` (activo, conexión, tamaños, días de purga, contador del menú, modal en local, excepciones ignoradas, claves sensibles) |
+| `config/taller.php` | `iva_por_defecto` (respaldo), `mantenimiento.intervalo_km`, `citas` (apertura, cierre, `duracion_franja_min`, días máx.), `portal` (throttle y límites), `paginacion` (por listado), `codigo_ot` (prefijo, relleno), `ordenes` (`cargos_tecnico`, `cargos_asesor`, `transiciones`, `reabrir_a`, `items_max`, `filtro_servicios_desde`, `checklist.manuales_max/nombre_max/items_max`), `auditoria.max_filas_pdf`, `cache.ttl_seg`, `errores` (activo, conexión, tamaños, días de purga, contador del menú, modal en local, excepciones ignoradas, claves sensibles) |
 | `config/livewire.php` | Layout por defecto y barra de progreso |
 | Tabla `empresa` | Nombre, RUC, dirección, teléfono, `iva_porcentaje` vigente |
 | Tablas de catálogo | Marcas, modelos, servicios, checklist |
 | Constantes de modelo | Estados de OT/citas, cargos, formas de cobro, combustibles: el código ramifica por ellos (las **transiciones** sí están en config) |
 | Spatie | Roles como datos |
-| `lang/es/*` | Validación, contraseñas, `convenios.php` y `errores.php` (toast, páginas de error, avisos de registro inexistente). El resto de los textos de las vistas sigue en Blade (pendiente, §15) |
+| `lang/es/*` | Validación, contraseñas, `convenios.php`, `errores.php` (toast, páginas de error, avisos de registro inexistente) y `ordenes.php` (formulario de OT: secciones, checklist, presupuesto, resumen, progreso, formas de cobro). El resto de los textos de las vistas sigue en Blade (pendiente, §15) |
 
 ---
 
 ## 13. Pruebas y calidad
 
-- **Por defecto SQLite en memoria** (`phpunit.xml`): `php artisan test` → 168 tests.
-- **MySQL** (`phpunit.mysql.xml`, BD `taller_automotriz_test` en 3307): `php vendor/bin/phpunit --configuration=phpunit.mysql.xml` → 169 tests (incluye el grupo `mysql`: concurrencia real del código OT).
+- **Por defecto SQLite en memoria** (`phpunit.xml`): `php artisan test` → 201 tests.
+- **MySQL** (`phpunit.mysql.xml`, BD `taller_automotriz_test` en 3307): `php vendor/bin/phpunit --configuration=phpunit.mysql.xml` → 202 tests (incluye el grupo `mysql`: concurrencia real del código OT).
 - **En paralelo** (paratest, 3 procesos: lo más rápido medido en esta máquina de 4 núcleos con MySQL local):
   - `composer test:rapido` → SQLite en paralelo (~25 s frente a ~50 s en serie).
   - `composer test:mysql` → MySQL en paralelo sin el grupo `mysql` (Laravel crea `taller_automotriz_test_test_1…3`) y luego `test:serie`.
@@ -706,6 +731,7 @@ Reglas: sin degradados, sombras grandes, ilustraciones, emojis ni look "startup/
   - Equivalentes: `php artisan test --parallel --processes=3` / `php artisan test --parallel --processes=3 --configuration=phpunit.mysql.xml --exclude-group=mysql --exclude-group=medicion` / `php vendor/bin/phpunit --configuration=phpunit.mysql.xml --group=mysql`. Alternativa con variables: `$env:DB_CONNECTION="mysql"; $env:DB_PORT="3307"; $env:DB_DATABASE="taller_automotriz_test"; php artisan test`.
 - **Medición** (grupo `medicion`, fuera de la suite): `php vendor/bin/phpunit --group=medicion`.
 - Suites nuevas: `ConveniosNombreUnicoTest` (variantes de mayúsculas/tildes/espacios, editar, eliminadas, restaurar, índice, carrera), `NombreNormalizadoMigracionTest` (`DatabaseMigrations`: BD nueva, rollback y migración detenida por duplicados), `EmpresasColaboradorasInicialesTest` (migración de datos: 13, sin duplicar, respeta cambios y eliminadas, `down()` conservador), `RegistroRapidoConvenioTest` (selector, validación, cliente existente, descuento en la OT, consultas).
+- Suites del formulario de OT: `FormularioOtChecklistTest` (checklist con ítems propios, validación, notas antiguas, auditoría sin cambios falsos), `FormularioOtPresupuestoTest` (líneas, totales exactos, manipulación, servicio inactivo), `FormularioOtDisenoTest` (tarjetas, barra), `FormularioOtIvaCobroTest` (IVA por OT, formas de cobro, resumen guiado). Medición: `MedicionFormularioOtTest` (grupo `medicion`).
 - Suites de la sesión de errores: `HumoAccionesLivewireTest` (**permanente**: cada componente con su rol, propiedades y acciones con casos borde, y POST real al endpoint de update por pantalla con los 4 perfiles; todo componente nuevo entra aquí), `EntornoConcurrenteTest` (la carrera de `putenv`), `NuevaOt404Test` (secuencia del usuario, ruta real de update, registros que ya no existen), `RegistroErroresTest` (captura, agrupación, bots, privacidad, BD caída, transacción, purga, páginas de error), `SistemaRegistroErroresTest` (pantalla). Helper `tests/Concerns/PeticionLivewire`: hace el POST de update como el navegador.
 - Suites relevantes: `HumoRutasTest` (todas las rutas GET × invitado/sin rol/admin/superadmin), `MontajeComponentesTest` (cada componente con su rol + acciones), `NavegacionTest`, `RendimientoConsultasTest`, `AuditoriaTest`, `SistemaTest`, `ConveniosEliminarTest`, `BugsVerificacionTest`, `ConcurrenciaCodigoOtTest`, `TallerOrdenesTest`, `TallerModulosTest`, auth y settings, `MovimientoCssTest`.
 - Toda funcionalidad nueva lleva un test Feature del camino feliz y uno de validación. Antes de un PR: ambas suites en verde.
@@ -779,6 +805,7 @@ gitGraph
 | 17 | CSS de Flux en el bundle del panel | `app.css` importa `flux.css` y escanea los stubs de Flux (338 KB, 40 KB gzip) aunque el panel no usa Flux | Pendiente: separar un bundle para "Mi perfil"/auth y probarlo en el navegador |
 | 18 | PHP como módulo con hilos en Apache | `mod_php` ZTS comparte el entorno del proceso: con `putenv` las peticiones concurrentes perdían APP_KEY (§8.8) | **Resuelto** con `Env::disablePutenv()`. En producción conviene PHP-FPM/FastCGI de todos modos |
 | 19 | Usuario en 404 de rutas inexistentes | Laravel no inicia la sesión si la ruta no existe: el registro de errores no sabe quién era | Aceptado (registrarlo costaría una sesión por cada bot) |
+| 20 | APP_KEY real en `laravel.log` | `RegistroErroresTest` lanza a propósito una excepción con la APP_KEY para comprobar que `registros_error` la redacta; el log de Laravel (canal por defecto) sí la escribe en claro, porque los tests usan la APP_KEY del `.env` | **Abierto**: dar a `phpunit.xml`/`phpunit.mysql.xml` una APP_KEY propia de pruebas o un canal de log aparte. El archivo está en `.gitignore`, pero conviene vaciarlo |
 
 ---
 
