@@ -24,6 +24,7 @@ realpath_cache_ttl = 600
 - **JIT desactivado** (no se configura `opcache.jit_buffer_size`): en Laravel apenas aporta y complica depurar.
 - Hay que **reiniciar Apache** desde Laragon para que tome el cambio. Comprobar: `phpinfo()` servido por Apache → sección "Zend OPcache" con "Opcode Caching: Up and Running" (la CLI no lo muestra activo porque `opcache.enable_cli=0`).
 - Volver atrás: copiar `php.ini.bak-2026-11-21` sobre `php.ini` y reiniciar Apache.
+- **Cada máquina tiene su propio `php.ini`.** En la laptop `Elitebook-820-G3` OPcache estaba apagado (`;zend_extension=opcache`) y se activó el **2026-11-22** con los mismos valores. Respaldo: `php.ini.bak-2026-11-22`. Medido contra Apache, Debugbar encendido: `GET /up` 467 → 85 ms; un clic de Livewire en Nueva OT 640–789 → 163–201 ms. Comprobar en otra máquina: `Select-String php.ini -Pattern '^zend_extension=opcache'`.
 
 ## Producción (NO aplicado aquí)
 
