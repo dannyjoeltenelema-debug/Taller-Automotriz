@@ -550,6 +550,7 @@ class Formulario extends Component
 
             return null;
         }
+        $this->authorize($this->ordenId ? 'ordenes.editar' : 'ordenes.crear');
 
         $this->validate(null, [
             'estado.in' => 'Ese cambio de estado no está permitido desde el estado actual de la orden.',

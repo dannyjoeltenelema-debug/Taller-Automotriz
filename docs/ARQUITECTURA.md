@@ -2,7 +2,7 @@
 
 > Documento de referencia para personas y agentes (Claude Code) que trabajan en el proyecto.
 > Explica **qué hace cada parte**, cómo se conectan y qué reglas no se rompen.
-> Actualizado: **2026-11-22** · Verificado contra la rama `feature/formulario-ot` (rediseño de Nueva OT: §8.10).
+> Actualizado: **2026-11-24** · Verificado contra la rama `feature/ajustes-panel-v2` (ajustes del panel v2: §8.11).
 > Entrega comprometida: **11 de diciembre de 2026**.
 > Fuente original: documento de traspaso del 2026-11-20. Lo que se verificó contra el código ya no es supuesto; lo que sigue abierto está en §15.
 
@@ -61,18 +61,19 @@ flowchart LR
 
 | Actor | Rol de acceso (Spatie) | Qué puede hacer | Cómo entra |
 |---|---|---|---|
-| Programador | `superadmin` | Todo lo del admin + **Datos del taller** (incluye IVA) + **Sistema** (auditoría, usuarios y roles, sesiones, registros eliminados, estado, logs) + reabrir OT entregadas/canceladas | Login por cédula |
-| Admin empresarial / asesor | `admin` | Operar el negocio: OT, citas, vehículos, clientes, empresas colaboradoras, empleados, catálogos. Recibe **403** en Datos del taller y en Sistema aunque escriba la URL | Login por cédula |
-| Operador (técnico/mecánico) | ninguno en v1 | Nada en el sistema. Es un registro en `empleados` (cargo `tecnico` o `mecanico`) que el asesor asigna a las OT | No entra |
+| Programador | `superadmin` | Todo, incluida **Sistema** (auditoría, sesiones, registros eliminados, estado, errores y logs) + reabrir OT + crear, editar y desactivar superadmins | Login por cédula |
+| Administrador | `administrador` | Lo del asesor + empresas colaboradoras, empleados (con su acceso), catálogos y datos del taller. **403** en Sistema | Login por cédula |
+| Asesor | `asesor` | OT, citas, vehículos y clientes. **403** en Administración y Sistema aunque escriba la URL | Login por cédula |
+| Técnico | ninguno | Nada en el sistema. Es un registro en `empleados` (cargo `tecnico`, `user_id = null`) que se asigna a las OT | No entra |
 | Cliente | ninguno | Consultar su vehículo y pedir cita en el portal público | Sin login: placa, cédula/RUC o QR |
 | Usuario sin rol | ninguno | Nada: **403** en el panel y en `settings/*` | — |
 
 Distinción importante:
 
-- **Cargo** (`empleados.cargo`: `admin`, `asesor`, `tecnico`, `mecanico`, constantes en `Empleado::CARGOS`): qué hace la persona en el taller. Qué cargos pueden ser técnico o asesor de una OT se define en `config/taller.php → ordenes.cargos_tecnico / cargos_asesor`.
+- **Cargo** (`empleados.cargo`: `admin` (Administrador), `asesor`, `tecnico`, constantes en `Empleado::CARGOS`): qué hace la persona en el taller. Qué cargos pueden ser técnico o asesor de una OT se define en `config/taller.php → ordenes.cargos_tecnico / cargos_asesor`.
 - **Rol de acceso** (Spatie): qué puede hacer en el sistema. Son datos en BD.
 
-Un empleado puede existir sin usuario (técnico) y un usuario puede estar vinculado a un empleado (la admin de los seeders, María F. López). Los superadmins de los seeders **no** tienen empleado: al crear una OT eligen el asesor en un selector.
+Todo usuario tiene su empleado (lo garantizan los seeders y la migración `2026_11_28_000008`); un técnico es un empleado sin usuario. Permisos por módulo (`{modulo}.{ver|crear|editar|eliminar}`) definidos en `App\Support\Permisos`: los exigen las rutas (`permission:`), los componentes (trait `ExigePermiso`, policies) y el menú.
 
 Un usuario puede estar **bloqueado** (`users.bloqueado_at`): no puede iniciar sesión y pierde la sesión abierta en su siguiente petición.
 
@@ -162,9 +163,9 @@ app/
     Convenios/        Empresas colaboradoras: alta/edición y "Eliminar" (soft delete con modal)
     Citas/            Agenda interna (franjas de config), confirmar, cancelar, convertir en OT
     Empleados/        Personal, cargo, sede; opcionalmente crea su usuario de acceso
-    Configuracion/    DatosEmpresa (solo superadmin: razón social, RUC, IVA…), Catalogos (servicios,
+    Configuracion/    DatosEmpresa (administrador y superadmin: razón social, RUC, IVA…), Catalogos (servicios,
                       checklist de recepción, marcas/modelos)
-    Sistema/          Solo superadmin: Auditoria, Usuarios, Sesiones, Eliminados, Estado, Errores (registro de errores), Logs
+    Sistema/          Solo superadmin: Auditoria, Sesiones, Eliminados, Estado, Errores (registro de errores), Logs
                       (+ trait SoloSuperadmin)
     Concerns/         AvisaRegistroInexistente (toast en vez de 404 cuando el registro de una acción ya no existe)
     Publico/          Inicio (consulta por placa o cédula/RUC), VistaVehiculo (/q/{token}: ficha y solicitud de cita)
@@ -211,7 +212,7 @@ routes/
   clientes.php        /panel/clientes y /panel/empresas-colaboradoras
   vehiculos.php       /panel/vehiculos…, etiqueta QR
   citas.php           /panel/citas
-  empleados.php       /panel/empleados, /panel/catalogos, /panel/configuracion (solo superadmin)
+  empleados.php       /panel/empleados, /panel/catalogos, /panel/configuracion
   sistema.php         /panel/sistema/* (solo superadmin)
   publico.php         /, /q/{token} (throttle)
   auth.php            login, recuperar contraseña, verificación, POST /logout
@@ -241,7 +242,7 @@ tests/Concurrencia/   Proceso hijo del test de concurrencia del código OT
 | Órdenes de trabajo | Sebastian | Crear OT, líneas (servicio fijo, libre; producto = Inventario), técnico, asesor, estados con transiciones, checklist, totales con descuento e IVA histórico, cobro simple, PDF | `ordenes_trabajo`, `ot_items`, `ot_estados`, `servicios`, `checklist_items` | Hecho |
 | Citas | Sebastian | Agenda en franjas configurables (08–14, 60 min) | `citas` | Hecho |
 | Empleados | Sebastian | Personal, cargo, sede, vínculo opcional a usuario | `empleados` | Hecho |
-| Configuración | Sebastian | Datos del taller e IVA (superadmin); catálogos (servicios, checklist, marcas/modelos). **No hay pantalla de sedes** (se cargan por seeder) | `empresa`, catálogos | Hecho |
+| Configuración | Sebastian | Datos del taller e IVA (administrador y superadmin); catálogos (servicios y checklist; las marcas se alimentan solas). **No hay pantalla de sedes** (se cargan por seeder) | `empresa`, catálogos | Hecho |
 | Sistema | Sebastian | Auditoría (filtros, diff, PDF), usuarios y roles, sesiones activas, registros eliminados, estado del sistema, registro de errores (filtros, detalle con traza, resolver, PDF) y visor de logs | `auditorias`, `registros_error`, `users`, `sessions` | Hecho |
 | Portal público | Sebastian | Consulta por placa / cédula-RUC / QR; solicitud de cita | lectura de varias | Hecho |
 | **Inventario** | **Segundo dev** | Productos, categorías, proveedores, stock por sede, kardex | 6 tablas de inventario | Por hacer |
@@ -275,8 +276,8 @@ erDiagram
     USERS |o--o| EMPLEADOS : "empleados.user_id nullable"
     EMPRESAS_COLABORADORAS |o--o{ CLIENTES : "convenio (null = No aplica)"
     CLIENTES ||--o{ VEHICULOS : posee
-    MARCAS ||--o{ MODELOS : tiene
-    MODELOS ||--o{ VEHICULOS : es
+    MARCAS ||--o{ VEHICULOS : es
+    VEHICULOS ||--o{ VEHICULO_FOTOS : tiene
     VEHICULOS ||--o{ ORDENES_TRABAJO : recibe
     CLIENTES ||--o{ ORDENES_TRABAJO : solicita
     SEDES ||--o{ ORDENES_TRABAJO : atiende
@@ -387,6 +388,15 @@ No hay índice compuesto `(sede_id, estado)` en OT: el listado no filtra por sed
 | `2026_11_25_000001_add_nombre_normalizado_to_empresas_colaboradoras` | `nombre_normalizado` NOT NULL + UNIQUE (ver §7.6). Antes de cualquier ALTER verifica duplicados y, si los hay, se detiene listándolos (no fusiona ni borra). `down()`: quita índice y columna |
 | `2026_11_26_000001_create_registros_error_table` | Registro de errores (§8.9). `down()`: borra solo esa tabla |
 | `2026_11_27_000001_add_incluye_iva_to_ordenes_trabajo_table` | `incluye_iva` boolean default `true` (las OT existentes quedan con IVA). `down()`: borra solo esa columna (§8.10) |
+| `2026_11_28_000001_vehiculos_modelo_en_texto_libre` | `vehiculos.marca_id` + `modelo` (texto libre; se quitan `modelo_id` y la tabla `modelos`); GLP → gasolina; intervalo nullable |
+| `2026_11_28_000002_create_vehiculo_fotos_table` | Fotos de vehículos (archivos en el disco privado) |
+| `2026_11_28_000003_descuento_por_orden` | `descuento_tipo` y `descuento_porcentaje`; las OT con descuento pasan a tipo porcentaje con el % que resulta de sus montos |
+| `2026_11_28_000004_quita_descuento_y_telefono_…` | Quita `porcentaje_descuento` y `telefono` de `empresas_colaboradoras` |
+| `2026_11_28_000005_checklist_items_nombre_unico` | `checklist_items.nombre_normalizado` UNIQUE |
+| `2026_11_28_000006_servicios_categoria_destacado_orden` | Servicios por categoría, destacados y orden |
+| `2026_11_28_000007_sedes_es_principal` | Sede principal |
+| `2026_11_28_000008_cargos_y_roles_finales` | Cargos finales, rol `admin` → `administrador`, permisos por módulo, empleado para cada usuario |
+| `2026_11_28_000009_indices_de_busqueda` | `vehiculos.modelo`, `empleados(activo, apellidos, nombres)` |
 
 ### 7.6 Datos iniciales que vienen de migraciones (no de seeders)
 
@@ -396,7 +406,7 @@ Las 13 empresas colaboradoras reales (Avianca, Colegio Fernandez Madrid, ALAMBRE
 - Usa el query builder (no el modelo): es una foto del momento. La lista va escrita en la migración, tal cual la dio el taller.
 - `up()`: compara por nombre con TRIM y sin distinguir mayúsculas, **incluidas las eliminadas** (soft delete). Si existe, no la toca (ni porcentaje, ni restaura). Si no, la inserta. Al final invalida la caché de catálogos (el insert por query builder no dispara eventos).
 - `down()`: borra solo las que siguen intactas (0 %, sin RUC/contacto/teléfono, sin clientes, sin eliminar, nunca editadas ni auditadas). Las demás se quedan y lo anota en el log.
-- Los seeders **no** crean empresas colaboradoras; `DemoOperacionSeeder` vincula clientes de demo a las reales **buscándolas por nombre** y no les cambia el porcentaje.
+- **Desde el 2026-11-24, `db:seed` deja solo Avianca**: `OrganizacionSeeder` borra las otras 12 si no tienen clientes. `DemoOperacionSeeder` vincula clientes de demo a las reales **buscándolas por nombre** y no les cambia el porcentaje.
 - **Nombre único normalizado** (desde `2026_11_25_000001`): columna `nombre_normalizado` con UNIQUE. La calcula **solo** `App\Support\NombreNormalizado::de()` (trim → espacios colapsados → sin tildes con `Str::ascii` → mayúsculas: `"  Colegio   Fernández Madrid "` → `COLEGIO FERNANDEZ MADRID`) en el evento `saving` del modelo. `nombre` se guarda como lo escribió el usuario, solo con trim y espacios colapsados (`NombreNormalizado::limpio()`). No es columna generada de MySQL, para que funcione igual en SQLite. No se muestra ni se audita.
 - **La unicidad incluye las eliminadas**: un nombre eliminado no se recrea, se restaura desde *Sistema > Registros eliminados* (la pantalla lo dice). Por eso restaurar nunca choca. La validación de la pantalla hace 1 consulta (`withTrashed`), y una carrera entre dos guardados (SQLSTATE 23000 sobre `nombre_normalizado`) se convierte en el mismo error de validación, sin 500.
 - Consecuencia: la migración de datos `2026_11_24_000001` inserta sin `nombre_normalizado`, así que solo funciona en su orden natural (antes de `2026_11_25_000001`). `migrate:fresh` y `migrate:rollback --step=2` + `migrate` están probados (`NombreNormalizadoMigracionTest`).
@@ -511,14 +521,14 @@ flowchart LR
     A -->|ok| D[Panel]
     A -->|falla| F[auditoría: login_fallido<br/>cédula + IP, nunca la contraseña]
     F --> L
-    D -->|role:superadmin / admin| M[Módulos]
+    D -->|permission:modulo.accion| M[Módulos]
     D -->|role:superadmin| S[Sistema]
 ```
 
 - Login es una página Volt sobria; 5 intentos por cédula+IP.
-- Sin registro público. Usuarios desde *Sistema > Usuarios y roles*, desde *Empleados* o seeders.
+- Sin registro público. Usuarios desde *Empleados* (pantalla unificada; `/panel/sistema/usuarios` redirige 301) o seeders.
 - Logout: `fetch` POST `/logout` (Alpine) + `Livewire.navigate('/')`.
-- Seeders: 2 `superadmin` + 1 `admin`. En desarrollo usuario = contraseña = cédula. **Cambiar antes de producción.**
+- Seeders: 2 `superadmin`, 1 `administrador` y 1 `asesor`. En desarrollo usuario = contraseña = cédula. **Cambiar antes de producción.**
 
 ### 8.7 Auditoría
 
@@ -626,6 +636,34 @@ Detalles que no se rompen:
 
 Medición (`MedicionFormularioOtTest`, `docs/REPORTE_2026-11-22_formulario_ot.md`): clic en un chip de 1 petición (24–34 KB, 163–201 ms en Apache con OPcache) a 0; carga inicial 1 consulta (igual).
 
+> Lo anterior describe el mecanismo (vigente). El **diseño** del formulario cambió el 2026-11-24: una sola columna, sin Progreso, Ingreso, nivel de combustible ni diagnóstico. Ver §8.11.
+
+### 8.11 Ajustes del panel v2 (2026-11-24)
+
+**Modal único** (`<x-modal>`, `Alpine.data('modal')`): se teletransporta a `<body>`, se muestra con `x-show` (el DOM no se recrea), bloquea el scroll de fondo con compensación de la barra, atrapa el foco, cierra con Esc/× y lleva al primer campo con error tras un envío fallido. Dos causas que no deben volver (las vigila `tests/Unit/ModalGlobalTest`):
+- Un `transform` o una animación con relleno (`both`/`forwards`) en el contenedor de la página convierte a ese contenedor en la referencia de los `position: fixed`: el fondo del modal quedaba recortado (franja blanca).
+- `wire:transition` hace que Livewire 4 lance una View Transition de **toda la página** en cada respuesta: con el fondo oscuro abierto se veía el "microcorte negro".
+
+**Formulario de OT** (`Ordenes\Formulario`): 1 Cliente y vehículo · 2 Recepción · 3 Presupuesto · 4 Descuento (solo con empresa colaboradora) · 5 Técnico, estado y cobro · 6 Resumen. `fecha_ingreso = now()` al crear; `sede_id` = la del empleado del usuario o la principal (selector solo si hay más de una activa).
+
+**Registro rápido** (`Ordenes\RegistroRapido`): componente hijo; se abre con `abrir-registro-rapido` y al guardar emite `cliente-registrado` (ids). Así no re-renderiza la OT.
+
+**Checklist**: el catálogo lo construyen los usuarios (`crearItemChecklist`, `#[Renderless]`). Un ítem marcado en alguna orden no se elimina, se desactiva.
+
+**Descuento por orden**: `descuento_tipo` (`ninguno | rol | porcentaje`, `App\Enums\TipoDescuento`) y `descuento_porcentaje`. Sin empresa colaboradora el servidor lo fuerza a ninguno; una OT que ya lo tenía lo conserva.
+
+**Servicios**: por categoría; hasta `taller.ordenes.destacados_max` (4) destacados = botones fijos de la OT; el resto en el buscador agrupado.
+
+**Marcas**: `<x-combobox-marca>`; la marca nueva se crea al guardar (`Marca::resolver`, sin duplicar por mayúsculas o tildes). El modelo es texto libre.
+
+**Fotos**: navegador (canvas → WebP) → temporal de Livewire → `FotosVehiculo` (GD, sin EXIF, miniatura) en `storage/app/private/vehiculos/{id}`. Solo se sirven por `vehiculos.fotos.show` (auth + permiso + scopeBindings + policy, caché privada). El portal no las muestra.
+
+**Etiqueta QR**: `<x-boton-etiqueta>` abre `<x-modal-etiqueta>` (en el layout): un iframe con la misma página que se imprime.
+
+**Empleados**: pantalla unificada con el acceso al sistema (`GestorEmpleados`, `EmpleadoPolicy`).
+
+**Filtros de teclado**: `x-filtro="'digitos'"` (`resources/js/app.js → FILTROS`). Ojo en Livewire 4: `wire:model.blur` solo sincroniza en el navegador; para ir al servidor al salir del campo es `wire:model.live.blur`.
+
 ---
 
 ## 9. Lógica de negocio
@@ -633,8 +671,12 @@ Medición (`MedicionFormularioOtTest`, `docs/REPORTE_2026-11-22_formulario_ot.md
 | Pieza | Ubicación | Qué hace |
 |---|---|---|
 | `GeneradorCodigoOT` | `app/Services/` | Código atómico por año (formato en config); excepción clara sin fila `empresa` |
-| `CalculadorDescuento` | `app/Services/` | Totales de OT con `Dinero` (exacto); parámetro `incluyeIva` (interruptor de la OT) |
-| `GestorConvenios` | `app/Services/` | Eliminar (clientes → "No aplica" + soft delete, en transacción) y restaurar |
+| `CalculadorDescuento` | `app/Services/` | Totales de OT con `Dinero` (exacto) según el **tipo y % de la orden** y el interruptor de IVA |
+| `GestorConvenios` | `app/Services/` | Eliminar (soft delete; no si tiene clientes) y restaurar |
+| `GestorEmpleados` | `app/Services/` | Empleado + usuario + rol en una transacción; desactivar bloquea y cierra sesiones |
+| `FotosVehiculo` | `app/Services/` | Recodifica con GD a WebP (sin EXIF), miniatura y guardado en disco privado |
+| `ReglasCliente` / `ReglasVehiculo` | `app/Support/` | Normalización y validación únicas (pantallas y registro rápido) |
+| `Permisos` | `app/Support/` | Roles y permisos; `sincronizar()` idempotente |
 | `Dinero` | `app/Support/` | Redondeo half-up a 2 decimales con BCMath; respaldo en centavos enteros |
 | `Catalogos` | `app/Support/` | Catálogos en UNA clave de caché; se invalida al guardar (`InvalidaCatalogos`). `asignarConvenios()` carga el convenio de clientes desde la caché (0 consultas) |
 | IVA | `empresa.iva_porcentaje` / `ordenes_trabajo.iva_porcentaje` | Vigente / histórico |
@@ -644,7 +686,7 @@ Medición (`MedicionFormularioOtTest`, `docs/REPORTE_2026-11-22_formulario_ot.md
 | `CedulaRucEcuador` | `app/Rules/` | Cédula módulo 10; RUC natural = cédula + 001; sociedades por estructura |
 | `PlacaEcuador` | `app/Rules/` | `AAA1234`, `AAA123`, motos `AB123C`; se guarda en mayúsculas sin guion |
 
-Orden de cálculo (verificado en `CalculadorDescuento`): `subtotal = Σ round(cant × precio, 2)`, `descuento = round(subtotal × %convenio, 2)`, `base = subtotal − descuento`, `iva = round(base × iva%, 2)` (0 si la OT no incluye IVA), `total = base + iva`. El navegador repite el mismo cálculo en centavos enteros solo para mostrar (`resources/js/app.js → totalesOt`).
+Orden de cálculo (verificado en `CalculadorDescuento`): `subtotal = Σ round(cant × precio, 2)`, `descuento = round(subtotal × %orden, 2)`, `base = subtotal − descuento`, `iva = round(base × iva%, 2)` (0 si la OT no incluye IVA), `total = base + iva`. El navegador repite el mismo cálculo en centavos enteros solo para mostrar (`resources/js/app.js → totalesOt`).
 
 ---
 
@@ -693,15 +735,15 @@ Reglas: sin degradados, sombras grandes, ilustraciones, emojis ni look "startup/
 | Cambio de página (panel y portal) | Fundido + 4 px hacia arriba del contenido, una vez al abrir la página (`.pagina-entra`); no se repite en actualizaciones de Livewire |
 | Bloque `#[Lazy]` que reemplaza su skeleton | Solo fundido (`anim-aparece`) |
 | Ítem activo del menú | Indicador que se desliza (`transform`) |
-| Modales | Fondo con fundido; panel fundido + escala 0.98 → 1; al cerrar, fundido de salida (`wire:transition`) |
-| Fila eliminada | Se desvanece (`wire:transition` en la fila) |
+| Modales | `<x-modal>`: solo opacidad, 120 ms, con `x-show` (§8.11). Prohibido `wire:transition` |
+| Fila eliminada | Desaparece al instante |
 | Fila nueva | Resaltado tenue del acento que se apaga en ~1 s (`fila-nueva`) |
 | Toasts | Arriba a la derecha, entran con 4 px, se van solos (3,5 s; error 6 s) |
 | Dropdowns | Fundido + 4 px |
 | Listados y buscadores | `<x-skeleton-tabla>` gris neutro, estático |
 | Botones | `wire:loading` + deshabilitado; `[data-loading]` atenúa cualquier botón que disparó una acción |
 
-120–200 ms, ease-out al entrar, ease-in al salir; solo `opacity` y `transform`; `prefers-reduced-motion` → solo opacidad. Sin librerías (Alpine, `x-transition`, `wire:transition`). `tests/Unit/MovimientoCssTest.php` lo verifica.
+120–200 ms, ease-out al entrar, ease-in al salir; solo `opacity` y `transform`; `prefers-reduced-motion` → solo opacidad. Sin librerías (Alpine, `x-transition`). `tests/Unit/MovimientoCssTest.php` lo verifica.
 
 ---
 
@@ -800,7 +842,7 @@ gitGraph
 | 12 | Otros módulos con `activo` | Empleados, vehículos, servicios, checklist, sedes | Pendiente de decidir (ver reporte) |
 | 13 | Filtrado por sede | Los listados muestran todas las sedes | Pendiente: definir si el admin ve solo su sede |
 | 14 | Nombre de empresa colaboradora único | — | **Resuelto** (§7.6): `nombre_normalizado` UNIQUE, incluye eliminadas |
-| 15 | Porcentajes reales de convenio | Las 13 empresas nacen en 0 % | **Abierto (negocio)**: el admin los define en *Empresas colaboradoras* |
+| 15 | Porcentajes reales de convenio | Ya no aplica: el descuento se elige por orden | Cerrado (2026-11-24) |
 | 16 | Empresas de demo en BD de desarrollo | — | **Resuelto**: eliminadas (soft delete) el 2026-11-21, restaurables desde Sistema |
 | 17 | CSS de Flux en el bundle del panel | `app.css` importa `flux.css` y escanea los stubs de Flux (338 KB, 40 KB gzip) aunque el panel no usa Flux | Pendiente: separar un bundle para "Mi perfil"/auth y probarlo en el navegador |
 | 18 | PHP como módulo con hilos en Apache | `mod_php` ZTS comparte el entorno del proceso: con `putenv` las peticiones concurrentes perdían APP_KEY (§8.8) | **Resuelto** con `Env::disablePutenv()`. En producción conviene PHP-FPM/FastCGI de todos modos |

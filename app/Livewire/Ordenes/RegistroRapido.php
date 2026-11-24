@@ -140,6 +140,9 @@ class RegistroRapido extends Component
             $this->buscarClienteExistente(); // se re-verifica al guardar (el documento pudo cambiar)
         }
         $conClienteNuevo = ! $this->titular;
+        if ($conClienteNuevo) {
+            $this->authorize('clientes.crear');
+        }
 
         try {
             $this->validate(
