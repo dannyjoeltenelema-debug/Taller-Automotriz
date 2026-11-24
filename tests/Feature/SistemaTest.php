@@ -8,14 +8,11 @@ use App\Livewire\Sistema\Estado;
 use App\Livewire\Sistema\Logs;
 use App\Livewire\Sistema\Sesiones;
 use App\Models\Auditoria as Registro;
-use App\Models\Cliente;
-use App\Models\Empleado;
 use App\Models\EmpresaColaboradora;
 use App\Models\User;
 use App\Services\GestorConvenios;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Hash;
 use Livewire\Livewire;
 use Tests\TestCase;
 

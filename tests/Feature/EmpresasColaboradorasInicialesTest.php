@@ -2,17 +2,12 @@
 
 namespace Tests\Feature;
 
-use App\Livewire\Convenios\Listado;
 use App\Models\Cliente;
 use App\Models\EmpresaColaboradora;
-use App\Models\OrdenTrabajo;
-use App\Models\User;
-use App\Services\CalculadorDescuento;
 use App\Support\Catalogos;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
-use Livewire\Livewire;
 use Tests\TestCase;
 
 /**

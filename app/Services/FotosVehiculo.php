@@ -78,7 +78,7 @@ class FotosVehiculo
         $ladoMax = (int) config('taller.fotos.entrada_max_px');
 
         if (! $info || $info[0] < 1 || $info[1] < 1 || $info[0] > $ladoMax || $info[1] > $ladoMax
-            || $info[0] * $info[1] > (int) config('taller.fotos.entrada_max_mpx') * 1_000_000) {
+            || (int) config('taller.fotos.entrada_max_mpx') * 1_000_000 < $info[0] * $info[1]) {
             $this->rechazar();
         }
 

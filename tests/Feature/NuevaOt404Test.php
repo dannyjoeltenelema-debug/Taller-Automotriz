@@ -8,6 +8,7 @@ use App\Models\EmpresaColaboradora;
 use App\Models\OrdenTrabajo;
 use App\Models\Servicio;
 use App\Models\User;
+use App\Models\Vehiculo;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Livewire\Livewire as LW;
@@ -48,7 +49,7 @@ class NuevaOt404Test extends TestCase
             ->set('vehiculo.placa', 'PRB-1234')->set('vehiculo.marca', 'Toyota')->set('vehiculo.modelo', 'Hilux')
             ->set('vehiculo.anio', '2020')->set('vehiculo.color', 'Blanco')
             ->call('guardar')->assertHasNoErrors()->assertSet('modal', false);
-        $vehiculo = \App\Models\Vehiculo::porPlaca('PRB-1234');
+        $vehiculo = Vehiculo::porPlaca('PRB-1234');
 
         LW::actingAs($this->super)->test(Livewire\Ordenes\Formulario::class)
             ->set('buscarCliente', '')              // el @click.outside del buscador

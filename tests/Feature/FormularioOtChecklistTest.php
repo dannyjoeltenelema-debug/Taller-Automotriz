@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Livewire\Ordenes\Formulario;
+use App\Models\Auditoria;
 use App\Models\ChecklistItem;
 use App\Models\Empresa;
 use App\Models\OrdenTrabajo;
@@ -10,6 +11,7 @@ use App\Models\User;
 use App\Models\Vehiculo;
 use App\Support\Catalogos;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -164,13 +166,13 @@ class FormularioOtChecklistTest extends TestCase
         $ot = OrdenTrabajo::firstOrFail();
         // Como lo devuelve MySQL: claves ordenadas por su tipo JSON, distinto del orden en que se guardaron.
         $reordenado = collect($ot->checklist)->map(fn ($c) => ['ok' => (bool) $c['ok'], 'nota' => (string) ($c['nota'] ?? ''), 'manual' => false, 'nombre' => $c['nombre']])->all();
-        \Illuminate\Support\Facades\DB::table('ordenes_trabajo')->where('id', $ot->id)->update(['checklist' => json_encode($reordenado)]);
+        DB::table('ordenes_trabajo')->where('id', $ot->id)->update(['checklist' => json_encode($reordenado)]);
         $ot = $ot->fresh();
-        $antes = \App\Models\Auditoria::count();
+        $antes = Auditoria::count();
 
         Livewire::actingAs($this->admin())->test(Formulario::class, ['orden' => $ot])->call('guardar')->assertHasNoErrors();
 
-        $nuevas = \App\Models\Auditoria::where('id', '>', 0)->latest('id')->take(\App\Models\Auditoria::count() - $antes)->get();
+        $nuevas = Auditoria::where('id', '>', 0)->latest('id')->take(Auditoria::count() - $antes)->get();
         $this->assertFalse($nuevas->contains(fn ($a) => array_key_exists('checklist', $a->valores_despues ?? [])),
             'Un guardado sin cambios no debe registrar el checklist como modificado.');
         $this->assertSame($reordenado, $ot->fresh()->checklist, 'No se reescribe.');

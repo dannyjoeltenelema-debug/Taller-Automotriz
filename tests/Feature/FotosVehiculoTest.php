@@ -11,6 +11,7 @@ use App\Services\FotosVehiculo;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -128,7 +129,7 @@ class FotosVehiculoTest extends TestCase
         try {
             app(FotosVehiculo::class)->guardar($this->vehiculo, [UploadedFile::fake()->image('ok.jpg'), $falsa], null);
             $this->fail('Debió rechazarla.');
-        } catch (\Illuminate\Validation\ValidationException $e) {
+        } catch (ValidationException $e) {
             $this->assertArrayHasKey('fotos', $e->errors());
         }
         $this->assertSame([], Storage::disk('local')->allFiles('vehiculos'), 'Los archivos ya escritos se borran.');

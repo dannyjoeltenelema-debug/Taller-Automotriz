@@ -43,20 +43,20 @@
     --}}
     @persist('marco-panel')
     <div x-data="{ menu: false }" x-on:livewire:navigated.window="menu = false">
-        <header class="topbar no-print fixed inset-x-0 top-0 z-20 flex items-center justify-between px-3">
-            <div class="flex items-center gap-3">
+        <header class="topbar no-print fixed inset-x-0 top-0 z-20 flex items-center justify-between gap-3 px-3">
+            <div class="flex items-center gap-3 min-w-0">
                 <button class="btn btn-sm md:hidden" @click="menu = !menu" aria-label="Menú">☰</button>
-                <a href="{{ route('ordenes.index') }}" wire:navigate class="font-semibold text-[15px]">
+                <a href="{{ route('ordenes.index') }}" wire:navigate class="font-semibold text-[15px] truncate">
                     {{ $empresa?->razon_social ?? config('app.name') }}
                 </a>
-                <span class="muted hidden sm:inline">| Sistema de gestión de taller</span>
+                <span class="muted hidden lg:inline whitespace-nowrap">| Sistema de gestión de taller</span>
             </div>
-            <div class="flex items-center gap-3" x-data="{ open: false }" @click.outside="open = false" x-on:livewire:navigated.window="open = false">
-                <a href="{{ route('home') }}" wire:navigate class="link hidden sm:inline text-[12.5px]">Portal público</a>
+            <div class="flex items-center gap-3 shrink-0" x-data="{ open: false }" @click.outside="open = false" x-on:livewire:navigated.window="open = false">
+                <a href="{{ route('home') }}" wire:navigate class="link hidden sm:inline text-[12.5px] whitespace-nowrap">Portal público</a>
                 <div class="relative">
                     <button class="btn btn-sm" @click="open = !open" :aria-expanded="open">
-                        {{ $user->name }}
-                        <span class="muted">({{ $rol ? (__('empleados.roles')[$rol] ?? $rol) : 'sin rol' }})</span> ▾
+                        <span class="max-w-[120px] sm:max-w-none truncate">{{ $user->name }}</span>
+                        <span class="muted hidden sm:inline">({{ $rol ? (__('empleados.roles')[$rol] ?? $rol) : 'sin rol' }})</span> ▾
                     </button>
                     <div x-show="open" x-cloak
                          x-transition:enter="anim-enter" x-transition:enter-start="anim-from-up"

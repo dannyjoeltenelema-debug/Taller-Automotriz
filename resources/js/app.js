@@ -137,7 +137,7 @@ document.addEventListener('alpine:init', () => {
     const Alpine = window.Alpine
 
     // Modal del panel (<x-modal>): abierto = propiedad de Livewire (bool o id) o estado propio abierto por un evento.
-    Alpine.data('modal', ({ modelo = null, evento = null, accionCerrar = null, fuera = false }) => ({
+    Alpine.data('modal', ({ modelo = null, evento = null, accionCerrar = null, envio = null, fuera = false }) => ({
         clave: ++serieModal,
         abiertoLocal: false,
         datos: {},
@@ -147,6 +147,12 @@ document.addEventListener('alpine:init', () => {
             if (evento) {
                 this.escucha = (e) => { this.datos = e.detail ?? {}; this.abiertoLocal = true }
                 window.addEventListener(evento, this.escucha)
+            }
+            // Si el servidor devuelve errores al guardar, el foco va al primer campo con error.
+            if (envio) {
+                this.$wire.$interceptMessage(envio, ({ onSuccess }) => onSuccess(({ onMorphed }) => onMorphed(() => {
+                    if (this.abierto && Object.keys(this.$wire.$errors.messages() ?? {}).length) requestAnimationFrame(() => irAlPrimerError(this.$refs.caja))
+                })))
             }
             this.$watch('abierto', (v) => (v ? this.alAbrir() : this.alCerrar()))
             if (this.abierto) this.alAbrir()
@@ -597,6 +603,15 @@ document.addEventListener('alpine:init', () => {
         },
     }))
 
+    // Formulario de página: tras un envío con errores, el foco va al primer campo con error.
+    Alpine.data('focoEnError', (accion) => ({
+        init() {
+            this.$wire.$interceptMessage(accion, ({ onSuccess }) => onSuccess(({ onMorphed }) => onMorphed(() => {
+                if (Object.keys(this.$wire.$errors.messages() ?? {}).length) requestAnimationFrame(() => irAlPrimerError(this.$root))
+            })))
+        },
+    }))
+
     // Barra inferior de la OT: Guardar. Si el servidor devuelve errores, lleva al primer campo con error.
     Alpine.data('barraOt', () => ({
         init() {
@@ -643,7 +658,7 @@ document.addEventListener('alpine:init', () => {
         elegir(tipo) {
             this.$wire.descuento_tipo = tipo
             if (tipo !== 'porcentaje') this.$wire.descuento_porcentaje = '0'
-            else this.$nextTick(() => { this.$refs.porcentaje?.focus(); this.$refs.porcentaje?.select() })
+            else setTimeout(() => { this.$refs.porcentaje?.focus(); this.$refs.porcentaje?.select() }, 40) // cuando x-show ya lo mostró
         },
     }))
 

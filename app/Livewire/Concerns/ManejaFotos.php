@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Concerns;
 
+use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 use Livewire\WithFileUploads;
 
 /**
@@ -12,7 +13,7 @@ trait ManejaFotos
 {
     use WithFileUploads;
 
-    /** @var array<int, \Livewire\Features\SupportFileUploads\TemporaryUploadedFile> */
+    /** @var array<int, TemporaryUploadedFile> */
     public array $fotos = [];
 
     protected function reglasFotos(int $existentes = 0): array

@@ -52,7 +52,8 @@ return new class extends Migration
             if (! $rol || strlen($u->cedula) !== 10) {
                 continue;
             }
-            $partes = preg_split('/\s+/', trim($u->name), 2);
+            $nombre = trim(preg_replace(['/[^\p{L}\s]/u', '/\s+/'], ['', ' '], $u->name)) ?: 'Usuario'; // solo letras, como exige el formulario
+            $partes = explode(' ', $nombre, 2);
             DB::table('empleados')->insert([
                 'sede_id' => $sede, 'user_id' => $u->id, 'nombres' => $partes[0], 'apellidos' => $partes[1] ?? $partes[0],
                 'cedula' => $u->cedula, 'cargo' => $rol === 'asesor' ? 'asesor' : 'admin', 'activo' => $u->bloqueado_at === null,

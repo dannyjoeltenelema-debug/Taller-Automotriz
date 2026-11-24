@@ -347,7 +347,7 @@
             {{-- Totales en vivo desde $wire (Alpine): solo para mostrar. El primer pintado viene del servidor. --}}
             <div wire:ignore x-data="resumenOt({
                     requiereAsesor: @js($this->requiereAsesor), nombresFaltantes: @js(__('ordenes.resumen.faltantes')),
-                    textosDescuento: @js(['ninguno' => '', 'rol' => __('ordenes.descuento.linea_rol'), 'porcentaje' => __('ordenes.descuento.linea_porcentaje', ['porcentaje' => '__P__'])]),
+                    textosDescuento: @js(['ninguno' => __('ordenes.resumen.descuento'), 'rol' => __('ordenes.descuento.linea_rol'), 'porcentaje' => __('ordenes.descuento.linea_porcentaje', ['porcentaje' => '__P__'])]),
                  })">
                 {{-- Interruptor de IVA: local (x-model sobre $wire, diferido); el servidor lo respeta al guardar. --}}
                 <label class="switch-ot mb-2">
@@ -358,7 +358,7 @@
                 <table class="tbl tbl-resumen">
                     <tbody>
                         <tr><td>{{ __('ordenes.resumen.subtotal') }}</td><td class="num" x-text="mostrar(t.subtotal)">{{ Dinero::mostrar($t['subtotal']) }}</td></tr>
-                        <tr x-show="lineaDescuento !== ''" @if ($descuento_tipo === 'ninguno') x-cloak @endif data-linea-descuento><td x-text="lineaDescuento">{{ $orden?->etiquetaDescuento() }}</td><td class="num" x-text="(t.descuento > 0 ? '− ' : '') + mostrar(t.descuento)">{{ Dinero::mostrar($t['descuento']) }}</td></tr>
+                        <tr data-linea-descuento><td x-text="lineaDescuento">{{ $orden?->etiquetaDescuento() ?? __('ordenes.resumen.descuento') }}</td><td class="num" x-text="(t.descuento > 0 ? '− ' : '') + mostrar(t.descuento)">{{ Dinero::mostrar($t['descuento']) }}</td></tr>
                         <tr>
                             <td x-text="t.conIva ? @js(__('ordenes.resumen.iva', ['porcentaje' => '__P__'])).replace('__P__', porcentaje(p.iva)) : @js(__('ordenes.resumen.sin_iva'))">{{ $incluye_iva ? __('ordenes.resumen.iva', ['porcentaje' => Dinero::porcentajeLegible($t['porcentaje_iva'])]) : __('ordenes.resumen.sin_iva') }}</td>
                             <td class="num" x-text="mostrar(t.iva)">{{ Dinero::mostrar($t['iva']) }}</td>

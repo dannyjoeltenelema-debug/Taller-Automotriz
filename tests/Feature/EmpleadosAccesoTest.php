@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
+use Livewire\Volt\Volt;
 use Tests\TestCase;
 
 /** Pantalla unificada de empleados: datos, acceso al sistema y quién puede tocar a quién. */
@@ -162,7 +163,7 @@ class EmpleadosAccesoTest extends TestCase
         $this->assertNotNull($user->fresh()->bloqueado_at);
         $this->assertDatabaseMissing('sessions', ['id' => 's1']);
 
-        \Livewire\Volt\Volt::test('auth.login')->set('cedula', $user->cedula)->set('password', $user->cedula)->call('login')->assertHasErrors('cedula');
+        Volt::test('auth.login')->set('cedula', $user->cedula)->set('password', $user->cedula)->call('login')->assertHasErrors('cedula');
 
         $lw->call('alternarActivo', $user->empleado->id);
         $this->assertNull($user->fresh()->bloqueado_at);

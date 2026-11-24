@@ -11,12 +11,12 @@
 
     <div class="panel">
         <div class="filtros">
-                <select class="inp w-auto" wire:model.live="estado">
+                <select class="inp" wire:model.live="estado" aria-label="Estado">
                     <option value="abiertas">Pendientes y confirmadas</option>
                     @foreach (Cita::ESTADOS as $k => $v)<option value="{{ $k }}" wire:key="opt-{{ $k }}">{{ $v }}</option>@endforeach
                     <option value="todas">Todas</option>
                 </select>
-                <input type="date" class="inp w-auto" wire:model.live="fecha" title="Filtrar por fecha deseada">
+                <input type="date" class="inp w-auto" wire:model.live="fecha" aria-label="Fecha deseada" title="Filtrar por fecha deseada">
                 @if ($fecha)<button class="btn btn-sm" wire:click="$set('fecha', '')">Quitar fecha</button>@endif
         </div>
         <div class="tbl-wrap tbl-listado relative">

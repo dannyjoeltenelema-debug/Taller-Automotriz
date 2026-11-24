@@ -18,7 +18,7 @@
         <div class="filtros">
                 <input type="search" wire:model.live.debounce.300ms="buscar" class="inp inp-buscar" aria-label="Buscar orden"
                        placeholder="Buscar por placa, cédula/RUC, nombre o código OT">
-                <select wire:model.live="estado" class="inp w-auto">
+                <select wire:model.live="estado" class="inp" aria-label="Estado">
                     <option value="activas">Activas (no entregadas)</option>
                     @foreach (\App\Models\OrdenTrabajo::ESTADOS as $k => $v)
                         <option value="{{ $k }}" wire:key="opt-{{ $k }}">{{ $v }}</option>
@@ -45,7 +45,7 @@
                 <tbody>
                 @forelse ($ordenes as $o)
                     <tr wire:key="ot-{{ $o->id }}">
-                        <td><a href="{{ route('ordenes.edit', $o) }}" wire:navigate class="link font-semibold">{{ $o->codigo }}</a></td>
+                        <td><a href="{{ route('ordenes.edit', $o) }}" wire:navigate class="link font-semibold whitespace-nowrap">{{ $o->codigo }}</a></td>
                         <td class="whitespace-nowrap">{{ $o->fecha_ingreso->format('d/m/Y H:i') }}</td>
                         <td>
                             <span class="placa">{{ $o->vehiculo->placa_formateada }}</span>

@@ -66,7 +66,7 @@ html.modal-abierto .topbar { padding-right: calc(12px + var(--ancho-scroll, 0px)
     .tbl .acciones { text-align: right; white-space: nowrap; width: 1%; }
     .tbl .fila-vacia td { height: 88px; text-align: center; color: var(--c-muted); }
     .tbl .fila-vacia:hover { background: none; }
-    .tbl-wrap { overflow-x: auto; }
+    .tbl-wrap { position: relative; overflow-x: auto; } /* relative: lo absoluto de dentro (sr-only, skeleton) no desborda la página */
     /* Listados: la tabla hace scroll dentro de su caja y la cabecera queda fija. */
     .tbl-listado { overflow: auto; max-height: max(340px, calc(100dvh - 236px)); overscroll-behavior-x: contain; }
     .tbl-listado .tbl { border-collapse: separate; border-spacing: 0; }
@@ -129,14 +129,12 @@ html.modal-abierto .topbar { padding-right: calc(12px + var(--ancho-scroll, 0px)
     .btn-destacado-activo .chip-precio { color: var(--c-accent); }
     .chip-libre { border-style: dashed; color: var(--c-accent); }
     .tipo-linea { display: inline-block; font-size: 11px; line-height: 18px; padding: 0 6px; border: 1px solid var(--c-border); border-radius: 3px; color: var(--c-muted); background: var(--c-row-hover); white-space: nowrap; }
-    .tbl-presupuesto { table-layout: fixed; width: 100%; }
+    .tbl-presupuesto { table-layout: fixed; width: 100%; min-width: 620px; }
     .tbl-presupuesto .c-tipo { width: 92px; } .tbl-presupuesto .c-cant { width: 68px; } .tbl-presupuesto .c-precio { width: 92px; } .tbl-presupuesto .c-sub { width: 92px; } .tbl-presupuesto .c-x { width: 32px; }
     @media (min-width: 1280px) { .tbl-presupuesto .c-tipo { width: 112px; } .tbl-presupuesto .c-cant { width: 88px; } .tbl-presupuesto .c-precio { width: 120px; } .tbl-presupuesto .c-sub { width: 112px; } .tbl-presupuesto .c-x { width: 40px; } }
     .tbl-presupuesto td { vertical-align: top; }
     .tbl-presupuesto td.num, .tbl-presupuesto td:nth-child(2) { padding-top: 10px; }
     .tbl-presupuesto td:last-child { padding-top: 8px; }
-    .form-row { display: grid; grid-template-columns: 170px 1fr; align-items: center; gap: 4px 12px; }
-    @media (max-width: 640px) { .form-row { grid-template-columns: 1fr; } }
 
     /* Botones */
     .btn { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--c-border); background: #fff; color: var(--c-text); padding: 4px 10px; border-radius: 3px; font-size: 13px; height: 31px; white-space: nowrap; cursor: pointer; }

@@ -7,7 +7,7 @@
         @if ($vehiculo)<x-boton-etiqueta :vehiculo="$vehiculo" />@endif
     </div>
 
-    <form wire:submit="guardar" novalidate class="panel max-w-[920px]">
+    <form wire:submit="guardar" novalidate class="panel max-w-[920px]" x-data="focoEnError('guardar')">
         <div class="panel-head">Propietario</div>
         <div class="panel-body">
             @if ($this->cliente)

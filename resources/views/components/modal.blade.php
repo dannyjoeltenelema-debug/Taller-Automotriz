@@ -15,7 +15,7 @@
 --}}
 @props(['model' => null, 'evento' => null, 'titulo' => null, 'tamano' => 'md', 'submit' => null, 'cerrar' => null, 'fuera' => false, 'cabecera' => null, 'pie' => null])
 @php($id = 'modal-'.($model ?? $evento))
-<div x-data="modal({ modelo: @js($model), evento: @js($evento), accionCerrar: @js($cerrar), fuera: @js((bool) $fuera) })" {{ $attributes->only(['wire:key', 'x-on:cerrar-modal.window']) }}>
+<div x-data="modal({ modelo: @js($model), evento: @js($evento), accionCerrar: @js($cerrar), envio: @js($submit), fuera: @js((bool) $fuera) })" {{ $attributes->only(['wire:key', 'x-on:cerrar-modal.window']) }}>
     <template x-teleport="body">
         <div class="modal-fondo no-print" x-show="abierto" x-cloak
              x-transition:enter="anim-modal" x-transition:enter-start="anim-oculto" x-transition:enter-end="anim-visible"
