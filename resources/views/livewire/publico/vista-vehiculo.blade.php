@@ -16,6 +16,7 @@
     @if ($enCurso)
         <div class="alert alert-info">
             Su vehículo se encuentra en el taller (orden {{ $enCurso->codigo }}): <x-estado :estado="$enCurso->estado" />
+            @if ($enCurso->etiquetaDescuento())<div class="text-[12.5px] mt-1">{{ $enCurso->etiquetaDescuento() }}</div>@endif
         </div>
     @endif
 
@@ -23,7 +24,7 @@
         <div class="panel-head">Datos del vehículo</div>
         <table class="tbl">
             <tr><td class="muted w-40">Placa</td><td class="placa">{{ $v->placa_formateada }}</td></tr>
-            <tr><td class="muted">Marca / Modelo</td><td>{{ $v->modelo->marca->nombre }} {{ $v->modelo->nombre }}</td></tr>
+            <tr><td class="muted">Marca / Modelo</td><td>{{ $v->marca_modelo }}</td></tr>
             <tr><td class="muted">Año</td><td>{{ $v->anio }}</td></tr>
             <tr><td class="muted">Color</td><td>{{ $v->color }}</td></tr>
             <tr><td class="muted">VIN / Chasis</td><td>{{ Mascara::vin($v->vin) }}</td></tr>
@@ -43,7 +44,7 @@
                     <tr wire:key="hist-{{ $o->id }}">
                         <td class="whitespace-nowrap">{{ $o->fecha_ingreso->format('d/m/Y') }}</td>
                         <td class="num">{{ number_format($o->kilometraje_ingreso, 0, ',', '.') }}</td>
-                        <td>{{ $o->items->pluck('descripcion')->join(', ') }}</td>
+                        <td>{{ $o->items->pluck('descripcion')->join(', ') }}@if ($o->etiquetaDescuento())<div class="muted text-[12px]">{{ $o->etiquetaDescuento() }}</div>@endif</td>
                     </tr>
                 @empty
                     <tr><td colspan="3" class="muted text-center py-3">Aún no hay mantenimientos registrados.</td></tr>

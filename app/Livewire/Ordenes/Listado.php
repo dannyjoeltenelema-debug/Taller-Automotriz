@@ -3,6 +3,7 @@
 namespace App\Livewire\Ordenes;
 
 use App\Livewire\Concerns\AvisaRegistroInexistente;
+use App\Livewire\Concerns\ExigePermiso;
 use App\Models\Auditoria;
 use App\Models\Cita;
 use App\Models\OrdenTrabajo;
@@ -18,7 +19,7 @@ use Livewire\WithPagination;
 #[Title('Órdenes de trabajo')]
 class Listado extends Component
 {
-    use AvisaRegistroInexistente, WithPagination;
+    use AvisaRegistroInexistente, ExigePermiso, WithPagination;
 
     #[Url(as: 'q', except: '')]
     public string $buscar = '';
@@ -31,6 +32,11 @@ class Listado extends Component
 
     /** Se incrementa al cancelar/rechazar un cambio: re-crea los selectores para que muestren el estado real. */
     public int $version = 0;
+
+    protected function permisoRequerido(): string
+    {
+        return 'ordenes.ver';
+    }
 
     public function updatedBuscar(): void
     {
@@ -135,9 +141,8 @@ class Listado extends Component
         $q = OrdenTrabajo::query()
             ->select(['id', 'codigo', 'fecha_ingreso', 'vehiculo_id', 'cliente_id', 'tecnico_id', 'total', 'incluye_iva', 'estado', 'estado_cobro', 'forma_cobro'])
             ->with([
-                'vehiculo:id,placa,modelo_id',
-                'vehiculo.modelo:id,marca_id,nombre',
-                'vehiculo.modelo.marca:id,nombre',
+                'vehiculo:id,placa,marca_id,modelo',
+                'vehiculo.marca:id,nombre',
                 'cliente:id,nombres,numero_documento',
                 'tecnico:id,nombres,apellidos',
             ])

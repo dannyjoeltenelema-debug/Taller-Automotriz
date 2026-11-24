@@ -41,6 +41,12 @@ const Dinero = {
     },
 }
 
+// % de descuento que se aplica (en centésimas): solo tipo "porcentaje" y con empresa colaboradora; entre 0 y 100.
+function porcentajeDescuento($wire) {
+    if (! $wire.presupuesto?.aplica || $wire.descuento_tipo !== 'porcentaje') return 0
+    return Math.max(0, Math.min(10000, Dinero.centavos($wire.descuento_porcentaje)))
+}
+
 /*
  | Totales de la OT a partir del estado de Livewire ($wire.items + $wire.presupuesto), en centavos.
  | Mismo orden que CalculadorDescuento: subtotal = Σ round(cant × precio) → descuento → base → IVA → total.
@@ -49,7 +55,7 @@ function totalesOt($wire) {
     const lineas = ($wire.items ?? []).map((it) => Dinero.multiplicar(Dinero.centavos(it.cantidad), Dinero.centavos(it.precio_unitario)))
     const p = $wire.presupuesto ?? {}
     const subtotal = lineas.reduce((a, b) => a + b, 0) + Dinero.centavos(p.productos)
-    const descuento = Dinero.porcentaje(subtotal, Dinero.centavos(p.descuento))
+    const descuento = Dinero.porcentaje(subtotal, porcentajeDescuento($wire))
     const base = subtotal - descuento
     const conIva = $wire.incluye_iva !== false // interruptor "Incluir IVA" (sin IVA → 0)
     const iva = conIva ? Dinero.porcentaje(base, Dinero.centavos(p.iva)) : 0
@@ -108,6 +114,24 @@ const modalesAbiertos = {
 const ENFOCABLES = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), iframe, [tabindex]:not([tabindex="-1"])'
 const visibles = (raiz, selector) => Array.from(raiz?.querySelectorAll(selector) ?? []).filter((e) => e.offsetParent !== null && e.tabIndex !== -1)
 let serieModal = 0
+
+/*
+ | Filtros de teclado y pegado (x-filtro="'digitos'"): quitan lo que no va mientras se escribe. Son comodidad: la
+ | validación real está en el servidor (App\Support\ReglasCliente y ReglasVehiculo).
+ */
+const FILTROS = {
+    digitos: (v) => v.replace(/\D/g, ''),
+    alfanumerico: (v) => v.replace(/[^A-Za-z0-9]/g, '').toUpperCase(),
+    letras: (v) => v.normalize('NFC').replace(/[^\p{Script=Latin}\s]/gu, '').replace(/\s+/g, ' ').trimStart(),
+    razon: (v) => v.normalize('NFC').replace(/[^\p{Script=Latin}\d.&\-\s]/gu, '').replace(/\s+/g, ' ').trimStart(),
+    correo: (v) => v.replace(/\s/g, '').toLowerCase(),
+    decimal: (v) => v.replace(',', '.').replace(/[^\d.]/g, '').replace(/^(\d*\.?\d{0,2}).*$/, '$1'),
+    // Se muestra ABC-1234; se guarda sin guion. Hasta 7 caracteres (autos y motos).
+    placa: (v) => v.replace(/[^A-Za-z0-9]/g, '').toUpperCase().slice(0, 7).replace(/^([A-Z]{2,3})(\d.*)$/, '$1-$2'),
+}
+
+const sinTildes = (t) => String(t ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+const espaciosLimpios = (t) => String(t ?? '').replace(/\s+/g, ' ').trim()
 
 document.addEventListener('alpine:init', () => {
     const Alpine = window.Alpine
@@ -179,12 +203,291 @@ document.addEventListener('alpine:init', () => {
         },
     }))
 
+    Alpine.directive('filtro', (el, { expression }, { evaluate, cleanup }) => {
+        const limpiar = (texto) => {
+            const f = FILTROS[evaluate(expression)]
+            const limpio = f ? f(texto) : texto
+            return el.maxLength > 0 ? limpio.slice(0, el.maxLength) : limpio
+        }
+        const alEscribir = (e) => {
+            if (e.isComposing) return
+            const limpio = limpiar(el.value)
+            if (limpio === el.value) return
+            const alFinal = el.selectionStart === el.value.length
+            const cursor = limpiar(el.value.slice(0, el.selectionStart)).length
+            el.value = limpio
+            el.setSelectionRange(alFinal ? limpio.length : cursor, alFinal ? limpio.length : cursor)
+        }
+        // Se filtra el texto pegado ANTES de que maxlength lo recorte ("1722 2233 34" conserva sus 10 dígitos).
+        const alPegar = (e) => {
+            const texto = e.clipboardData?.getData('text')
+            if (! texto) return
+            e.preventDefault()
+            el.setRangeText(texto, el.selectionStart, el.selectionEnd, 'end')
+            el.dispatchEvent(new Event('input', { bubbles: true }))
+        }
+        el.addEventListener('input', alEscribir, true) // en captura: antes de que wire:model lea el valor
+        el.addEventListener('paste', alPegar)
+        cleanup(() => { el.removeEventListener('input', alEscribir, true); el.removeEventListener('paste', alPegar) })
+    })
+
+    // Campos de un cliente (<x-campos-cliente>): el tipo de documento cambia el filtro, el largo y el placeholder sin ir
+    // al servidor, y limpia el número.
+    Alpine.data('camposCliente', ({ prefijo, placeholders }) => ({
+        placeholders,
+        get datos() {
+            return prefijo === '' ? this.$wire : (this.$wire[prefijo] ?? {})
+        },
+        get tipo() {
+            return this.datos.tipo_documento || 'cedula'
+        },
+        set tipo(valor) {
+            if (valor === this.datos.tipo_documento) return
+            this.datos.tipo_documento = valor
+            this.datos.numero_documento = ''
+        },
+        get filtroDocumento() {
+            return this.tipo === 'pasaporte' ? 'alfanumerico' : 'digitos'
+        },
+        get largoDocumento() {
+            return { cedula: 10, ruc: 13, pasaporte: 15 }[this.tipo]
+        },
+    }))
+
+    // Combobox de marca (<x-combobox-marca>): autocompletado en línea (Tab o Enter aceptan), lista filtrada en el
+    // navegador y primera opción "+ Agregar marca". La marca nueva se crea en el servidor al guardar.
+    Alpine.data('comboMarca', ({ marcas, modelo, textos }) => ({
+        marcas,
+        abierto: false,
+        activo: -1,
+        filtro: '',
+        sugerencia: null,
+        init() {
+            // El valor también puede cambiar desde el servidor (editar otro registro, limpiar el formulario).
+            this.$watch('valor', () => { if (document.activeElement !== this.$refs.campo) this.pintar(this.valor) })
+            this.pintar(this.valor)
+        },
+        get valor() {
+            return modelo.split('.').reduce((o, k) => o?.[k], this.$wire) ?? ''
+        },
+        fijar(v) {
+            const partes = modelo.split('.')
+            const ultima = partes.pop()
+            const destino = partes.reduce((o, k) => o[k], this.$wire)
+            destino[ultima] = v
+        },
+        pintar(v) {
+            if (this.$refs.campo) this.$refs.campo.value = v
+        },
+        get opciones() {
+            const f = sinTildes(espaciosLimpios(this.filtro))
+            const lista = f === '' ? this.marcas : this.marcas.filter((m) => sinTildes(m).includes(f))
+            // Las que empiezan con lo escrito van primero.
+            const ordenada = f === '' ? lista : [...lista].sort((a, b) => Number(sinTildes(b).startsWith(f)) - Number(sinTildes(a).startsWith(f)))
+            const exacta = this.marcas.some((m) => sinTildes(m) === f)
+            const nueva = { clave: '+', nueva: true, texto: f !== '' && ! exacta ? textos.agregar_texto.replace(':texto', espaciosLimpios(this.filtro)) : textos.agregar }
+            return [nueva, ...ordenada.map((m) => ({ clave: m, texto: m, nueva: false }))]
+        },
+        abrir() {
+            if (this.abierto) return
+            this.filtro = ''
+            this.activo = -1
+            this.abierto = true
+        },
+        cerrar() {
+            this.abierto = false
+            this.activo = -1
+        },
+        alEscribir(e) {
+            const escrito = e.target.value
+            this.filtro = escrito
+            this.fijar(escrito)
+            this.abierto = true
+            this.activo = -1
+            this.sugerencia = null
+            const borrando = (e.inputType ?? '').startsWith('delete')
+            if (borrando || escrito.trim() === '' || e.target.selectionStart !== escrito.length) return
+            const s = this.marcas.find((m) => sinTildes(m).startsWith(sinTildes(escrito)))
+            if (! s || s.length <= escrito.length) return
+            this.sugerencia = s
+            e.target.value = escrito + s.slice(escrito.length)
+            e.target.setSelectionRange(escrito.length, s.length)
+        },
+        alTecla(e) {
+            if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                e.preventDefault()
+                this.abrir()
+                const n = this.opciones.length
+                this.activo = e.key === 'ArrowDown' ? (this.activo + 1) % n : (this.activo <= 0 ? n - 1 : this.activo - 1)
+                this.$nextTick(() => this.$refs.lista.querySelector('.combo-op-activa')?.scrollIntoView({ block: 'nearest' }))
+                return
+            }
+            if (e.key === 'Escape' && this.abierto) {
+                e.preventDefault() // el Esc cierra la lista, no el modal
+                e.stopPropagation()
+                this.cerrar()
+                return
+            }
+            if (e.key !== 'Enter' && e.key !== 'Tab') return
+            if (e.key === 'Enter') e.preventDefault() // no envía el formulario
+            if (this.activo >= 0) this.elegir(this.opciones[this.activo], e.key === 'Enter')
+            else if (this.sugerencia) this.elegir({ texto: this.sugerencia, nueva: false })
+            else this.cerrar()
+        },
+        elegir(op, enfocar = true) {
+            if (! op.nueva) {
+                this.aceptar(op.texto)
+                return
+            }
+            const texto = espaciosLimpios(this.filtro)
+            if (texto === '') { // "+ Agregar marca" sin haber escrito nada: deja el campo listo para escribirla
+                this.fijar('')
+                this.pintar('')
+                if (enfocar) this.$refs.campo.focus()
+                return
+            }
+            if (! this.marcas.some((m) => sinTildes(m) === sinTildes(texto))) {
+                this.marcas = [...this.marcas, texto].sort((a, b) => a.localeCompare(b, 'es'))
+            }
+            this.aceptar(texto)
+        },
+        aceptar(nombre) {
+            this.fijar(nombre)
+            this.pintar(nombre)
+            this.$refs.campo.setSelectionRange(nombre.length, nombre.length)
+            this.filtro = ''
+            this.sugerencia = null
+            this.cerrar()
+        },
+        // Al salir: la sugerencia visible se acepta; si lo escrito ya existe, queda con su nombre oficial.
+        alSalir() {
+            const texto = espaciosLimpios(this.$refs.campo.value)
+            const oficial = this.sugerencia ?? this.marcas.find((m) => sinTildes(m) === sinTildes(texto))
+            this.aceptarSinFoco(oficial ?? texto)
+        },
+        aceptarSinFoco(nombre) {
+            if (this.valor !== nombre) this.fijar(nombre)
+            this.pintar(nombre)
+            this.sugerencia = null
+            this.cerrar()
+        },
+    }))
+
+    // Fotos por subir (<x-fotos-vehiculo>): comprime en el navegador (canvas → WebP, o JPEG si no hay) y sube a la
+    // propiedad "fotos" de Livewire, una por una. Las miniaturas son inmediatas (objectURL).
+    Alpine.data('fotosVehiculo', ({ max, existentes, lado, calidad, textos }) => ({
+        max,
+        existentes,
+        textos,
+        lista: [],
+        aviso: '',
+        arrastrando: false,
+        serie: 0,
+        cola: null,
+        pegar: null,
+        init() {
+            this.cola = Promise.resolve()
+            this.pegar = (e) => {
+                if (this.$root.offsetParent === null) return // formulario cerrado
+                const imagenes = Array.from(e.clipboardData?.items ?? []).filter((i) => i.kind === 'file' && i.type.startsWith('image/')).map((i) => i.getAsFile())
+                if (! imagenes.length) return
+                e.preventDefault()
+                this.agregar(imagenes)
+            }
+            window.addEventListener('paste', this.pegar)
+        },
+        destroy() {
+            window.removeEventListener('paste', this.pegar)
+            this.lista.forEach((f) => URL.revokeObjectURL(f.url))
+        },
+        get libres() {
+            return this.max - this.existentes - this.lista.filter((f) => f.estado !== 'error').length
+        },
+        alSoltar(e) {
+            this.arrastrando = false
+            this.agregar(e.dataTransfer.files)
+        },
+        agregar(archivos) {
+            this.aviso = ''
+            for (const archivo of Array.from(archivos)) {
+                if (! archivo.type.startsWith('image/')) { this.aviso = textos.no_imagen; continue }
+                if (this.libres <= 0) { this.aviso = textos.lleno; break }
+                const id = ++this.serie
+                this.lista.push({ id, url: URL.createObjectURL(archivo), estado: 'subiendo', progreso: 0, tmp: null })
+                this.cola = this.cola.then(() => this.subir(id, archivo))
+            }
+            this.avisarSubiendo()
+        },
+        foto(id) {
+            return this.lista.find((f) => f.id === id)
+        },
+        async subir(id, archivo) {
+            if (! this.foto(id)) return // la quitó antes de subir
+            try {
+                const listo = await this.comprimir(archivo)
+                if (! this.foto(id)) return
+                await new Promise((ok, falla) => this.$wire.$uploadMultiple('fotos', [listo],
+                    (nombres) => {
+                        const f = this.foto(id)
+                        if (f) { f.tmp = Array.isArray(nombres) ? nombres[0] : nombres; f.estado = 'lista' }
+                        else this.$wire.$removeUpload('fotos', Array.isArray(nombres) ? nombres[0] : nombres) // se quitó mientras subía
+                        ok()
+                    },
+                    falla,
+                    (e) => { const f = this.foto(id); if (f) f.progreso = e.detail.progress },
+                    falla,
+                ))
+            } catch {
+                const f = this.foto(id)
+                if (f) f.estado = 'error'
+            } finally {
+                this.avisarSubiendo()
+            }
+        },
+        async comprimir(archivo) {
+            let mapa
+            try {
+                mapa = await createImageBitmap(archivo, { imageOrientation: 'from-image' })
+            } catch {
+                return archivo // formato que el navegador no abre: el servidor decide
+            }
+            const escala = Math.min(1, lado / Math.max(mapa.width, mapa.height))
+            const lienzo = document.createElement('canvas')
+            lienzo.width = Math.max(1, Math.round(mapa.width * escala))
+            lienzo.height = Math.max(1, Math.round(mapa.height * escala))
+            lienzo.getContext('2d').drawImage(mapa, 0, 0, lienzo.width, lienzo.height)
+            mapa.close()
+            const exportar = (tipo) => new Promise((ok) => lienzo.toBlob(ok, tipo, calidad))
+            let blob = await exportar('image/webp')
+            if (blob?.type !== 'image/webp') blob = await exportar('image/jpeg')
+            return blob ? new File([blob], blob.type === 'image/webp' ? 'foto.webp' : 'foto.jpg', { type: blob.type }) : archivo
+        },
+        quitar(f) {
+            this.aviso = ''
+            URL.revokeObjectURL(f.url)
+            this.lista = this.lista.filter((x) => x.id !== f.id)
+            if (f.tmp) this.$wire.$removeUpload('fotos', f.tmp)
+            this.avisarSubiendo()
+        },
+        limpiar() {
+            this.lista.forEach((f) => URL.revokeObjectURL(f.url))
+            this.lista = []
+            this.aviso = ''
+            this.avisarSubiendo()
+        },
+        avisarSubiendo() {
+            this.$dispatch('fotos-subiendo', this.lista.some((f) => f.estado === 'subiendo'))
+        },
+    }))
+
     // Presupuesto de la OT (chips + tabla de líneas): 0 peticiones por clic. Las líneas son $wire.items
     // (estado local de Livewire, diferido): se envían con la siguiente acción (Guardar).
-    Alpine.data('presupuestoOt', ({ servicios, filtroDesde, componente }) => ({
+    Alpine.data('presupuestoOt', ({ servicios, componente, sinCategoria }) => ({
         servicios,
         componente,
         filtro: '',
+        abierto: false,
+        activo: -1,
         errores: {},
         init() {
             // Los errores de validación de cada fila (items.N.campo): esta zona tiene wire:ignore, así que se
@@ -199,15 +502,54 @@ document.addEventListener('alpine:init', () => {
         get totales() {
             return totalesOt(this.$wire)
         },
-        get conFiltro() {
-            return this.servicios.length > filtroDesde
+        get destacados() {
+            return this.servicios.filter((s) => s.destacado)
         },
-        visible(s) {
-            const f = this.filtro.trim().toLowerCase()
-            return f === '' || s.nombre.toLowerCase().includes(f)
+        // Buscador "Agregar otro servicio": todos los activos que no son botón, filtrados en el navegador y por categoría.
+        get encontrados() {
+            const f = sinTildes(espaciosLimpios(this.filtro))
+            return this.servicios.filter((s) => ! s.destacado && (f === '' || sinTildes(s.nombre + ' ' + (s.categoria ?? '')).includes(f)))
         },
-        get sinCoincidencias() {
-            return this.servicios.every((s) => ! this.visible(s))
+        get grupos() {
+            const grupos = []
+            this.encontrados.forEach((s, i) => {
+                const nombre = s.categoria ?? sinCategoria
+                let g = grupos.find((x) => x.nombre === nombre)
+                if (! g) grupos.push(g = { nombre, servicios: [] })
+                g.servicios.push({ ...s, indice: i })
+            })
+            return grupos
+        },
+        abrirBuscador() {
+            this.abierto = true
+            this.activo = -1
+        },
+        cerrarBuscador() {
+            this.abierto = false
+            this.activo = -1
+            this.filtro = ''
+        },
+        teclaBuscador(e) {
+            if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                e.preventDefault()
+                this.abierto = true
+                const n = this.encontrados.length
+                if (! n) return
+                this.activo = e.key === 'ArrowDown' ? (this.activo + 1) % n : (this.activo <= 0 ? n - 1 : this.activo - 1)
+                this.$nextTick(() => this.$refs.listaServicios.querySelector('.combo-op-activa')?.scrollIntoView({ block: 'nearest' }))
+            } else if (e.key === 'Enter') {
+                e.preventDefault()
+                const s = this.encontrados[this.activo >= 0 ? this.activo : 0]
+                if (this.abierto && s && (this.activo >= 0 || this.filtro.trim() !== '')) this.elegirServicio(s)
+            } else if (e.key === 'Escape') {
+                this.cerrarBuscador()
+            }
+        },
+        elegirServicio(s) {
+            this.agregar(s)
+            this.filtro = ''
+            this.activo = -1
+            this.abierto = false
         },
         indiceDe(servicioId) {
             return this.items.findIndex((it) => it.tipo === 'servicio_fijo' && Number(it.servicio_id) === Number(servicioId))
@@ -254,63 +596,22 @@ document.addEventListener('alpine:init', () => {
         },
     }))
 
-    // Progreso de la OT por pasos (columna derecha). Estado de cada paso: pendiente / completo / error; clic → scroll
-    // suave a su sección. Lee $wire (reactivo): se actualiza con cada cambio, también los locales de Alpine.
-    // Tras un Guardar con errores marca los pasos con error y lleva al primer campo con error.
-    Alpine.data('progresoOt', ({ requiereAsesor, tecnicos, estados, estadosCobro, formas, textos }) => ({
-        errores: {},
+    // Barra inferior de la OT: Guardar. Si el servidor devuelve errores, lleva al primer campo con error.
+    Alpine.data('barraOt', () => ({
         init() {
-            const leer = () => { this.errores = { ...(this.$wire.$errors.messages() ?? {}) } }
-            leer()
-            this.$wire.$interceptMessage(({ onSuccess }) => onSuccess(({ onMorphed }) => onMorphed(leer)))
             this.$wire.$interceptMessage('guardar', ({ onSuccess }) => onSuccess(({ onMorphed }) => onMorphed(() => {
                 if (Object.keys(this.$wire.$errors.messages() ?? {}).length) {
                     requestAnimationFrame(() => irAlPrimerError(this.$root.closest('[wire\\:id]') ?? document))
                 }
             })))
         },
-        // Qué campos (claves de error del servidor) pertenecen a cada paso.
-        claves: {
-            cliente: ['cliente_id', 'vehiculo_id', 'sede_id', 'fecha_ingreso'],
-            recepcion: ['kilometraje_ingreso', 'proximo_kilometraje', 'nivel_combustible', 'observaciones_recepcion', 'checklist'],
-            diagnostico: ['diagnostico', 'items'],
-            tecnico: ['tecnico_id', 'asesor_id', 'estado'],
-            cobro: ['estado_cobro', 'forma_cobro', 'incluye_iva'],
-        },
-        tieneError(paso) {
-            return Object.keys(this.errores).some((k) => this.claves[paso].some((c) => k === c || k.startsWith(c + '.')))
-        },
-        get pasos() {
-            const w = this.$wire
-            const g = w.guia ?? {}
-            const km = String(w.kilometraje_ingreso ?? '').trim()
-            const lista = w.checklist ?? []
-            const n = (w.items ?? []).length
-            const falta = faltantesOt(w, requiereAsesor)
-            return [
-                { id: 'cliente', seccion: 'ot-seccion-cliente', completo: !! (w.cliente_id && w.vehiculo_id),
-                    detalle: g.placa ? `${g.placa} · ${g.cliente ?? ''}` : (g.cliente ?? textos.sin_vehiculo) },
-                { id: 'recepcion', seccion: 'ot-seccion-recepcion', completo: ! falta.includes('kilometraje'),
-                    detalle: (km !== '' ? `${Number(km).toLocaleString('es-EC')} km · ` : textos.sin_km + ' · ')
-                        + textos.revisados.replace(':n', lista.filter((c) => c.ok).length).replace(':total', lista.length) },
-                { id: 'diagnostico', seccion: 'ot-seccion-diagnostico', completo: n > 0,
-                    detalle: n === 0 ? textos.lineas[0] : (n === 1 ? textos.lineas[1] : textos.lineas[2].replace(':n', n)) },
-                { id: 'tecnico', seccion: 'ot-seccion-tecnico', completo: ! falta.includes('asesor') && !! w.estado,
-                    detalle: (tecnicos[w.tecnico_id] ?? textos.sin_tecnico) + ' · ' + (estados[w.estado] ?? '') },
-                { id: 'cobro', seccion: 'ot-seccion-cobro', completo: ! falta.includes('forma_cobro'),
-                    detalle: (estadosCobro[w.estado_cobro] ?? '') + (w.forma_cobro ? ' · ' + (formas[w.forma_cobro] ?? w.forma_cobro)
-                        : (w.estado_cobro === 'pagado' ? ' · ' + textos.sin_forma : '')) },
-            ].map((p) => ({ ...p, estado: this.tieneError(p.id) ? 'error' : (p.completo ? 'completo' : 'pendiente') }))
-        },
-        ir(seccion) {
-            document.getElementById(seccion)?.scrollIntoView({
-                behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start',
-            })
+        guardar() {
+            this.$wire.guardar(Dinero.texto(totalesOt(this.$wire).total))
         },
     }))
 
-    // Resumen de totales en vivo (columna derecha). Solo muestra; el servidor recalcula al guardar.
-    Alpine.data('resumenOt', ({ requiereAsesor = false, nombresFaltantes = {} } = {}) => ({
+    // Resumen de totales en vivo. Solo muestra; el servidor recalcula al guardar.
+    Alpine.data('resumenOt', ({ requiereAsesor = false, nombresFaltantes = {}, textosDescuento = {} } = {}) => ({
         get t() {
             return totalesOt(this.$wire)
         },
@@ -320,6 +621,10 @@ document.addEventListener('alpine:init', () => {
         get faltan() {
             return faltantesOt(this.$wire, requiereAsesor).map((f) => nombresFaltantes[f] ?? f).join(', ')
         },
+        get lineaDescuento() {
+            const tipo = this.p.aplica ? this.$wire.descuento_tipo : 'ninguno'
+            return (textosDescuento[tipo] ?? '').replace('__P__', this.porcentaje(Dinero.texto(porcentajeDescuento(this.$wire))))
+        },
         mostrar(c) {
             return Dinero.mostrar(c)
         },
@@ -327,8 +632,17 @@ document.addEventListener('alpine:init', () => {
             const s = String(v ?? '0')
             return s.includes('.') ? s.replace(/0+$/, '').replace(/\.$/, '') : s
         },
-        guardar() {
-            this.$wire.guardar(Dinero.texto(this.t.total))
+    }))
+
+    // Descuento de la OT: casillas exclusivas (ninguno / ROL / %) sobre $wire, diferido.
+    Alpine.data('descuentoOt', () => ({
+        get tipo() {
+            return this.$wire.descuento_tipo
+        },
+        elegir(tipo) {
+            this.$wire.descuento_tipo = tipo
+            if (tipo !== 'porcentaje') this.$wire.descuento_porcentaje = '0'
+            else this.$nextTick(() => { this.$refs.porcentaje?.focus(); this.$refs.porcentaje?.select() })
         },
     }))
 
@@ -397,14 +711,14 @@ document.addEventListener('alpine:init', () => {
         },
     }))
 
-    // Recepción de la OT: checklist + Observaciones, 100 % en el navegador (0 peticiones por clic).
+    // Recepción de la OT: checklist + Observaciones, en el navegador (0 peticiones por clic).
     // items y obs vienen de $wire.entangle (diferido): Livewire los envía con la siguiente acción (Guardar).
     // Marcar un ítem agrega "- Nombre" en línea propia a Observaciones; desmarcarlo quita SOLO esa línea y solo
     // si sigue igual a como se agregó. Nunca toca lo que el usuario escribió.
-    Alpine.data('checklistRecepcion', ({ items, obs, manualesMax, nombreMax, textos }) => ({
+    // Agregar un ítem nuevo lo marca y lo guarda en el catálogo (única ida al servidor, sin re-renderizar la OT).
+    Alpine.data('checklistRecepcion', ({ items, obs, nombreMax, itemsMax, textos }) => ({
         items,
         obs,
-        agregando: false,
         nuevo: '',
         error: '',
         linea(it) {
@@ -425,44 +739,44 @@ document.addEventListener('alpine:init', () => {
             ls.splice(i, 1)
             this.obs = ls.join('\n')
         },
+        marcar(it, ok) {
+            if (it.ok === ok) return
+            it.ok = ok
+            ok ? this.anotar(this.linea(it)) : this.desanotar(this.linea(it))
+        },
         alternar(i) {
-            const it = this.items[i]
-            it.ok = ! it.ok
-            it.ok ? this.anotar(this.linea(it)) : this.desanotar(this.linea(it))
+            this.marcar(this.items[i], ! this.items[i].ok)
         },
-        get manuales() {
-            return this.items.filter((it) => it.manual).length
+        buscar(nombre) {
+            return this.items.find((it) => sinTildes(it.nombre) === sinTildes(nombre))
         },
-        get revisados() {
-            return this.items.filter((it) => it.ok).length
-        },
-        abrir() {
-            this.agregando = true
-            this.nuevo = ''
-            this.error = ''
-            this.$nextTick(() => this.$refs.nuevo?.focus())
-        },
-        cancelar() {
-            this.agregando = false
-            this.error = ''
-            this.$nextTick(() => this.$refs.abrir?.focus())
-        },
-        confirmar() {
-            const nombre = this.nuevo.replace(/\s+/g, ' ').trim()
+        async agregar() {
+            let nombre = espaciosLimpios(this.nuevo)
+            nombre = nombre.charAt(0).toUpperCase() + nombre.slice(1)
             if (nombre === '') { this.error = textos.vacio; return }
             if (/[<>]/.test(nombre)) { this.error = textos.html; return }
             if (nombre.length > nombreMax) { this.error = textos.largo; return }
-            if (this.manuales >= manualesMax) { this.error = textos.max; return }
-            if (this.items.some((it) => it.nombre.toLowerCase() === nombre.toLowerCase())) { this.error = textos.repetido; return }
-            this.items.push({ nombre, ok: true, nota: '', manual: true })
-            this.anotar('- ' + nombre)
-            this.cancelar()
-        },
-        quitar(i) {
-            const it = this.items[i]
-            if (! it?.manual) return // los del catálogo solo se desmarcan
-            if (it.ok) this.desanotar(this.linea(it))
-            this.items.splice(i, 1)
+            this.error = ''
+            this.nuevo = ''
+            const existente = this.buscar(nombre)
+            if (existente) { // ya está en la lista: solo se marca
+                this.marcar(existente, true)
+                return
+            }
+            if (this.items.length >= itemsMax) { this.error = textos.total; return }
+
+            this.items.push({ nombre, ok: false, nota: '', manual: false })
+            this.marcar(this.buscar(nombre), true)
+
+            const r = await this.$wire.crearItemChecklist(nombre)
+            if (r?.error) { this.error = r.error; return } // queda solo en esta orden
+            if (r?.nombre && r.nombre !== nombre) { // ya existía en el catálogo con otra escritura: se usa esa
+                const it = this.items.find((x) => x.nombre === nombre)
+                if (! it) return
+                this.desanotar('- ' + nombre)
+                it.nombre = r.nombre
+                if (it.ok) this.anotar(this.linea(it))
+            }
         },
     }))
 })

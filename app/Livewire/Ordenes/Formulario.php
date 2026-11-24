@@ -2,18 +2,18 @@
 
 namespace App\Livewire\Ordenes;
 
+use App\Enums\TipoDescuento;
 use App\Livewire\Concerns\AvisaRegistroInexistente;
+use App\Livewire\Concerns\ExigePermiso;
 use App\Models\Auditoria;
+use App\Models\ChecklistItem;
 use App\Models\Cita;
 use App\Models\Cliente;
 use App\Models\Empleado;
 use App\Models\Empresa;
-use App\Models\Modelo;
 use App\Models\OrdenTrabajo;
 use App\Models\Servicio;
 use App\Models\Vehiculo;
-use App\Rules\CedulaRucEcuador;
-use App\Rules\PlacaEcuador;
 use App\Services\CalculadorDescuento;
 use App\Support\Catalogos;
 use App\Support\Dinero;
@@ -25,13 +25,15 @@ use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Locked;
+use Livewire\Attributes\On;
+use Livewire\Attributes\Renderless;
 use Livewire\Component;
 use Livewire\Mechanisms\PersistentMiddleware\PersistentMiddleware;
 
 #[Layout('components.layouts.panel')]
 class Formulario extends Component
 {
-    use AvisaRegistroInexistente;
+    use AvisaRegistroInexistente, ExigePermiso;
 
     /**
      * OT que se edita (null = nueva). Se guarda el id, no el modelo: un modelo público se vuelve a
@@ -50,20 +52,12 @@ class Formulario extends Component
 
     public string $buscarCliente = '';
 
-    // Alta rápida (modal)
-    public bool $modalAlta = false;
+    /** Datos de una cita cuyo vehículo no está registrado: el registro rápido se abre con ellos. */
+    #[Locked]
+    public array $altaInicial = [];
 
-    public bool $altaSoloVehiculo = false;
-
-    public array $nuevo = [];
-
-    /** Cliente ya registrado con el documento escrito en el alta rápida (se le agrega el vehículo; su convenio no se toca). */
-    public ?int $clienteExistenteId = null;
-
-    // Ingreso
+    // Recepción (la fecha de ingreso la pone el servidor al guardar; la sede sale del usuario)
     public ?int $sede_id = null;
-
-    public string $fecha_ingreso = '';
 
     public $kilometraje_ingreso = null;
 
@@ -71,14 +65,9 @@ class Formulario extends Component
 
     public bool $proximoManual = false;
 
-    public ?string $nivel_combustible = '1/2';
-
-    // Recepción y diagnóstico
     public string $observaciones_recepcion = '';
 
     public array $checklist = [];
-
-    public string $diagnostico = '';
 
     public ?int $tecnico_id = null;
 
@@ -89,13 +78,18 @@ class Formulario extends Component
     // el servidor los valida y recalcula los totales al guardar.
     public array $items = [];
 
+    // Descuento de la orden: solo si el cliente pertenece a una empresa colaboradora
+    public string $descuento_tipo = 'ninguno';
+
+    public $descuento_porcentaje = '0';
+
     /**
-     * Lo que el navegador necesita para mostrar los totales en vivo: % de descuento del convenio, % de IVA
-     * (el guardado en la OT o el vigente), subtotal de las líneas de Inventario (solo lectura) y nombre del
-     * convenio. Solo para mostrar: el servidor nunca lo usa para calcular.
+     * Lo que el navegador necesita para mostrar los totales en vivo: si aplica descuento y de qué empresa, % de IVA
+     * (el guardado en la OT o el vigente) y subtotal de las líneas de Inventario (solo lectura). Solo para mostrar:
+     * el servidor nunca lo usa para calcular.
      */
     #[Locked]
-    public array $presupuesto = ['descuento' => '0.00', 'iva' => '0.00', 'productos' => '0.00', 'convenio' => null];
+    public array $presupuesto = ['aplica' => false, 'iva' => '0.00', 'productos' => '0.00', 'convenio' => null];
 
     // Estado y cobro
     public string $estado = 'recibido';
@@ -107,26 +101,26 @@ class Formulario extends Component
     /** Interruptor "Incluir IVA". Por defecto encendido; el servidor lo respeta al recalcular. */
     public bool $incluye_iva = true;
 
-    /** Textos del resumen guiado que solo conoce el servidor (nombre del cliente y placa). Solo para mostrar. */
-    #[Locked]
-    public array $guia = ['cliente' => null, 'placa' => null];
-
     // Conversión desde cita
     public ?int $cita_id = null;
 
+    protected function permisoRequerido(): string
+    {
+        return $this->ordenId ? 'ordenes.editar' : 'ordenes.ver';
+    }
+
     public function mount(?OrdenTrabajo $orden = null): void
     {
-        $this->resetNuevo(); // el modal de alta rápida siempre está en la página (x-show)
         if ($orden?->exists) {
             $this->ordenMontada = $orden;
             $this->ordenId = $orden->id;
             $this->fill($orden->only([
-                'cliente_id', 'vehiculo_id', 'sede_id', 'kilometraje_ingreso', 'proximo_kilometraje', 'nivel_combustible',
+                'cliente_id', 'vehiculo_id', 'sede_id', 'kilometraje_ingreso', 'proximo_kilometraje',
                 'tecnico_id', 'estado', 'estado_cobro', 'forma_cobro', 'incluye_iva',
             ]));
-            $this->fecha_ingreso = $orden->fecha_ingreso->format('Y-m-d\TH:i');
+            $this->descuento_tipo = $orden->descuento_tipo->value;
+            $this->descuento_porcentaje = (string) $orden->descuento_porcentaje;
             $this->observaciones_recepcion = (string) $orden->observaciones_recepcion;
-            $this->diagnostico = (string) $orden->diagnostico;
             $this->checklist = self::normalizarChecklist($orden->checklist ?? []);
             $this->proximoManual = true;
             $this->items = $orden->items()
@@ -141,8 +135,7 @@ class Formulario extends Component
             return;
         }
 
-        $this->fecha_ingreso = now()->format('Y-m-d\TH:i');
-        $this->sede_id = auth()->user()->empleado?->sede_id ?? Catalogos::sedesActivas()->min('id');
+        $this->sede_id = $this->sedePorDefecto();
         // Sin marcar: al marcar un ítem (en el navegador) su texto se anota en Observaciones.
         $this->checklist = Catalogos::checklist()
             ->map(fn ($c) => ['nombre' => $c->nombre, 'ok' => false, 'nota' => '', 'manual' => false])->values()->all();
@@ -160,25 +153,44 @@ class Formulario extends Component
         $this->sincronizarPresupuesto();
     }
 
-    /** Actualiza $presupuesto (convenio e IVA) tras cambiar de cliente. Reutiliza el computed cliente: 0 consultas extra. */
-    private function sincronizarPresupuesto(): void
+    /** Sede del empleado del usuario si está activa; si no, la principal. */
+    private function sedePorDefecto(): ?int
     {
-        unset($this->cliente);
-        $convenio = $this->cliente?->empresaColaboradora;
-        $this->presupuesto = [
-            'descuento' => Dinero::r($convenio?->porcentaje_descuento ?? 0),
-            'iva' => Dinero::r($this->orden?->iva_porcentaje ?? Empresa::ivaPorcentaje()),
-            'productos' => Dinero::sumar(...$this->productosExistentes->pluck('subtotal')->all()),
-            'convenio' => $convenio?->nombre,
-        ];
-        $this->sincronizarGuia();
+        $propia = auth()->user()->empleado?->sede_id;
+
+        return $propia && Catalogos::sedesActivas()->contains('id', $propia) ? $propia : Catalogos::sedePrincipal()?->id;
     }
 
-    /** Cliente y placa para el paso 1 del progreso (reutiliza los computed: 0 consultas extra). */
-    private function sincronizarGuia(): void
+    /** Sedes elegibles: las activas y, al editar, la que la OT ya tenía aunque hoy esté inactiva. */
+    private function sedesElegibles()
     {
-        unset($this->vehiculo);
-        $this->guia = ['cliente' => $this->cliente?->nombres, 'placa' => $this->vehiculo?->placa_formateada];
+        return Catalogos::sedes()->filter(fn ($s) => $s->activa || $s->id === $this->orden?->sede_id)->values();
+    }
+
+    /**
+     * ¿Se puede descontar? Solo si el cliente pertenece a una empresa colaboradora. Una OT que ya tenía descuento lo
+     * conserva aunque después el cliente haya salido de la empresa.
+     */
+    private function aplicaDescuento(?Cliente $cliente): bool
+    {
+        return $cliente?->empresaColaboradora !== null
+            || ($cliente && $this->orden?->exists && $this->orden->cliente_id === $cliente->id && $this->orden->getRawOriginal('descuento_tipo') !== TipoDescuento::Ninguno->value);
+    }
+
+    /** Actualiza $presupuesto (empresa e IVA) tras cambiar de cliente. Reutiliza el computed cliente: 0 consultas extra. */
+    private function sincronizarPresupuesto(): void
+    {
+        unset($this->cliente, $this->vehiculo);
+        $this->presupuesto = [
+            'aplica' => $this->aplicaDescuento($this->cliente),
+            'iva' => Dinero::r($this->orden?->iva_porcentaje ?? Empresa::ivaPorcentaje()),
+            'productos' => Dinero::sumar(...$this->productosExistentes->pluck('subtotal')->all()),
+            'convenio' => $this->cliente?->empresaColaboradora?->nombre,
+        ];
+        if (! $this->presupuesto['aplica']) {
+            $this->descuento_tipo = TipoDescuento::Ninguno->value;
+            $this->descuento_porcentaje = '0';
+        }
     }
 
     public function updatedClienteId(): void
@@ -189,7 +201,7 @@ class Formulario extends Component
     private function prefillDesdeCita(Cita $cita): void
     {
         $this->cita_id = $cita->id;
-        $this->sede_id = $cita->sede_id;
+        $this->sede_id = Catalogos::sedesActivas()->contains('id', $cita->sede_id) ? $cita->sede_id : $this->sede_id;
         $this->observaciones_recepcion = trim('Cita: '.$cita->motivo.'. '.($cita->observacion ?? ''));
 
         $vehiculo = $cita->vehiculo ?? Vehiculo::porPlaca($cita->placa);
@@ -197,11 +209,8 @@ class Formulario extends Component
             $this->cliente_id = $vehiculo->cliente_id;
             $this->vehiculo_id = $vehiculo->id;
         } else {
-            // Placa no registrada: abrir alta rápida con lo que dejó la cita.
-            $this->nuevo['placa'] = Placa::formatear($cita->placa);
-            $this->nuevo['nombres'] = $cita->cliente_nombre;
-            $this->nuevo['telefono'] = $cita->cliente_telefono;
-            $this->modalAlta = true;
+            // Placa no registrada: el registro rápido se abre con lo que dejó la cita.
+            $this->altaInicial = ['placa' => $cita->placa, 'nombres' => $cita->cliente_nombre, 'telefono' => $cita->cliente_telefono];
         }
     }
 
@@ -241,16 +250,6 @@ class Formulario extends Component
         return $canonico($a) === $canonico($b);
     }
 
-    private function resetNuevo(): void
-    {
-        $this->nuevo = [
-            'tipo_documento' => 'cedula', 'numero_documento' => '', 'nombres' => '', 'telefono' => '', 'email' => '',
-            'direccion' => '', 'empresa_colaboradora_id' => '',
-            'placa' => '', 'marca' => '', 'modelo' => '', 'anio' => '', 'color' => '', 'tipo_combustible' => 'gasolina',
-        ];
-        $this->clienteExistenteId = null;
-    }
-
     /** La OT en edición. En una petición de Livewire reutiliza la que ya resolvió la ruta (PersistentMiddleware). */
     #[Computed]
     public function orden(): ?OrdenTrabajo
@@ -275,13 +274,13 @@ class Formulario extends Component
             return collect();
         }
 
-        return Cliente::buscar($this->buscarCliente)->with('vehiculos.modelo.marca')->orderBy('nombres')->limit(8)->get();
+        return Cliente::buscar($this->buscarCliente)->with('vehiculos.marca')->orderBy('nombres')->limit(8)->get();
     }
 
     #[Computed]
     public function cliente(): ?Cliente
     {
-        return $this->cliente_id ? Cliente::with(['empresaColaboradora', 'vehiculos.modelo.marca'])->find($this->cliente_id) : null;
+        return $this->cliente_id ? Cliente::with(['empresaColaboradora', 'vehiculos.marca'])->find($this->cliente_id) : null;
     }
 
     #[Computed]
@@ -291,12 +290,12 @@ class Formulario extends Component
             return null;
         }
 
-        // Reutiliza el vehículo ya cargado con el cliente (vehiculos.modelo.marca) si corresponde;
+        // Reutiliza el vehículo ya cargado con el cliente (vehiculos.marca) si corresponde;
         // si el cliente cacheado en este request es otro o no lo tiene, se consulta.
         $cli = $this->cliente;
         $enCliente = $cli && $cli->id === $this->cliente_id ? $cli->vehiculos->firstWhere('id', $this->vehiculo_id) : null;
 
-        return $enCliente ?? Vehiculo::with('modelo.marca')->find($this->vehiculo_id);
+        return $enCliente ?? Vehiculo::with('marca')->find($this->vehiculo_id);
     }
 
     public function seleccionarCliente(int $id, ?int $vehiculoId = null): void
@@ -319,6 +318,13 @@ class Formulario extends Component
         $this->sincronizarPresupuesto();
     }
 
+    /** Registro rápido (componente hijo): queda seleccionado lo que se acaba de registrar. */
+    #[On('cliente-registrado')]
+    public function clienteRegistrado(int $clienteId, int $vehiculoId): void
+    {
+        $this->seleccionarCliente($clienteId, $vehiculoId);
+    }
+
     public function quitarCliente(): void
     {
         $this->cliente_id = null;
@@ -328,133 +334,7 @@ class Formulario extends Component
 
     public function updatedVehiculoId(): void
     {
-        $this->sincronizarGuia();
         $this->recalcularProximo();
-    }
-
-    public function abrirAlta(bool $soloVehiculo = false): void
-    {
-        $this->resetNuevo();
-        $this->resetValidation();
-        $this->altaSoloVehiculo = $soloVehiculo && $this->cliente_id;
-        if (! $soloVehiculo && $this->buscarCliente !== '') {
-            $t = trim($this->buscarCliente);
-            if (ctype_digit($t)) {
-                $this->nuevo['numero_documento'] = $t;
-                $this->nuevo['tipo_documento'] = strlen($t) === 13 ? 'ruc' : 'cedula';
-                $this->updatedNuevoNumeroDocumento();
-            } elseif (Placa::pareceValida($t)) {
-                $this->nuevo['placa'] = Placa::formatear($t);
-            } else {
-                $this->nuevo['nombres'] = $t;
-            }
-        }
-        $this->modalAlta = true;
-    }
-
-    /** Al salir del campo documento (wire:model.blur): ¿ya existe ese cliente? Usa el índice UNIQUE. */
-    public function updatedNuevoNumeroDocumento(): void
-    {
-        $doc = trim((string) ($this->nuevo['numero_documento'] ?? ''));
-        $this->clienteExistenteId = $doc !== '' ? Cliente::where('numero_documento', $doc)->value('id') : null;
-        unset($this->clienteExistente);
-    }
-
-    /** Cliente existente con su convenio (el convenio sale de la caché de catálogos: 1 sola consulta). */
-    #[Computed]
-    public function clienteExistente(): ?Cliente
-    {
-        if (! $this->clienteExistenteId || $this->altaSoloVehiculo) {
-            return null;
-        }
-        $cliente = Cliente::find($this->clienteExistenteId, ['id', 'nombres', 'numero_documento', 'empresa_colaboradora_id']);
-        Catalogos::asignarConvenios($cliente);
-
-        return $cliente;
-    }
-
-    public function updatedNuevoMarca(): void
-    {
-        $this->nuevo['modelo'] = '';
-    }
-
-    #[Computed]
-    public function modelosSugeridos()
-    {
-        return Catalogos::modelosDe($this->nuevo['marca'] ?? '');
-    }
-
-    public function guardarAlta(): void
-    {
-        $this->nuevo['placa'] = Placa::normalizar($this->nuevo['placa']);
-        if (! $this->altaSoloVehiculo) {
-            $this->updatedNuevoNumeroDocumento(); // se re-verifica al guardar (el documento pudo cambiar)
-        }
-        $usarExistente = ! $this->altaSoloVehiculo && $this->clienteExistenteId;
-
-        $reglas = [
-            'nuevo.placa' => ['required', new PlacaEcuador, Rule::unique('vehiculos', 'placa')],
-            'nuevo.marca' => ['required', 'string', 'max:60'],
-            'nuevo.modelo' => ['required', 'string', 'max:80'],
-            'nuevo.anio' => ['required', 'integer', 'min:1950', 'max:'.(date('Y') + 1)],
-            'nuevo.color' => ['required', 'string', 'max:40'],
-            'nuevo.tipo_combustible' => ['required', Rule::in(array_keys(Vehiculo::COMBUSTIBLES))],
-        ];
-        if (! $this->altaSoloVehiculo && ! $usarExistente) {
-            $reglas += [
-                'nuevo.tipo_documento' => ['required', Rule::in(array_keys(Cliente::TIPOS_DOCUMENTO))],
-                'nuevo.numero_documento' => array_filter([
-                    'required', 'string', 'max:20', Rule::unique('clientes', 'numero_documento'),
-                    match ($this->nuevo['tipo_documento']) {
-                        'cedula' => 'digits:10', 'ruc' => 'digits:13', default => null,
-                    },
-                    $this->nuevo['tipo_documento'] !== 'pasaporte' ? new CedulaRucEcuador($this->nuevo['tipo_documento']) : null,
-                ]),
-                'nuevo.nombres' => ['required', 'string', 'max:150'],
-                'nuevo.telefono' => ['required', 'regex:/^\+?\d{9,13}$/'],
-                'nuevo.email' => ['nullable', 'email', 'max:120'],
-                'nuevo.direccion' => ['nullable', 'string', 'max:255'],
-                'nuevo.empresa_colaboradora_id' => ['nullable', Rule::exists('empresas_colaboradoras', 'id')->whereNull('deleted_at')],
-            ];
-        }
-        $this->validate($reglas, [], [
-            'nuevo.placa' => 'placa', 'nuevo.marca' => 'marca', 'nuevo.modelo' => 'modelo', 'nuevo.anio' => 'año',
-            'nuevo.color' => 'color', 'nuevo.numero_documento' => 'cédula/RUC', 'nuevo.nombres' => 'nombre',
-            'nuevo.telefono' => 'teléfono', 'nuevo.email' => 'correo',
-        ]);
-
-        DB::transaction(function () use ($usarExistente) {
-            $clienteId = $usarExistente ? $this->clienteExistenteId : $this->cliente_id;
-            if (! $this->altaSoloVehiculo && ! $usarExistente) {
-                $clienteId = Cliente::create([
-                    'tipo_documento' => $this->nuevo['tipo_documento'],
-                    'numero_documento' => trim($this->nuevo['numero_documento']),
-                    'nombres' => trim($this->nuevo['nombres']),
-                    'telefono' => $this->nuevo['telefono'],
-                    'email' => $this->nuevo['email'] ?: null,
-                    'direccion' => $this->nuevo['direccion'] ?: null,
-                    'empresa_colaboradora_id' => $this->nuevo['empresa_colaboradora_id'] ?: null,
-                ])->id;
-            }
-
-            // VIN, km y fotos NO se piden en el alta rápida (se editan en la ficha del vehículo).
-            $vehiculo = Vehiculo::create([
-                'placa' => $this->nuevo['placa'],
-                'cliente_id' => $clienteId,
-                'modelo_id' => Modelo::resolver($this->nuevo['marca'], $this->nuevo['modelo'])->id,
-                'anio' => (int) $this->nuevo['anio'],
-                'color' => trim($this->nuevo['color']),
-                'tipo_combustible' => $this->nuevo['tipo_combustible'],
-            ]);
-
-            $this->cliente_id = $clienteId;
-            $this->vehiculo_id = $vehiculo->id;
-        });
-
-        $this->modalAlta = false;
-        $this->buscarCliente = '';
-        $this->recalcularProximo();
-        $this->sincronizarPresupuesto();
     }
 
     // ───────────── Kilometraje ─────────────
@@ -478,8 +358,31 @@ class Formulario extends Component
         if ($this->proximoManual || ! is_numeric($this->kilometraje_ingreso)) {
             return;
         }
-        $intervalo = $this->vehiculo?->intervalo_mantenimiento_km ?? config('taller.mantenimiento.intervalo_km');
+        $intervalo = $this->vehiculo?->intervaloKm() ?? config('taller.intervalo_mantenimiento_km');
         $this->proximo_kilometraje = (int) $this->kilometraje_ingreso + $intervalo;
+    }
+
+    // ───────────── Checklist ─────────────
+
+    /**
+     * Guarda en el catálogo un ítem escrito en la OT (aparece en las próximas órdenes). Devuelve el nombre oficial
+     * (si ya existía con otra escritura, ese). No re-renderiza la OT: la lista la mantiene el navegador.
+     *
+     * @return array{nombre: string|null, error: string|null}
+     */
+    #[Renderless]
+    public function crearItemChecklist(string $nombre): array
+    {
+        $max = (int) config('taller.ordenes.checklist.nombre_max');
+        $limpio = ChecklistItem::nombreLimpio($nombre);
+        $error = match (true) {
+            $limpio === '' => __('ordenes.recepcion.error_vacio'),
+            (bool) preg_match('/[<>]/', $limpio) => __('ordenes.recepcion.error_html'),
+            mb_strlen($limpio) > $max => __('ordenes.recepcion.error_largo', ['max' => $max]),
+            default => null,
+        };
+
+        return $error ? ['nombre' => null, 'error' => $error] : ['nombre' => ChecklistItem::resolver($limpio)->nombre, 'error' => null];
     }
 
     // ───────────── Ítems ─────────────
@@ -531,7 +434,10 @@ class Formulario extends Component
             ->concat($this->productosExistentes->map(fn ($p) => $p->only(['cantidad', 'precio_unitario'])));
 
         // IVA histórico: una OT existente usa el % guardado; una nueva, el vigente de empresa.
-        return app(CalculadorDescuento::class)->calcular($lineas, $this->cliente, $this->orden?->iva_porcentaje, $this->incluye_iva);
+        return app(CalculadorDescuento::class)->calcular(
+            $lineas, TipoDescuento::tryFrom($this->descuento_tipo) ?? TipoDescuento::Ninguno, $this->descuento_porcentaje,
+            $this->orden?->iva_porcentaje, $this->incluye_iva,
+        );
     }
 
     // ───────────── Asesor y estado ─────────────
@@ -565,24 +471,15 @@ class Formulario extends Component
         return [
             'cliente_id' => ['required', 'exists:clientes,id'],
             'vehiculo_id' => ['required', Rule::exists('vehiculos', 'id')->where('cliente_id', $this->cliente_id)],
-            'sede_id' => ['required', 'exists:sedes,id'],
-            'fecha_ingreso' => ['required', 'date'],
+            'sede_id' => ['required', Rule::in($this->sedesElegibles()->pluck('id'))],
             'kilometraje_ingreso' => ['required', 'integer', 'min:0', 'max:2000000'],
             'proximo_kilometraje' => ['nullable', 'integer', 'gt:kilometraje_ingreso'],
-            'nivel_combustible' => ['nullable', Rule::in(array_keys(OrdenTrabajo::NIVELES_COMBUSTIBLE))],
             'observaciones_recepcion' => ['nullable', 'string', 'max:2000'],
-            'diagnostico' => ['nullable', 'string', 'max:4000'],
-            'checklist' => ['array', 'max:'.config('taller.ordenes.checklist.items_max'),
-                function (string $atributo, mixed $valor, \Closure $falla) {
-                    $max = config('taller.ordenes.checklist.manuales_max');
-                    if (is_array($valor) && collect($valor)->filter(fn ($c) => ! empty($c['manual']))->count() > $max) {
-                        $falla(__('ordenes.recepcion.error_max', ['max' => $max]));
-                    }
-                }],
+            'checklist' => ['array', 'max:'.config('taller.ordenes.checklist.items_max')],
             'checklist.*' => ['array'],
             'checklist.*.nombre' => ['required', 'string', 'max:'.config('taller.ordenes.checklist.nombre_max'), 'not_regex:/[<>]/'],
             'checklist.*.ok' => ['boolean'],
-            'checklist.*.manual' => ['sometimes', 'boolean'],
+            'checklist.*.manual' => ['sometimes', 'boolean'], // solo en OT antiguas (ítems propios de la orden)
             'checklist.*.nota' => ['nullable', 'string', 'max:150'],
             'tecnico_id' => ['nullable', Rule::exists('empleados', 'id')->whereIn('cargo', config('taller.ordenes.cargos_tecnico'))],
             'asesor_id' => [$this->requiereAsesor ? 'required' : 'nullable',
@@ -601,6 +498,8 @@ class Formulario extends Component
             'items.*.descripcion' => ['required', 'string', 'max:255'],
             'items.*.cantidad' => ['required', 'numeric', 'min:0.01', 'max:9999'],
             'items.*.precio_unitario' => ['required', 'numeric', 'min:0', 'max:999999'],
+            'descuento_tipo' => ['required', Rule::enum(TipoDescuento::class)],
+            'descuento_porcentaje' => [Rule::excludeIf($this->descuento_tipo !== TipoDescuento::Porcentaje->value), 'required', 'numeric', 'decimal:0,2', 'min:0', 'max:100'],
             'estado' => ['required', Rule::in($this->estadosElegibles)],
             'estado_cobro' => ['required', Rule::in(['pendiente', 'pagado'])],
             'forma_cobro' => ['nullable', 'required_if:estado_cobro,pagado', Rule::in($this->formasCobro())],
@@ -636,6 +535,7 @@ class Formulario extends Component
             'proximo_kilometraje' => 'próximo kilometraje', 'items.*.descripcion' => 'descripción del ítem',
             'checklist.*.nombre' => __('ordenes.recepcion.atributo_item'), 'observaciones_recepcion' => __('ordenes.recepcion.observaciones'),
             'items.*.cantidad' => 'cantidad', 'items.*.precio_unitario' => 'precio unitario', 'forma_cobro' => 'forma de cobro',
+            'descuento_porcentaje' => __('ordenes.descuento.atributo'), 'sede_id' => 'sede',
         ];
     }
 
@@ -682,9 +582,14 @@ class Formulario extends Component
                 'subtotal' => CalculadorDescuento::subtotalLinea($i['cantidad'], $i['precio_unitario']),
             ]);
 
+            // Sin empresa colaboradora no hay descuento, diga lo que diga el navegador.
+            $tipo = $this->aplicaDescuento($cliente) ? TipoDescuento::from($this->descuento_tipo) : TipoDescuento::Ninguno;
+            $porcentaje = CalculadorDescuento::porcentajeAplicado($tipo, $this->descuento_porcentaje);
+
             $totales = app(CalculadorDescuento::class)->calcular(
                 $items->concat($this->productosExistentes->map(fn ($p) => $p->only(['cantidad', 'precio_unitario']))),
-                $cliente,
+                $tipo,
+                $porcentaje,
                 $this->orden?->iva_porcentaje, // null en una OT nueva → IVA vigente (el observer lo guarda en la OT)
                 $this->incluye_iva            // interruptor: sin IVA → iva = 0 (la tasa se conserva en la OT)
             );
@@ -695,13 +600,12 @@ class Formulario extends Component
                 'cliente_id' => $cliente->id,
                 'asesor_id' => $asesorId,
                 'tecnico_id' => $this->tecnico_id ?: null,
-                'fecha_ingreso' => $this->fecha_ingreso,
                 'kilometraje_ingreso' => (int) $this->kilometraje_ingreso,
                 'proximo_kilometraje' => $this->proximo_kilometraje ?: null,
-                'nivel_combustible' => $this->nivel_combustible ?: null,
                 'observaciones_recepcion' => $this->observaciones_recepcion ?: null,
                 'checklist' => self::normalizarChecklist($this->checklist),
-                'diagnostico' => $this->diagnostico ?: null,
+                'descuento_tipo' => $tipo,
+                'descuento_porcentaje' => $porcentaje,
                 'estado' => $this->estado,
                 'estado_cobro' => $this->estado_cobro,
                 'forma_cobro' => $this->estado_cobro === 'pagado' ? $this->forma_cobro : null,
@@ -720,7 +624,7 @@ class Formulario extends Component
                     Auditoria::registrar('reabierto', $orden, ['estado' => $estadoAnterior], ['estado' => $orden->estado]);
                 }
             } else {
-                $orden = OrdenTrabajo::create($datos); // el observer genera el código OT-AAAA-NNNN
+                $orden = OrdenTrabajo::create($datos + ['fecha_ingreso' => now()]); // el observer genera el código OT-AAAA-NNNN
             }
 
             // Reemplaza solo las líneas de este formulario; las tipo=producto son del módulo Inventario.
@@ -758,10 +662,8 @@ class Formulario extends Component
             'orden' => $this->orden,
             'servicios' => Catalogos::servicios(),
             'tecnicos' => $tecnicos,
-            'sedes' => Catalogos::sedesActivas(),
-            'convenios' => Catalogos::convenios(),
+            'sedes' => $this->sedesElegibles(),
             'estados' => $this->estadosElegibles,
-            'marcas' => Catalogos::marcas(),
             'productos' => $this->productosExistentes,
             'historial' => $this->orden?->historialEstados()->with('empleado:id,nombres,apellidos')->get() ?? collect(),
             'formasCobro' => $this->formasCobro(),

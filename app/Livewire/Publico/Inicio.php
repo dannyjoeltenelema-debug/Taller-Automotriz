@@ -64,9 +64,9 @@ class Inicio extends Component
         $vehiculos = Vehiculo::query()
             ->whereIn('cliente_id', Cliente::select('id')->where('numero_documento', $valor))
             ->where('activo', true)
-            ->with(['modelo:id,marca_id,nombre', 'modelo.marca:id,nombre'])
+            ->with(['marca:id,nombre'])
             ->orderBy('placa')
-            ->get(['id', 'qr_token', 'placa', 'modelo_id', 'anio', 'color']);
+            ->get(['id', 'qr_token', 'placa', 'marca_id', 'modelo', 'anio', 'color']);
 
         if ($vehiculos->isEmpty()) {
             $this->addError('valor', 'No encontramos vehículos asociados a ese documento.');
@@ -81,7 +81,7 @@ class Inicio extends Component
         $this->opciones = $vehiculos->map(fn ($v) => [
             'token' => $v->qr_token,
             'placa' => $v->placa_formateada,
-            'detalle' => $v->modelo->marca->nombre.' '.$v->modelo->nombre.' '.$v->anio.' · '.$v->color,
+            'detalle' => $v->marca_modelo.' '.$v->anio.' · '.$v->color,
         ])->all();
 
         return null;

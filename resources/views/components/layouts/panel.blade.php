@@ -1,22 +1,25 @@
 @php
     $empresa = \App\Models\Empresa::actual();
     $user = auth()->user();
+    // [ruta, texto, permiso]: el menú muestra solo lo que el rol puede usar (las rutas exigen lo mismo).
     $nav = [
         'Operación' => [
-            ['ordenes.index', 'Órdenes de trabajo'],
-            ['citas.index', 'Citas / Solicitudes'],
-            ['vehiculos.index', 'Vehículos'],
-            ['clientes.index', 'Clientes'],
+            ['ordenes.index', 'Órdenes de trabajo', 'ordenes.ver'],
+            ['citas.index', 'Citas / Solicitudes', 'citas.ver'],
+            ['vehiculos.index', 'Vehículos', 'vehiculos.ver'],
+            ['clientes.index', 'Clientes', 'clientes.ver'],
         ],
         'Administración' => [
-            ['convenios.index', 'Empresas colaboradoras'],
-            ['empleados.index', 'Empleados'],
-            ['catalogos.index', 'Catálogos'],
+            ['convenios.index', 'Empresas colaboradoras', 'empresas.ver'],
+            ['empleados.index', 'Empleados', 'empleados.ver'],
+            ['catalogos.index', 'Catálogos', 'catalogos.ver'],
+            ['configuracion.empresa', 'Datos del taller', 'taller.ver'],
         ],
     ];
+    $nav = array_filter(array_map(fn ($items) => array_filter($items, fn ($i) => $user->can($i[2])), $nav));
+    $rol = $user->getRoleNames()->first();
     $sistema = [
         ['sistema.auditoria', 'Auditoría'],
-        ['sistema.usuarios', 'Usuarios y roles'],
         ['sistema.sesiones', 'Sesiones activas'],
         ['sistema.eliminados', 'Registros eliminados'],
         ['sistema.estado', 'Estado del sistema'],
@@ -53,7 +56,7 @@
                 <div class="relative">
                     <button class="btn btn-sm" @click="open = !open" :aria-expanded="open">
                         {{ $user->name }}
-                        <span class="muted">({{ $user->getRoleNames()->first() ?? 'sin rol' }})</span> ▾
+                        <span class="muted">({{ $rol ? (__('empleados.roles')[$rol] ?? $rol) : 'sin rol' }})</span> ▾
                     </button>
                     <div x-show="open" x-cloak
                          x-transition:enter="anim-enter" x-transition:enter-start="anim-from-up"
@@ -75,14 +78,10 @@
 
                 @foreach ($nav as $grupo => $items)
                     <div class="nav-title">{{ $grupo }}</div>
-                    @foreach ($items as [$ruta, $texto])
+                    @foreach ($items as [$ruta, $texto, $permiso])
                         <a href="{{ route($ruta) }}" wire:navigate class="nav-link">{{ $texto }}</a>
                     @endforeach
                 @endforeach
-
-                @role('superadmin')
-                    <a href="{{ route('configuracion.empresa') }}" wire:navigate class="nav-link">Datos del taller</a>
-                @endrole
 
                 <div class="nav-title">Bodega</div>
                 {{-- Módulo Inventario: lo construye el otro programador (routes/inventario.php). --}}
@@ -120,6 +119,7 @@
         </div>
     </main>
 
+    <x-modal-etiqueta />
     @include('partials.toasts')
 </body>
 </html>

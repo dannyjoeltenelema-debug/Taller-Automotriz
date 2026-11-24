@@ -43,7 +43,7 @@ class VistaVehiculo extends Component
         $this->vehiculo(); // 404 si no existe
         $this->fecha_deseada = now()->addDay()->toDateString();
         $this->hora_inicio = Cita::franjas()[0];
-        $this->sede_id = Catalogos::sedesActivas()->min('id');
+        $this->sede_id = Catalogos::sedePrincipal()?->id;
     }
 
     /** Vehículo + modelo + marca + propietario en una sola consulta (memo por request). */
@@ -113,7 +113,7 @@ class VistaVehiculo extends Component
     {
         $v = $this->vehiculo();
         $empresa = Empresa::actual();
-        $descripcion = $v->modelo->marca->nombre.' '.$v->modelo->nombre.' '.$v->anio;
+        $descripcion = $v->descripcion;
 
         $mensaje = "Hola, quisiera información sobre mi vehículo placa {$v->placa_formateada} ({$descripcion}).";
 
@@ -121,7 +121,7 @@ class VistaVehiculo extends Component
         $ordenes = $v->ordenes()
             ->where('estado', '!=', 'cancelado')
             ->orderByDesc('fecha_ingreso')
-            ->get(['id', 'vehiculo_id', 'codigo', 'fecha_ingreso', 'estado', 'kilometraje_ingreso', 'proximo_kilometraje']);
+            ->get(['id', 'vehiculo_id', 'codigo', 'fecha_ingreso', 'estado', 'kilometraje_ingreso', 'proximo_kilometraje', 'descuento_tipo', 'descuento_porcentaje']);
 
         $historial = $ordenes->where('estado', 'entregado')->take(20)->values()->load('items:id,orden_id,descripcion');
 

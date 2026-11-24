@@ -49,7 +49,7 @@
                         <td class="whitespace-nowrap">{{ $o->fecha_ingreso->format('d/m/Y H:i') }}</td>
                         <td>
                             <span class="placa">{{ $o->vehiculo->placa_formateada }}</span>
-                            <div class="muted text-[12px]">{{ $o->vehiculo->modelo->marca->nombre }} {{ $o->vehiculo->modelo->nombre }}</div>
+                            <div class="muted text-[12px]">{{ $o->vehiculo->marca_modelo }}</div>
                         </td>
                         <td>
                             {{ $o->cliente->nombres }}
@@ -78,7 +78,7 @@
                         </td>
                         <td class="acciones">
                             <a href="{{ route('ordenes.edit', $o) }}" wire:navigate class="btn btn-sm">Ver / Editar</a>
-                            <a href="{{ route('vehiculos.etiqueta', $o->vehiculo_id) }}" target="_blank" class="btn btn-sm">Etiqueta QR</a>
+                            <x-boton-etiqueta :vehiculo="$o->vehiculo_id" class="btn-sm" />
                         </td>
                     </tr>
                 @empty
