@@ -20,15 +20,15 @@
                 @forelse ($vehiculos as $v)
                     <tr wire:key="veh-{{ $v->id }}">
                         <td><a href="{{ route('vehiculos.show', $v) }}" wire:navigate class="link placa">{{ $v->placa_formateada }}</a></td>
-                        <td>{{ $v->modelo->marca->nombre }} {{ $v->modelo->nombre }}</td>
+                        <td>{{ $v->marca_modelo }}</td>
                         <td>{{ $v->anio }}</td>
                         <td>{{ $v->color }}</td>
-                        <td>{{ \App\Models\Vehiculo::COMBUSTIBLES[$v->tipo_combustible] }}</td>
+                        <td>{{ $v->tipo_combustible->etiqueta() }}</td>
                         <td>{{ $v->cliente->nombres }} <span class="muted text-[12px]">{{ $v->cliente->numero_documento }}</span></td>
                         <td class="num">{{ $v->kilometraje_actual ? number_format($v->kilometraje_actual, 0, ',', '.') : '—' }}</td>
                         <td class="acciones">
                             <a href="{{ route('vehiculos.show', $v) }}" wire:navigate class="btn btn-sm">Ficha</a>
-                            <a href="{{ route('vehiculos.etiqueta', $v) }}" target="_blank" class="btn btn-sm">Etiqueta QR</a>
+                            <x-boton-etiqueta :vehiculo="$v" class="btn-sm" />
                         </td>
                     </tr>
                 @empty

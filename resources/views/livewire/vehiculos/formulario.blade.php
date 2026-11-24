@@ -1,20 +1,24 @@
 <div>
-    <div class="mb-3">
-        <div class="page-sub"><a href="{{ route('vehiculos.index') }}" wire:navigate class="link">Vehículos</a> /</div>
-        <h1 class="page-title">{{ $vehiculo ? 'Editar vehículo '.$vehiculo->placa_formateada : 'Nuevo vehículo' }}</h1>
+    <div class="pagina-cab">
+        <div>
+            <div class="page-sub"><a href="{{ route('vehiculos.index') }}" wire:navigate class="link">Vehículos</a> /</div>
+            <h1 class="page-title">{{ $vehiculo ? 'Editar vehículo '.$vehiculo->placa_formateada : 'Nuevo vehículo' }}</h1>
+        </div>
+        @if ($vehiculo)<x-boton-etiqueta :vehiculo="$vehiculo" />@endif
     </div>
 
-    <form wire:submit="guardar" class="panel max-w-[820px]">
+    <form wire:submit="guardar" novalidate class="panel max-w-[920px]">
         <div class="panel-head">Propietario</div>
         <div class="panel-body">
             @if ($this->cliente)
-                <div class="flex justify-between items-center">
+                <div class="flex flex-wrap justify-between items-center gap-2">
                     <div><strong>{{ $this->cliente->nombres }}</strong> <span class="muted">· {{ $this->cliente->numero_documento }}</span></div>
                     <button type="button" class="btn btn-sm" wire:click="$set('cliente_id', null)">Cambiar</button>
                 </div>
             @else
                 <div class="relative">
-                    <input type="search" class="inp" wire:model.live.debounce.300ms="buscarCliente" placeholder="Buscar cliente por cédula/RUC o nombre">
+                    <label class="lbl" for="veh-buscar-cliente">Cliente <span class="req">*</span></label>
+                    <input type="search" id="veh-buscar-cliente" class="inp" wire:model.live.debounce.300ms="buscarCliente" placeholder="Buscar cliente por cédula/RUC o nombre" autocomplete="off">
                     @if ($this->resultadosCliente->isNotEmpty())
                         <div class="dropdown">
                             @foreach ($this->resultadosCliente as $r)
@@ -23,39 +27,28 @@
                         </div>
                     @endif
                 </div>
-                <div class="muted text-[12px] mt-1">¿Cliente nuevo? Regístrelo en <a href="{{ route('clientes.index') }}" wire:navigate class="link">Clientes</a> o use el alta rápida de la OT.</div>
+                <div class="muted text-[12px] mt-1">¿Cliente nuevo? Regístrelo en <a href="{{ route('clientes.index') }}" wire:navigate class="link">Clientes</a> o use el registro rápido de la OT.</div>
             @endif
             @error('cliente_id') <div class="err">{{ $message }}</div> @enderror
         </div>
 
         <div class="panel-head border-t border-[var(--c-border)]">Datos del vehículo</div>
-        <div class="panel-body grid sm:grid-cols-3 gap-3">
-            <x-campo label="Placa" :req="true" error="placa"><input class="inp placa uppercase" wire:model="placa" placeholder="PBA-4521"></x-campo>
-            <x-campo label="Marca" :req="true" error="marca">
-                <input class="inp" list="dl-marcas" wire:model.live.debounce.400ms="marca" autocomplete="off">
-                <datalist id="dl-marcas">@foreach ($marcas as $m)<option value="{{ $m }}" wire:key="opt-{{ $m }}">@endforeach</datalist>
-            </x-campo>
-            <x-campo label="Modelo" :req="true" error="modelo">
-                <input class="inp" list="dl-modelos" wire:model="modelo" autocomplete="off">
-                <datalist id="dl-modelos">@foreach ($this->modelosSugeridos as $m)<option value="{{ $m }}" wire:key="opt-{{ $m }}">@endforeach</datalist>
-            </x-campo>
-            <x-campo label="Año" :req="true" error="anio"><input type="number" class="inp" wire:model="anio"></x-campo>
-            <x-campo label="Color" :req="true" error="color"><input class="inp" wire:model="color"></x-campo>
-            <x-campo label="Combustible" error="tipo_combustible">
-                <select class="inp" wire:model="tipo_combustible">@foreach (\App\Models\Vehiculo::COMBUSTIBLES as $k => $v)<option value="{{ $k }}" wire:key="opt-{{ $k }}">{{ $v }}</option>@endforeach</select>
-            </x-campo>
-            <x-campo label="VIN / Chasis" error="vin"><input class="inp uppercase" wire:model="vin" maxlength="17"></x-campo>
-            <x-campo label="N.º de motor" error="numero_motor"><input class="inp uppercase" wire:model="numero_motor"></x-campo>
-            <x-campo label="Transmisión" error="transmision">
-                <select class="inp" wire:model="transmision">@foreach (\App\Models\Vehiculo::TRANSMISIONES as $k => $v)<option value="{{ $k }}" wire:key="opt-{{ $k }}">{{ $v }}</option>@endforeach</select>
-            </x-campo>
-            <x-campo label="Intervalo de mantenimiento (km)" error="intervalo_mantenimiento_km"><input type="number" class="inp" wire:model="intervalo_mantenimiento_km"></x-campo>
-            <label class="flex items-center gap-2 mt-5"><input type="checkbox" wire:model="activo"> Vehículo activo</label>
+        <div class="panel-body">
+            <x-campos-vehiculo :marcas="$marcas" columnas="sm:grid-cols-2 lg:grid-cols-3" />
         </div>
+
+        <div class="panel-head border-t border-[var(--c-border)]">{{ __('vehiculos.fotos.titulo') }}</div>
+        <div class="panel-body space-y-3">
+            @if ($guardadas->isNotEmpty())
+                <x-galeria-fotos :vehiculo="$vehiculo" :fotos="$guardadas" eliminar="eliminarFoto" />
+            @endif
+            <x-fotos-vehiculo :existentes="$guardadas->count()" />
+        </div>
+
         <div class="panel-pie">
-            <span class="muted text-[12px] mr-auto" wire:dirty>Cambios sin guardar</span>
-            <a href="{{ $vehiculo ? route('vehiculos.show', $vehiculo) : route('vehiculos.index') }}" wire:navigate class="btn">Cancelar</a>
-            <button type="submit" class="btn btn-primary" wire:loading.attr="disabled" wire:target="guardar"><span wire:loading.remove wire:target="guardar">Guardar</span><span wire:loading wire:target="guardar">Guardando…</span></button>
+            <span class="muted text-[12px] mr-auto" wire:dirty>{{ __('panel.sin_guardar') }}</span>
+            <a href="{{ $vehiculo ? route('vehiculos.show', $vehiculo) : route('vehiculos.index') }}" wire:navigate class="btn">{{ __('panel.cancelar') }}</a>
+            <x-boton-guardar x-data="{ subiendo: false }" x-on:fotos-subiendo.window="subiendo = $event.detail" x-bind:disabled="subiendo" />
         </div>
     </form>
 </div>

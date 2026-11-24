@@ -5,6 +5,18 @@ return [
     // Livewire 4 usa 'layouts::app' por defecto; el starter kit tiene su layout en components/layouts/app.
     'component_layout' => 'components.layouts.app',
 
+    // Archivos temporales (fotos de vehículos): disco privado y solo imágenes. El navegador ya las envía comprimidas;
+    // App\Services\FotosVehiculo las recodifica al guardar.
+    'temporary_file_upload' => [
+        'disk' => 'local',
+        'rules' => ['required', 'file', 'mimes:jpeg,jpg,png,webp', 'max:'.(int) env('TALLER_FOTOS_MAX_KB', 5120)],
+        'directory' => null,
+        'middleware' => ['auth', 'throttle:120,1'],
+        'preview_mimes' => [],
+        'max_upload_time' => 5,
+        'cleanup' => true,
+    ],
+
     // Barra de progreso de wire:navigate con el acento de la paleta ERP.
     'navigate' => [
         'show_progress_bar' => true,

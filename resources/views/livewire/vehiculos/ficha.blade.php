@@ -3,11 +3,11 @@
     <div class="pagina-cab">
         <div>
             <div class="page-sub"><a href="{{ route('vehiculos.index') }}" wire:navigate class="link">Vehículos</a> /</div>
-            <h1 class="page-title"><span class="placa">{{ $v->placa_formateada }}</span> · {{ $v->modelo->marca->nombre }} {{ $v->modelo->nombre }} {{ $v->anio }}</h1>
+            <h1 class="page-title"><span class="placa">{{ $v->placa_formateada }}</span> · {{ $v->marca_modelo }} {{ $v->anio }}</h1>
         </div>
-        <div class="flex gap-2">
+        <div class="flex flex-wrap gap-2">
             <a href="{{ route('vehiculos.edit', $v) }}" wire:navigate class="btn">Editar ficha</a>
-            <a href="{{ route('vehiculos.etiqueta', $v) }}" target="_blank" class="btn">Ver / Imprimir etiqueta QR</a>
+            <x-boton-etiqueta :vehiculo="$v" />
             <a href="{{ route('ordenes.create', ['vehiculo' => $v->id]) }}" wire:navigate class="btn btn-primary">+ Nueva OT</a>
         </div>
     </div>
@@ -17,13 +17,12 @@
             <div class="panel-head">Datos del vehículo</div>
             <table class="tbl">
                 <tr><td class="muted w-44">Placa</td><td class="placa">{{ $v->placa_formateada }}</td></tr>
-                <tr><td class="muted">Marca / Modelo</td><td>{{ $v->modelo->marca->nombre }} {{ $v->modelo->nombre }}</td></tr>
+                <tr><td class="muted">Marca / Modelo</td><td>{{ $v->marca_modelo }}</td></tr>
                 <tr><td class="muted">Año</td><td>{{ $v->anio }}</td></tr>
                 <tr><td class="muted">Color</td><td>{{ $v->color }}</td></tr>
-                <tr><td class="muted">VIN / Chasis</td><td>{{ $v->vin ?? '—' }}</td></tr>
-                <tr><td class="muted">N.º motor</td><td>{{ $v->numero_motor ?? '—' }}</td></tr>
-                <tr><td class="muted">Combustible / Transmisión</td><td>{{ \App\Models\Vehiculo::COMBUSTIBLES[$v->tipo_combustible] }} · {{ \App\Models\Vehiculo::TRANSMISIONES[$v->transmision] }}</td></tr>
-                <tr><td class="muted">Estado</td><td>{{ $v->activo ? 'Activo' : 'Inactivo' }}</td></tr>
+                <tr><td class="muted">Combustible</td><td>{{ $v->tipo_combustible->etiqueta() }}</td></tr>
+                @if ($v->vin)<tr><td class="muted">VIN / Chasis</td><td>{{ $v->vin }}</td></tr>@endif
+                @if ($v->numero_motor)<tr><td class="muted">N.º motor</td><td>{{ $v->numero_motor }}</td></tr>@endif
             </table>
         </section>
         <section class="panel">
@@ -31,15 +30,20 @@
             <table class="tbl">
                 <tr><td class="muted w-44">Km actual</td><td class="font-semibold">{{ $v->kilometraje_actual ? number_format($v->kilometraje_actual, 0, ',', '.').' km' : '—' }}</td></tr>
                 <tr><td class="muted">Próximo mantenimiento</td><td class="font-semibold">{{ $proximoKm ? number_format($proximoKm, 0, ',', '.').' km' : '—' }}</td></tr>
-                <tr><td class="muted">Intervalo</td><td>{{ number_format($v->intervalo_mantenimiento_km, 0, ',', '.') }} km</td></tr>
+                <tr><td class="muted">Intervalo</td><td>{{ number_format($v->intervaloKm(), 0, ',', '.') }} km</td></tr>
                 <tr><td class="muted">Propietario</td><td>{{ $v->cliente->nombres }}</td></tr>
                 <tr><td class="muted">Cédula / RUC</td><td>{{ $v->cliente->numero_documento }}</td></tr>
                 <tr><td class="muted">Teléfono</td><td>{{ $v->cliente->telefono }}</td></tr>
-                <tr><td class="muted">Convenio</td><td>{{ $v->cliente->empresaColaboradora?->nombre ?? 'No aplica' }}</td></tr>
+                <tr><td class="muted">{{ __('convenios.etiqueta') }}</td><td>{{ $v->cliente->empresaColaboradora?->nombre ?? 'No aplica' }}</td></tr>
                 <tr><td class="muted">Enlace público (QR)</td><td><a class="link text-[12px] break-all" target="_blank" href="{{ route('publico.vehiculo', $v->qr_token) }}">{{ route('publico.vehiculo', $v->qr_token) }}</a></td></tr>
             </table>
         </section>
     </div>
+
+    <section class="panel mb-3">
+        <div class="panel-head">{{ __('vehiculos.fotos.titulo') }}</div>
+        <div class="panel-body"><x-galeria-fotos :vehiculo="$v" :fotos="$fotos" /></div>
+    </section>
 
     @if ($activas->isNotEmpty())
         <section class="panel mb-3">

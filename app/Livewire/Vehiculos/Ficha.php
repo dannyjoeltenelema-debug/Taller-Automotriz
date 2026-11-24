@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Vehiculos;
 
+use App\Livewire\Concerns\ExigePermiso;
 use App\Models\OrdenTrabajo;
 use App\Models\Vehiculo;
 use App\Support\Catalogos;
@@ -13,6 +14,8 @@ use Livewire\Mechanisms\PersistentMiddleware\PersistentMiddleware;
 #[Layout('components.layouts.panel')]
 class Ficha extends Component
 {
+    use ExigePermiso;
+
     /** Id y no modelo: el modelo con sus relaciones viajaba entero en el snapshot (ver Ordenes\Formulario::$ordenId). */
     #[Locked]
     public int $vehiculoId;
@@ -20,10 +23,15 @@ class Ficha extends Component
     /** Vehículo resuelto por la ruta con sus relaciones; solo vive en la petición del montaje. */
     private ?Vehiculo $vehiculo = null;
 
+    protected function permisoRequerido(): string
+    {
+        return 'vehiculos.ver';
+    }
+
     public function mount(Vehiculo $vehiculo): void
     {
         $this->vehiculoId = $vehiculo->id;
-        $this->vehiculo = $vehiculo->load(['modelo.marca', 'cliente']);
+        $this->vehiculo = $vehiculo->load(['marca', 'cliente']);
         Catalogos::asignarConvenios($this->vehiculo->cliente); // convenio desde la caché: sin consulta extra
     }
 
@@ -33,7 +41,7 @@ class Ficha extends Component
         if (! $this->vehiculo) {
             // En una petición de Livewire la ruta ya resolvió el vehículo (PersistentMiddleware): se reutiliza.
             $this->vehiculo = (app(PersistentMiddleware::class)->getResolvedRouteModel(Vehiculo::class, $this->vehiculoId)
-                ?? Vehiculo::find($this->vehiculoId))?->loadMissing(['modelo.marca', 'cliente']);
+                ?? Vehiculo::find($this->vehiculoId))?->loadMissing(['marca', 'cliente']);
             $this->vehiculo && Catalogos::asignarConvenios($this->vehiculo->cliente);
         }
 
@@ -57,6 +65,7 @@ class Ficha extends Component
         return view('livewire.vehiculos.ficha', [
             'vehiculo' => $this->vehiculo,
             'historial' => $historial,
+            'fotos' => $this->vehiculo->fotos()->get(['id', 'vehiculo_id']),
             'activas' => $ordenes->whereIn('estado', OrdenTrabajo::ESTADOS_ACTIVOS)->values(),
             'proximoKm' => $this->vehiculo->proximoKilometrajeDesde($ordenes->first()),
         ])->title('Vehículo '.$this->vehiculo->placa_formateada);
