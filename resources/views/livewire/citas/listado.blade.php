@@ -60,7 +60,7 @@
 
     <x-modal model="modal" tamano="md" submit="guardar" titulo="Nueva cita (recepción)">
         <div class="grid sm:grid-cols-2 gap-3">
-                    <x-campo label="Placa" :req="true" error="form.placa"><input class="inp placa uppercase" wire:model.blur="form.placa" x-filtro="'placa'" maxlength="8" placeholder="ABC-1234" autocomplete="off"></x-campo>
+                    <x-campo label="Placa" :req="true" error="form.placa"><input class="inp placa uppercase" wire:model.live.blur="form.placa" x-filtro="'placa'" maxlength="8" placeholder="ABC-1234" autocomplete="off"></x-campo>
                     <x-campo label="Sede" :req="true" error="form.sede_id">
                         <select class="inp" wire:model="form.sede_id">@foreach ($sedes as $s)<option value="{{ $s->id }}" wire:key="sede-{{ $s->id }}">{{ $s->nombre }}</option>@endforeach</select>
                     </x-campo>

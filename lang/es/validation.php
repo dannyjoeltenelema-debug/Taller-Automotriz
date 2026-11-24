@@ -54,7 +54,6 @@ return [
 
     'custom' => [
         'empresa_colaboradora_id' => ['exists' => 'La empresa colaboradora elegida no existe o fue eliminada.'],
-        'nuevo.empresa_colaboradora_id' => ['exists' => 'La empresa colaboradora elegida no existe o fue eliminada.'],
     ],
 
     'attributes' => [

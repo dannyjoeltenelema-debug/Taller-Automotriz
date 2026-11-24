@@ -50,10 +50,11 @@ class TallerModulosTest extends TestCase
         }
     }
 
-    public function test_datos_del_taller_solo_para_superadmin(): void
+    public function test_datos_del_taller_para_administrador_y_superadmin(): void
     {
-        $this->actingAs($this->admin())->get(route('configuracion.empresa'))->assertForbidden();
+        $this->actingAs($this->admin())->get(route('configuracion.empresa'))->assertOk();
         $this->actingAs(User::where('cedula', '1729057412')->first())->get(route('configuracion.empresa'))->assertOk();
+        $this->actingAs(User::role('asesor')->first())->get(route('configuracion.empresa'))->assertForbidden();
     }
 
     public function test_normalizacion_de_placa_y_validacion_de_documentos(): void
@@ -95,10 +96,10 @@ class TallerModulosTest extends TestCase
             ->call('nuevo')
             ->set('form.nombres', 'Andrea')->set('form.apellidos', 'Mena')->set('form.cedula', '1713579132')
             ->set('form.cargo', 'asesor')->set('form.sede_id', $sede->id)
-            ->set('crearAcceso', true)->set('email', '')->set('password', 'secreto123')
+            ->set('acceso.rol', 'asesor')->set('acceso.password', 'secreto123')->set('acceso.password_confirmation', 'secreto123')
             ->call('guardar')->assertHasNoErrors();
         $user = User::where('cedula', '1713579132')->first();
-        $this->assertTrue($user->hasRole('admin'));
+        $this->assertTrue($user->hasRole('asesor'));
         $this->assertSame($user->id, Empleado::where('cedula', '1713579132')->first()->user_id);
     }
 
@@ -132,8 +133,10 @@ class TallerModulosTest extends TestCase
     {
         $cita = Cita::whereNull('vehiculo_id')->first();
         Livewire::withQueryParams(['cita' => $cita->id])->actingAs($this->admin())->test(Formulario::class)
-            ->assertSet('modalAlta', true)
-            ->assertSet('nuevo.placa', Placa::formatear($cita->placa));
+            ->assertSet('altaInicial.placa', $cita->placa);
+
+        $html = $this->actingAs($this->admin())->get(route('ordenes.create', ['cita' => $cita->id]))->assertOk()->getContent();
+        $this->assertStringContainsString(Placa::formatear($cita->placa), $html);
     }
 
     public function test_portal_publico_consulta_por_placa_y_cedula(): void
@@ -167,7 +170,7 @@ class TallerModulosTest extends TestCase
         Livewire::test(VistaVehiculo::class, ['token' => $v->qr_token])
             ->set('fecha_deseada', now()->addDays(5)->toDateString())
             ->set('hora_inicio', '10:00')
-            ->set('motivo', 'Alineación y balanceo')
+            ->set('motivo', 'Cambio de aceite')
             ->set('cliente_nombre', 'Juan Pérez')
             ->set('cliente_telefono', '0991234567')
             ->call('agendar')

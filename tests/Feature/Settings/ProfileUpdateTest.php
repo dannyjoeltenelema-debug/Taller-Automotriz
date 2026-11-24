@@ -15,7 +15,7 @@ class ProfileUpdateTest extends TestCase
     public function test_profile_page_is_displayed(): void
     {
         // settings/* exige un rol del panel (un usuario sin rol recibe 403: ver BugsVerificacionTest).
-        $this->actingAs($user = User::factory()->create()->assignRole(Role::findOrCreate('admin')));
+        $this->actingAs($user = User::factory()->create()->assignRole(Role::findOrCreate('administrador')));
 
         $this->get('/settings/profile')->assertOk();
     }

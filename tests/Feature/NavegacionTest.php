@@ -30,7 +30,7 @@ class NavegacionTest extends TestCase
         $ot = OrdenTrabajo::firstOrFail();
         $urls = ['/panel/ordenes', '/panel/ordenes/nueva', "/panel/ordenes/{$ot->id}/editar", '/panel/vehiculos', "/panel/vehiculos/{$veh->id}",
             '/panel/clientes', '/panel/citas', '/panel/empleados', '/panel/catalogos', '/panel/configuracion', '/settings/profile',
-            '/panel/sistema/auditoria', '/panel/sistema/usuarios'];
+            '/panel/sistema/auditoria', '/panel/sistema/sesiones'];
 
         foreach ($urls as $url) {
             $html = $this->actingAs($this->super())->get($url)->assertOk()->getContent();

@@ -31,18 +31,18 @@ class FormularioOtPresupuestoTest extends TestCase
         return User::where('cedula', '1710000009')->firstOrFail();
     }
 
-    /** Nueva OT de un cliente con convenio del 10 %, lista para recibir líneas. */
+    /** Nueva OT de un cliente de Avianca con 10 % de descuento en la orden, lista para recibir líneas. */
     private function nuevaOt(): Testable
     {
         $convenio = EmpresaColaboradora::where('nombre', 'Avianca')->firstOrFail();
-        $convenio->update(['porcentaje_descuento' => 10]);
         $cliente = Cliente::has('vehiculos')->with('vehiculos')->firstOrFail();
         $cliente->update(['empresa_colaboradora_id' => $convenio->id]);
 
         return Livewire::actingAs($this->admin())->test(Formulario::class)
             ->set('cliente_id', $cliente->id)
             ->set('vehiculo_id', $cliente->vehiculos->first()->id)
-            ->set('kilometraje_ingreso', 61000);
+            ->set('kilometraje_ingreso', 61000)
+            ->set('descuento_tipo', 'porcentaje')->set('descuento_porcentaje', '10');
     }
 
     private function fijo(Servicio $s, string $cantidad = '1', ?string $precio = null): array
@@ -62,8 +62,12 @@ class FormularioOtPresupuestoTest extends TestCase
         $this->assertStringNotContainsString('wire:click="agregarServicio', $html, 'Un clic en un chip no debe hacer una petición.');
         $this->assertStringNotContainsString('wire:click="quitarItem', $html);
         $this->assertStringContainsString('presupuestoOt(', $html);
-        $catalogo = Catalogos::servicios()->map(fn ($s) => ['id' => $s->id, 'nombre' => $s->nombre, 'precio' => \App\Support\Dinero::r($s->precio_referencial)])->values();
-        $this->assertStringContainsString((string) \Illuminate\Support\Js::from($catalogo), $html, 'El catálogo activo viaja una vez con la página.');
+        // El catálogo activo viaja una vez con la página; los 4 destacados, primero y en su orden.
+        preg_match_all('/presupuestoOt\(/', $html, $m);
+        $this->assertCount(1, $m[0]);
+        $this->assertSame(4, Catalogos::servicios()->where('destacado', true)->count());
+        $this->assertSame(21, Catalogos::servicios()->count(), 'Los de "Futura implementación" no llegan a la OT.');
+        $this->assertStringContainsString(e(__('ordenes.presupuesto.otro_servicio')), $html);
     }
 
     public function test_varias_lineas_fijas_y_libres_guardan_totales_exactos(): void
@@ -75,7 +79,7 @@ class FormularioOtPresupuestoTest extends TestCase
                 $this->fijo($b, '1', '28.50'),             // 28.50
                 $this->libre('Filtro de aire', '3', '7.335'), // 3 × 7.34 = 22.02
             ])
-            ->assertSet('presupuesto.descuento', '10.00')
+            ->assertSet('presupuesto.aplica', true)
             ->call('guardar')
             ->assertHasNoErrors();
 
@@ -144,17 +148,18 @@ class FormularioOtPresupuestoTest extends TestCase
         Catalogos::olvidar();
 
         Livewire::actingAs($this->admin())->test(Formulario::class, ['orden' => $ot])
-            ->set('diagnostico', 'Sin cambios en las líneas')
+            ->set('observaciones_recepcion', 'Sin cambios en las líneas')
             ->call('guardar')
             ->assertHasNoErrors();
     }
 
     public function test_presupuesto_sigue_al_cliente_y_al_iva_guardado(): void
     {
-        $lw = $this->nuevaOt()->assertSet('presupuesto.descuento', '10.00')->assertSet('presupuesto.convenio', 'Avianca')
+        $lw = $this->nuevaOt()->assertSet('presupuesto.aplica', true)->assertSet('presupuesto.convenio', 'Avianca')
             ->assertSet('presupuesto.iva', '15.00')
             ->call('quitarCliente')
-            ->assertSet('presupuesto.descuento', '0.00')->assertSet('presupuesto.convenio', null);
+            ->assertSet('presupuesto.aplica', false)->assertSet('presupuesto.convenio', null)
+            ->assertSet('descuento_tipo', 'ninguno')->assertSet('descuento_porcentaje', '0');
 
         $ot = OrdenTrabajo::firstOrFail();
         $ot->update(['iva_porcentaje' => 12]);

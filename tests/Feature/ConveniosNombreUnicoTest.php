@@ -28,6 +28,10 @@ class ConveniosNombreUnicoTest extends TestCase
     {
         parent::setUp();
         $this->seed();
+        // Los seeders dejan solo Avianca.
+        foreach (['Colegio Fernandez Madrid', 'CFN', 'Hauwei'] as $nombre) {
+            EmpresaColaboradora::create(['nombre' => $nombre]);
+        }
     }
 
     private function admin(): User
@@ -40,7 +44,6 @@ class ConveniosNombreUnicoTest extends TestCase
         return Livewire::actingAs($this->admin())->test(Listado::class)
             ->call('nuevo')
             ->set('nombre', $nombre)
-            ->set('porcentaje_descuento', '5')
             ->call('guardar');
     }
 
@@ -92,7 +95,7 @@ class ConveniosNombreUnicoTest extends TestCase
 
         Livewire::actingAs($this->admin())->test(Listado::class)
             ->call('editar', $avianca->id)
-            ->set('porcentaje_descuento', '7')
+            ->set('contacto', 'Recepción')
             ->call('guardar')
             ->assertHasNoErrors()
             ->call('editar', $avianca->id)
@@ -101,7 +104,7 @@ class ConveniosNombreUnicoTest extends TestCase
             ->assertHasNoErrors();
 
         $this->assertSame('AVIANCA', $avianca->fresh()->nombre);
-        $this->assertSame('7.00', (string) $avianca->fresh()->porcentaje_descuento);
+        $this->assertSame('Recepción', $avianca->fresh()->contacto);
     }
 
     public function test_editar_a_un_nombre_de_otra_empresa_da_error(): void
@@ -110,7 +113,7 @@ class ConveniosNombreUnicoTest extends TestCase
 
         Livewire::actingAs($this->admin())->test(Listado::class)
             ->call('editar', $cfn->id)
-            ->set('nombre', 'deprati')
+            ->set('nombre', 'colegio FERNÁNDEZ madrid')
             ->call('guardar')
             ->assertHasErrors('nombre');
 
@@ -148,7 +151,7 @@ class ConveniosNombreUnicoTest extends TestCase
         $this->expectException(QueryException::class);
 
         DB::table('empresas_colaboradoras')->insert([
-            'nombre' => 'avianca', 'nombre_normalizado' => 'AVIANCA', 'porcentaje_descuento' => 0,
+            'nombre' => 'avianca', 'nombre_normalizado' => 'AVIANCA',
             'created_at' => now(), 'updated_at' => now(),
         ]);
     }
@@ -158,7 +161,7 @@ class ConveniosNombreUnicoTest extends TestCase
         // Simula a otro usuario que guarda el mismo nombre justo después de nuestra validación.
         EmpresaColaboradora::creating(function (EmpresaColaboradora $e) {
             DB::table('empresas_colaboradoras')->insert([
-                'nombre' => 'Banco Rival', 'nombre_normalizado' => $e->nombre_normalizado, 'porcentaje_descuento' => 0,
+                'nombre' => 'Banco Rival', 'nombre_normalizado' => $e->nombre_normalizado,
                 'created_at' => now(), 'updated_at' => now(),
             ]);
         });
@@ -171,6 +174,6 @@ class ConveniosNombreUnicoTest extends TestCase
         // Nuestro INSERT no entró. (La fila "rival" la revierte el savepoint de createOrFirst porque el
         // test corre dentro de la transacción de RefreshDatabase; sin transacción externa se queda.)
         $this->assertDatabaseMissing('empresas_colaboradoras', ['nombre' => 'banco rival']);
-        $this->assertDatabaseMissing('auditorias', ['auditable_type' => EmpresaColaboradora::class, 'accion' => 'creado']);
+        $this->assertSame(0, DB::table('auditorias')->where('accion', 'creado')->where('valores_despues', 'like', '%banco rival%')->count());
     }
 }

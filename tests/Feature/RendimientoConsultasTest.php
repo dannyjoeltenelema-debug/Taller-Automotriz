@@ -10,7 +10,7 @@ use App\Models\Cliente;
 use App\Models\Empleado;
 use App\Models\Empresa;
 use App\Models\EmpresaColaboradora;
-use App\Models\Modelo;
+use App\Models\Marca;
 use App\Models\OrdenTrabajo;
 use App\Models\Sede;
 use App\Models\Servicio;
@@ -84,12 +84,12 @@ class RendimientoConsultasTest extends TestCase
         $sede = Sede::first();
         $asesor = Empleado::where('cargo', 'asesor')->first();
         $tecnico = Empleado::tecnicosActivos()->first();
-        $modelos = Modelo::pluck('id');
+        $marcas = Marca::pluck('id');
 
-        DB::transaction(function () use ($n, $sede, $asesor, $tecnico, $modelos) {
+        DB::transaction(function () use ($n, $sede, $asesor, $tecnico, $marcas) {
             for ($i = 0; $i < $n; $i++) {
                 $c = Cliente::create(['tipo_documento' => 'pasaporte', 'numero_documento' => 'PERF'.$i, 'nombres' => 'Cliente carga '.$i, 'telefono' => '0990000000']);
-                $v = Vehiculo::create(['placa' => sprintf('ZZZ%04d', $i), 'cliente_id' => $c->id, 'modelo_id' => $modelos[$i % $modelos->count()], 'anio' => 2020, 'color' => 'Azul']);
+                $v = Vehiculo::create(['placa' => sprintf('ZZZ%04d', $i), 'cliente_id' => $c->id, 'marca_id' => $marcas[$i % $marcas->count()], 'modelo' => 'Rio', 'anio' => 2020, 'color' => 'Azul']);
                 $o = OrdenTrabajo::create([
                     'sede_id' => $sede->id, 'vehiculo_id' => $v->id, 'cliente_id' => $c->id, 'asesor_id' => $asesor->id, 'tecnico_id' => $tecnico->id,
                     'fecha_ingreso' => now()->subDays($i), 'kilometraje_ingreso' => 1000 + $i, 'estado' => 'recibido',
@@ -169,10 +169,10 @@ class RendimientoConsultasTest extends TestCase
 
         $sql = collect($this->consultas(fn () => $this->get("/q/{$veh->qr_token}")->assertOk()));
 
-        // Vehículo + modelo + marca + propietario: una sola consulta (JOIN), ninguna suelta.
+        // Vehículo + marca + propietario: una sola consulta (JOIN), ninguna suelta.
         $this->assertCount(1, $sql->filter(fn ($s) => str_contains($s, 'from "vehiculos"')));
         $this->assertTrue($sql->contains(fn ($s) => str_contains($s, 'inner join "marcas"') && str_contains($s, 'inner join "clientes"')));
-        foreach (['modelos', 'marcas', 'clientes', 'servicios', 'sedes', 'empresa'] as $tabla) {
+        foreach (['marcas', 'clientes', 'servicios', 'sedes', 'empresa'] as $tabla) {
             $this->assertFalse($sql->contains(fn ($s) => str_starts_with($s, 'select') && str_contains($s, "from \"{$tabla}\"")),
                 "El portal volvió a consultar {$tabla} por separado.");
         }
@@ -230,9 +230,8 @@ class RendimientoConsultasTest extends TestCase
         $s->update(['activo' => false]);
         $this->assertFalse(Catalogos::servicios()->contains('id', $s->id));
 
-        Modelo::resolver('Marca Nueva', 'Modelo X');
+        Marca::resolver('Marca Nueva');
         $this->assertTrue(Catalogos::marcas()->contains('Marca Nueva'));
-        $this->assertSame(['Modelo X'], Catalogos::modelosDe('marca nueva')->all());
 
         Empresa::first()->update(['razon_social' => 'Taller Renombrado']);
         $this->assertSame('Taller Renombrado', Empresa::actual()->razon_social);
@@ -258,13 +257,13 @@ class RendimientoConsultasTest extends TestCase
         };
 
         $caliente();
-        $c = EmpresaColaboradora::create(['nombre' => 'Convenio caché', 'porcentaje_descuento' => 3]);
+        $c = EmpresaColaboradora::create(['nombre' => 'Convenio caché']);
         $this->assertFalse(Cache::has(Catalogos::CLAVE));
         $this->assertTrue($fresco(fn () => Catalogos::convenios()->contains('id', $c->id)));
 
         $caliente();
-        $c->update(['porcentaje_descuento' => 9]);
-        $this->assertSame(9.0, (float) $fresco(fn () => Catalogos::convenios()->firstWhere('id', $c->id)->porcentaje_descuento));
+        $c->update(['nombre' => 'Convenio renombrado']);
+        $this->assertSame('Convenio renombrado', $fresco(fn () => Catalogos::convenios()->firstWhere('id', $c->id)->nombre));
 
         $caliente();
         $c->delete();
@@ -288,12 +287,12 @@ class RendimientoConsultasTest extends TestCase
     {
         $this->get200('/panel/vehiculos/nuevo'); // caliente
 
-        DB::transaction(fn () => Modelo::resolver('Geely', 'Coolray'));
+        DB::transaction(fn () => Marca::resolver('Geely'));
 
         // Request nuevo (memo limpio): la caché compartida ya no tiene la versión vieja.
         $this->consultas(fn () => null);
         $this->assertTrue(Catalogos::marcas()->contains('Geely'));
-        $this->actingAs($this->admin())->get('/panel/vehiculos/nuevo')->assertSee('<option value="Geely"', false);
+        $this->actingAs($this->admin())->get('/panel/vehiculos/nuevo')->assertSee('Geely');
     }
 
     // ───────────── Parámetros en config/taller.php ─────────────
@@ -301,15 +300,15 @@ class RendimientoConsultasTest extends TestCase
     public function test_parametros_operativos_salen_de_config(): void
     {
         $this->assertSame(['08:00', '09:00', '10:00', '11:00', '12:00', '13:00'], Cita::franjas());
-        $this->assertSame(5000, (new Vehiculo)->intervalo_mantenimiento_km);
+        $this->assertSame(5000, (new Vehiculo)->intervaloKm());
 
-        config(['taller.citas.hora_apertura' => 9, 'taller.citas.hora_cierre' => 12, 'taller.mantenimiento.intervalo_km' => 7000]);
+        config(['taller.citas.hora_apertura' => 9, 'taller.citas.hora_cierre' => 12, 'taller.intervalo_mantenimiento_km' => 7000]);
 
         $this->assertSame(['09:00', '10:00', '11:00'], Cita::franjas());
-        $this->assertSame(7000, (new Vehiculo)->intervalo_mantenimiento_km);
+        $this->assertSame(7000, (new Vehiculo)->intervaloKm());
         $this->assertSame(7000, Vehiculo::create([
-            'placa' => 'PAA-1111', 'cliente_id' => Cliente::first()->id, 'modelo_id' => Modelo::first()->id, 'anio' => 2020, 'color' => 'Negro',
-        ])->fresh()->intervalo_mantenimiento_km);
+            'placa' => 'PAA-1111', 'cliente_id' => Cliente::first()->id, 'marca_id' => Marca::first()->id, 'modelo' => 'Rio', 'anio' => 2020, 'color' => 'Negro',
+        ])->fresh()->intervaloKm());
     }
 
     public function test_iva_viene_de_empresa_y_el_respaldo_de_config(): void

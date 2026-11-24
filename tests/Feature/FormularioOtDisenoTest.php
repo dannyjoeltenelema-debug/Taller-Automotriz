@@ -12,9 +12,9 @@ class FormularioOtDisenoTest extends TestCase
 {
     use RefreshDatabase;
 
-    private const SECCIONES = ['cliente', 'ingreso', 'recepcion', 'diagnostico', 'tecnico', 'resumen', 'cobro'];
+    private const SECCIONES = ['cliente', 'recepcion', 'presupuesto', 'tecnico', 'resumen'];
 
-    private const TARJETAS = 8; // las 7 secciones + Progreso (FASE 4)
+    private const TARJETAS = 5; // el Descuento solo aparece con empresa colaboradora
 
     protected function setUp(): void
     {
@@ -42,17 +42,34 @@ class FormularioOtDisenoTest extends TestCase
         $this->assertStringNotContainsString('panel-head', $form);
     }
 
-    public function test_recepcion_muestra_km_y_combustible_arriba_del_checklist(): void
+    public function test_recepcion_muestra_km_arriba_del_checklist_y_el_boton_de_etiqueta(): void
     {
         $html = $this->html('/panel/ordenes/nueva');
         $recepcion = strpos($html, 'id="ot-seccion-recepcion"');
 
-        foreach (['kilometraje_ingreso', 'proximo_kilometraje', 'nivel_combustible'] as $campo) {
-            $pos = strpos($html, 'wire:model.live.debounce.500ms="'.$campo.'"') ?: strpos($html, 'wire:model.blur="'.$campo.'"') ?: strpos($html, 'wire:model="'.$campo.'"');
+        foreach (['wire:model.live.debounce.500ms="kilometraje_ingreso"', 'wire:model.live.blur="proximo_kilometraje"'] as $campo) {
+            $pos = strpos($html, $campo);
             $this->assertNotFalse($pos, $campo);
             $this->assertGreaterThan($recepcion, $pos, "{$campo} va en Recepción.");
             $this->assertLessThan(strpos($html, 'checklistRecepcion('), $pos, "{$campo} va arriba de Observaciones y checklist.");
         }
+        $etiqueta = strpos($html, e(__('vehiculos.etiqueta.boton_ot')));
+        $this->assertGreaterThan($recepcion, $etiqueta);
+        $this->assertStringContainsString('disabled title="'.e(__('vehiculos.etiqueta.seleccione')).'"', $html, 'Deshabilitado hasta elegir vehículo.');
+    }
+
+    public function test_una_sola_columna_sin_progreso_ingreso_combustible_ni_diagnostico(): void
+    {
+        $html = $this->html('/panel/ordenes/nueva');
+
+        foreach (['lg:grid-cols-3 gap-3 items-start', 'progresoOt', 'ot-seccion-progreso', 'ot-seccion-ingreso', 'nivel_combustible', 'wire:model="diagnostico"', 'wire:model="fecha_ingreso"'] as $fuera) {
+            $this->assertStringNotContainsString($fuera, $html);
+        }
+        // Orden de las secciones.
+        $posiciones = array_map(fn ($s) => strpos($html, 'id="ot-seccion-'.$s.'"'), self::SECCIONES);
+        $ordenadas = $posiciones;
+        sort($ordenadas);
+        $this->assertSame($ordenadas, $posiciones);
     }
 
     public function test_barra_inferior_con_cancelar_y_un_solo_guardar(): void

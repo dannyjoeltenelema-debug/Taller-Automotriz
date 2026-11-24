@@ -31,23 +31,28 @@ class NuevaOt404Test extends TestCase
     {
         parent::setUp();
         $this->seed();
-        $this->super = User::where('cedula', '1729057412')->firstOrFail(); // superadmin sin empleado vinculado
+        $this->super = User::where('cedula', '1729057412')->firstOrFail();
     }
 
     public function test_secuencia_del_usuario_con_livewire_test_crea_la_ot_sin_404(): void
     {
-        $convenio = EmpresaColaboradora::where('nombre', 'LEVAPAN')->firstOrFail();
+        $this->super->empleado->update(['user_id' => null]); // superadmin sin empleado: elige el asesor
+        $convenio = EmpresaColaboradora::firstOrFail();
         $servicio = Servicio::where('activo', true)->firstOrFail();
 
+        LW::actingAs($this->super)->test(Livewire\Ordenes\RegistroRapido::class)
+            ->call('abrir')
+            ->set('cliente.empresa_colaboradora_id', (string) $convenio->id)
+            ->set('cliente.tipo_documento', 'cedula')->set('cliente.numero_documento', '1710034065')
+            ->set('cliente.nombres', 'Cliente Regresión')->set('cliente.telefono', '0991234567')
+            ->set('vehiculo.placa', 'PRB-1234')->set('vehiculo.marca', 'Toyota')->set('vehiculo.modelo', 'Hilux')
+            ->set('vehiculo.anio', '2020')->set('vehiculo.color', 'Blanco')
+            ->call('guardar')->assertHasNoErrors()->assertSet('modal', false);
+        $vehiculo = \App\Models\Vehiculo::porPlaca('PRB-1234');
+
         LW::actingAs($this->super)->test(Livewire\Ordenes\Formulario::class)
-            ->call('abrirAlta')
             ->set('buscarCliente', '')              // el @click.outside del buscador
-            ->set('nuevo.empresa_colaboradora_id', (string) $convenio->id)
-            ->set('nuevo.tipo_documento', 'cedula')->set('nuevo.numero_documento', '1710034065')
-            ->set('nuevo.nombres', 'Cliente Regresión')->set('nuevo.telefono', '0991234567')
-            ->set('nuevo.placa', 'PRB-1234')->set('nuevo.marca', 'Toyota')->set('nuevo.modelo', 'Hilux')
-            ->set('nuevo.anio', '2020')->set('nuevo.color', 'Blanco')
-            ->call('guardarAlta')->assertHasNoErrors()->assertSet('modalAlta', false)
+            ->call('clienteRegistrado', $vehiculo->cliente_id, $vehiculo->id)
             ->set('kilometraje_ingreso', '1000')
             ->call('agregarServicio', $servicio->id)->call('agregarLibre')->set('items.1.descripcion', 'Lavado')
             ->call('quitarItem', 1)
@@ -73,8 +78,7 @@ class NuevaOt404Test extends TestCase
             [[], [['seleccionarCliente', [$cliente->id]]]],
             [['kilometraje_ingreso' => '45000'], []],
             [[], [['agregarServicio', [Servicio::where('activo', true)->value('id')]]]],
-            [[], [['abrirAlta', [true]]]],
-            [['buscarCliente' => '', 'modalAlta' => false], [['$set', []]]],
+            [['buscarCliente' => '', 'descuento_tipo' => 'ninguno'], [['crearItemChecklist', ['Antena']]]],
         ];
         foreach ($pasos as $i => [$updates, $calls]) {
             $r = $this->postLivewire($snap, $updates, $calls);
@@ -122,13 +126,13 @@ class NuevaOt404Test extends TestCase
     public function test_convenio_eliminado_con_el_modal_abierto_no_bloquea_la_pantalla(): void
     {
         $admin = User::where('cedula', '1710000009')->firstOrFail();
-        $e = EmpresaColaboradora::where('nombre', 'CFN')->firstOrFail();
+        $e = EmpresaColaboradora::create(['nombre' => 'CFN']);
         $lw = LW::actingAs($admin)->test(Livewire\Convenios\Listado::class)->call('confirmarEliminar', $e->id);
 
         $e->delete(); // otro usuario lo elimina mientras el modal está abierto
 
-        $lw->call('$refresh')->assertOk()->assertSet('eliminandoId', null)->assertDispatched('toast', tipo: 'error');
-        $lw->call('eliminar')->assertOk();
+        $lw->call('$refresh')->assertOk();
+        $lw->call('eliminar')->assertOk()->assertSet('eliminandoId', null)->assertDispatched('toast', tipo: 'error');
     }
 
     public function test_acciones_de_listados_con_id_inexistente_avisan_sin_404(): void
@@ -143,10 +147,16 @@ class NuevaOt404Test extends TestCase
             [Livewire\Configuracion\Catalogos::class, 'editarServicio', [999999]],
             [Livewire\Configuracion\Catalogos::class, 'toggleServicio', [999999]],
             [Livewire\Configuracion\Catalogos::class, 'toggleChecklist', [999999]],
+            [Livewire\Configuracion\Catalogos::class, 'renombrarChecklist', [999999]],
+            [Livewire\Configuracion\Catalogos::class, 'eliminarChecklist', [999999]],
+            [Livewire\Configuracion\Catalogos::class, 'eliminarServicio', [999999]],
+            [Livewire\Convenios\Listado::class, 'confirmarEliminar', [999999]],
+            [Livewire\Empleados\Listado::class, 'alternarActivo', [999999]],
+            [Livewire\Vehiculos\Formulario::class, 'eliminarFoto', [999999]],
+            [Livewire\Ordenes\RegistroRapido::class, 'abrir', [999999]],
         ];
         foreach ($casos as [$clase, $metodo, $params]) {
             LW::actingAs($admin)->test($clase)->call($metodo, ...$params)->assertOk()->assertDispatched('toast', tipo: 'error');
         }
-        LW::actingAs($this->super)->test(Livewire\Sistema\Usuarios::class)->call('editar', 999999)->assertOk()->assertDispatched('toast', tipo: 'error');
     }
 }

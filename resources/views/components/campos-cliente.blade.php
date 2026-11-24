@@ -15,7 +15,7 @@
         </select>
     </x-campo>
     <x-campo label="Número de documento" :req="true" :error="$p.'numero_documento'">
-        <input class="inp" @if ($verificar) wire:model.blur="{{ $p }}numero_documento" @else wire:model="{{ $p }}numero_documento" @endif data-foco autocomplete="off"
+        <input class="inp" @if ($verificar) wire:model.live.blur="{{ $p }}numero_documento" @else wire:model="{{ $p }}numero_documento" @endif data-foco autocomplete="off"
                x-filtro="filtroDocumento" x-bind:maxlength="largoDocumento" x-bind:inputmode="tipo === 'pasaporte' ? 'text' : 'numeric'" x-bind:placeholder="placeholders[tipo]">
     </x-campo>
     @if ($existente)

@@ -7,7 +7,6 @@ use App\Livewire\Sistema\Eliminados;
 use App\Livewire\Sistema\Estado;
 use App\Livewire\Sistema\Logs;
 use App\Livewire\Sistema\Sesiones;
-use App\Livewire\Sistema\Usuarios;
 use App\Models\Auditoria as Registro;
 use App\Models\Cliente;
 use App\Models\Empleado;
@@ -25,7 +24,7 @@ class SistemaTest extends TestCase
     use RefreshDatabase;
 
     private const RUTAS = [
-        '/panel/sistema/auditoria', '/panel/sistema/usuarios', '/panel/sistema/sesiones',
+        '/panel/sistema/auditoria', '/panel/sistema/sesiones', '/panel/sistema/errores',
         '/panel/sistema/eliminados', '/panel/sistema/estado', '/panel/sistema/logs',
     ];
 
@@ -63,7 +62,7 @@ class SistemaTest extends TestCase
 
     public function test_las_acciones_livewire_de_sistema_dan_403_al_admin(): void
     {
-        Livewire::actingAs($this->admin())->test(Usuarios::class)->assertForbidden();
+        Livewire::actingAs($this->admin())->withoutLazyLoading()->test(Auditoria::class)->assertForbidden();
     }
 
     public function test_auditoria_filtra_muestra_diff_y_exporta_pdf(): void
@@ -87,62 +86,6 @@ class SistemaTest extends TestCase
         $this->assertDatabaseHas('auditorias', ['accion' => 'exportado', 'user_id' => $this->super()->id]);
     }
 
-    public function test_crear_editar_usuario_con_rol_y_empleado(): void
-    {
-        $empleado = Empleado::whereNull('user_id')->where('cargo', 'admin')->firstOrFail();
-
-        Livewire::actingAs($this->super())->test(Usuarios::class)
-            ->call('nuevo')
-            ->set('form.name', 'Nuevo Asesor')->set('form.cedula', '1700000002')->set('form.rol', 'admin')->set('form.password', 'clave-larga-1')
-            ->call('guardar')->assertHasErrors('form.cedula') // cédula inválida (módulo 10)
-            ->set('form.cedula', '1712345675')->set('form.empleado_id', (string) $empleado->id)
-            ->call('guardar')->assertHasNoErrors()->assertDispatched('toast');
-
-        $u = User::where('cedula', '1712345675')->firstOrFail();
-        $this->assertTrue($u->hasRole('admin'));
-        $this->assertTrue(Hash::check('clave-larga-1', $u->password));
-        $this->assertSame($u->id, $empleado->fresh()->user_id);
-        $this->assertDatabaseHas('auditorias', ['accion' => 'creado', 'auditable_type' => User::class, 'auditable_id' => $u->id]);
-    }
-
-    public function test_superadmin_no_se_quita_el_rol_ni_se_bloquea_y_queda_al_menos_uno(): void
-    {
-        $yo = $this->super();
-        Livewire::actingAs($yo)->test(Usuarios::class)
-            ->call('editar', $yo->id)->set('form.rol', 'admin')->call('guardar')->assertHasErrors('form.rol')
-            ->call('pedirConfirmacion', $yo->id, 'bloquear')->call('confirmar');
-        $this->assertNull($yo->fresh()->bloqueado_at);
-        $this->assertTrue($yo->fresh()->hasRole('superadmin'));
-
-        // Bloquear al otro superadmin está bien; pero entonces el último activo no puede perder el rol.
-        $otro = User::where('cedula', '1721708608')->first();
-        Livewire::actingAs($yo)->test(Usuarios::class)->call('pedirConfirmacion', $otro->id, 'bloquear')->call('confirmar');
-        $this->assertNotNull($otro->fresh()->bloqueado_at);
-
-        $this->assertSame(1, User::role('superadmin')->whereNull('bloqueado_at')->count());
-    }
-
-    public function test_bloquear_cierra_sus_sesiones_y_restablecer_genera_clave_temporal(): void
-    {
-        $admin = $this->admin();
-        config(['session.driver' => 'database']);
-        DB::table('sessions')->insert(['id' => 'sesion-del-admin', 'user_id' => $admin->id, 'ip_address' => '10.0.0.5', 'user_agent' => 'x', 'payload' => '', 'last_activity' => now()->getTimestamp()]);
-
-        $lw = Livewire::actingAs($this->super())->test(Usuarios::class)
-            ->call('pedirConfirmacion', $admin->id, 'bloquear')->assertSee('no podrá iniciar sesión')->call('confirmar');
-        $this->assertNotNull($admin->fresh()->bloqueado_at);
-        $this->assertDatabaseMissing('sessions', ['id' => 'sesion-del-admin']);
-
-        $lw->call('pedirConfirmacion', $admin->id, 'desbloquear')->call('confirmar');
-        $this->assertNull($admin->fresh()->bloqueado_at);
-
-        $lw->call('pedirConfirmacion', $admin->id, 'restablecer')->call('confirmar');
-        $clave = $lw->get('claveTemporal');
-        $this->assertNotEmpty($clave);
-        $this->assertTrue(Hash::check($clave, $admin->fresh()->password));
-        $this->assertSame(3, Registro::whereIn('accion', ['bloqueado', 'desbloqueado', 'password_restablecida'])->count());
-    }
-
     public function test_sesiones_lista_y_cierra(): void
     {
         config(['session.driver' => 'database']);
@@ -161,20 +104,23 @@ class SistemaTest extends TestCase
         Livewire::actingAs($this->super())->test(Sesiones::class)->assertSee('no se guardan en base de datos');
     }
 
-    public function test_registros_eliminados_restaura_sin_revincular_clientes(): void
+    public function test_registros_eliminados_restaura_una_empresa(): void
     {
-        $convenio = EmpresaColaboradora::where('nombre', 'Avianca')->firstOrFail(); // tiene clientes de demo
-        $cliente = Cliente::where('empresa_colaboradora_id', $convenio->id)->firstOrFail();
+        $convenio = EmpresaColaboradora::create(['nombre' => 'Empresa eliminada']);
         app(GestorConvenios::class)->eliminar($convenio);
 
         Livewire::actingAs($this->super())->test(Eliminados::class)
             ->assertSee($convenio->nombre)
-            ->call('confirmarRestaurar', $convenio->id)->assertSee('NO se vuelven a vincular solos')
+            ->call('confirmarRestaurar', $convenio->id)->assertSee('vuelve a estar disponible')
             ->call('restaurar')->assertDispatched('toast');
 
         $this->assertNotSoftDeleted($convenio);
-        $this->assertNull($cliente->fresh()->empresa_colaboradora_id);
         $this->assertDatabaseHas('auditorias', ['accion' => 'restaurado', 'auditable_id' => $convenio->id]);
+    }
+
+    public function test_usuarios_y_roles_redirige_a_empleados(): void
+    {
+        $this->actingAs($this->super())->get('/panel/sistema/usuarios')->assertStatus(301)->assertRedirect('/panel/empleados');
     }
 
     public function test_estado_muestra_versiones_y_limpia_caches(): void

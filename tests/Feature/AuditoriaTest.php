@@ -29,8 +29,8 @@ class AuditoriaTest extends TestCase
     {
         $this->actingAs($this->admin());
 
-        $c = EmpresaColaboradora::create(['nombre' => 'Convenio auditado', 'porcentaje_descuento' => 5]);
-        $c->update(['porcentaje_descuento' => 7, 'nombre' => 'Convenio auditado']); // nombre no cambia
+        $c = EmpresaColaboradora::create(['nombre' => 'Convenio auditado', 'contacto' => 'Ana']);
+        $c->update(['contacto' => 'Luis', 'nombre' => 'Convenio auditado']); // nombre no cambia
         $c->delete();
         $c->restore();
 
@@ -40,10 +40,10 @@ class AuditoriaTest extends TestCase
         $this->assertSame('Convenio auditado', $log[0]->valores_despues['nombre']);
 
         // Solo los campos que cambiaron, con su valor anterior.
-        $this->assertSame(['porcentaje_descuento'], array_keys($log[1]->valores_despues));
-        $this->assertEquals(5, $log[1]->valores_antes['porcentaje_descuento']);
-        $this->assertEquals(7, $log[1]->valores_despues['porcentaje_descuento']);
-        $this->assertSame(['porcentaje_descuento' => [$log[1]->valores_antes['porcentaje_descuento'], $log[1]->valores_despues['porcentaje_descuento']]], $log[1]->diff());
+        $this->assertSame(['contacto'], array_keys($log[1]->valores_despues));
+        $this->assertSame('Ana', $log[1]->valores_antes['contacto']);
+        $this->assertSame('Luis', $log[1]->valores_despues['contacto']);
+        $this->assertSame(['contacto' => ['Ana', 'Luis']], $log[1]->diff());
     }
 
     public function test_cada_accion_cuesta_un_solo_insert_y_ningun_select(): void

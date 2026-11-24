@@ -15,6 +15,7 @@ return [
         'nombres' => 'El nombre solo puede tener letras y espacios.',
         'razon_social' => 'La razón social solo puede tener letras, números, espacios y los signos . & -',
         'telefono' => 'El teléfono debe tener 10 dígitos y empezar con 09.',
+        'empresa' => 'La empresa colaboradora elegida no existe o fue eliminada.',
         'correo' => 'Ingrese un correo válido (ej. nombre@dominio.com).',
     ],
 ];

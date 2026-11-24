@@ -7,7 +7,7 @@
     $veh = $this->vehiculo;
     $sede = $sedes->firstWhere('id', $sede_id);
     // Numeración corrida: la sección Descuento solo existe con empresa colaboradora.
-    $n = 0;
+    $sig = $presupuesto['aplica'] ? 1 : 0;
 @endphp
 <div>
     <div class="pagina-cab">
@@ -45,7 +45,7 @@
     <div class="space-y-3 min-w-0">
 
         {{-- ── Cliente y vehículo ── --}}
-        <x-seccion-ot id="ot-seccion-cliente" :numero="++$n" :titulo="__('ordenes.secciones.cliente.titulo')" :ayuda="__('ordenes.secciones.cliente.ayuda')">
+        <x-seccion-ot id="ot-seccion-cliente" :numero="1" :titulo="__('ordenes.secciones.cliente.titulo')" :ayuda="__('ordenes.secciones.cliente.ayuda')">
             @if (! $cli)
                 {{-- Cierra la lista al hacer clic fuera; solo va al servidor si había texto. --}}
                 <div class="relative" x-data @click.outside="$wire.buscarCliente !== '' && $wire.set('buscarCliente', '')">
@@ -105,7 +105,7 @@
         </x-seccion-ot>
 
         {{-- ── Recepción ── --}}
-        <x-seccion-ot id="ot-seccion-recepcion" :numero="++$n" :titulo="__('ordenes.secciones.recepcion.titulo')" :ayuda="__('ordenes.secciones.recepcion.ayuda')">
+        <x-seccion-ot id="ot-seccion-recepcion" :numero="2" :titulo="__('ordenes.secciones.recepcion.titulo')" :ayuda="__('ordenes.secciones.recepcion.ayuda')">
             <x-slot:acciones>
                 <x-boton-etiqueta :vehiculo="$veh" :texto="__('vehiculos.etiqueta.boton_ot')" wire:key="etiqueta-{{ $veh?->id ?? 'sin' }}" />
             </x-slot:acciones>
@@ -116,7 +116,7 @@
                 </x-campo>
                 <x-campo :label="__('ordenes.campos.proximo_km')" error="proximo_kilometraje">
                     <div class="flex gap-1">
-                        <input type="number" min="0" inputmode="numeric" class="inp" wire:model.blur="proximo_kilometraje">
+                        <input type="number" min="0" inputmode="numeric" class="inp" wire:model.live.blur="proximo_kilometraje">
                         <button type="button" class="btn" title="{{ __('ordenes.campos.recalcular') }}" aria-label="{{ __('ordenes.campos.recalcular') }}" wire:click="recalcularProximo(true)">↺</button>
                     </div>
                     <div class="muted text-[11.5px]">{{ __('ordenes.campos.proximo_ayuda', ['intervalo' => number_format($veh?->intervaloKm() ?? config('taller.intervalo_mantenimiento_km'), 0, ',', '.')]) }}</div>
@@ -174,7 +174,7 @@
         </x-seccion-ot>
 
         {{-- ── Presupuesto ── --}}
-        <x-seccion-ot id="ot-seccion-presupuesto" :numero="++$n" :titulo="__('ordenes.secciones.presupuesto.titulo')" :ayuda="__('ordenes.secciones.presupuesto.ayuda')">
+        <x-seccion-ot id="ot-seccion-presupuesto" :numero="3" :titulo="__('ordenes.secciones.presupuesto.titulo')" :ayuda="__('ordenes.secciones.presupuesto.ayuda')">
             {{-- Botones + buscador + tabla en Alpine sobre $wire.items: agregar, editar, quitar y recalcular sin ir al servidor.
                  El catálogo (caché de Catalogos, invalidada al guardar un servicio) llega una vez con la página. --}}
             <div class="space-y-3" wire:ignore
@@ -200,7 +200,7 @@
                         <input type="text" id="ot-otro-servicio" class="inp" role="combobox" aria-autocomplete="list" aria-controls="ot-lista-servicios" :aria-expanded="abierto ? 'true' : 'false'"
                                autocomplete="off" placeholder="{{ __('ordenes.presupuesto.otro_placeholder') }}" x-model="filtro"
                                @focus="abrirBuscador()" @click="abrirBuscador()" @input="abierto = true; activo = -1" @keydown="teclaBuscador($event)">
-                        <div class="combo-lista" id="ot-lista-servicios" role="listbox" x-show="abierto" x-cloak x-ref="listaServicios">
+                        <div class="combo-lista" id="ot-lista-servicios" role="listbox" tabindex="-1" x-show="abierto" x-cloak x-ref="listaServicios">
                             <template x-for="g in grupos" :key="g.nombre">
                                 <div>
                                     <div class="combo-grupo" x-text="g.nombre"></div>
@@ -270,7 +270,7 @@
 
         {{-- ── Descuento: solo si el cliente pertenece a una empresa colaboradora ── --}}
         @if ($presupuesto['aplica'])
-            <x-seccion-ot id="ot-seccion-descuento" :numero="++$n" wire:key="ot-seccion-descuento"
+            <x-seccion-ot id="ot-seccion-descuento" :numero="4" wire:key="ot-seccion-descuento"
                 :titulo="$presupuesto['convenio'] ? __('ordenes.secciones.descuento.titulo_empresa', ['empresa' => $presupuesto['convenio']]) : __('ordenes.secciones.descuento.titulo')"
                 :ayuda="__('ordenes.secciones.descuento.ayuda')">
                 <div class="flex flex-wrap items-center gap-x-6 gap-y-2" x-data="descuentoOt" role="radiogroup" aria-label="{{ __('ordenes.secciones.descuento.titulo') }}">
@@ -294,7 +294,7 @@
         @endif
 
         {{-- ── Técnico, estado y cobro ── --}}
-        <x-seccion-ot id="ot-seccion-tecnico" :numero="++$n" :titulo="__('ordenes.secciones.tecnico.titulo')" :ayuda="__('ordenes.secciones.tecnico.ayuda')">
+        <x-seccion-ot id="ot-seccion-tecnico" :numero="4 + $sig" :titulo="__('ordenes.secciones.tecnico.titulo')" :ayuda="__('ordenes.secciones.tecnico.ayuda')">
             <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
                 <x-campo :label="__('ordenes.campos.tecnico')" error="tecnico_id">
                     <select class="inp" wire:model="tecnico_id">
@@ -343,7 +343,7 @@
         </x-seccion-ot>
 
         {{-- ── Resumen ── --}}
-        <x-seccion-ot id="ot-seccion-resumen" :numero="++$n" :titulo="__('ordenes.secciones.resumen.titulo')">
+        <x-seccion-ot id="ot-seccion-resumen" :numero="5 + $sig" :titulo="__('ordenes.secciones.resumen.titulo')">
             {{-- Totales en vivo desde $wire (Alpine): solo para mostrar. El primer pintado viene del servidor. --}}
             <div wire:ignore x-data="resumenOt({
                     requiereAsesor: @js($this->requiereAsesor), nombresFaltantes: @js(__('ordenes.resumen.faltantes')),

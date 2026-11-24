@@ -55,7 +55,6 @@ class MedicionPantallasTest extends TestCase
             ['Panel · Datos del taller', '/panel/configuracion', $super],
             ['Panel · Mi perfil', '/settings/profile', $admin],
             ['Sistema · Auditoría', '/panel/sistema/auditoria', $super],
-            ['Sistema · Usuarios', '/panel/sistema/usuarios', $super],
             ['Sistema · Sesiones', '/panel/sistema/sesiones', $super],
             ['Sistema · Eliminados', '/panel/sistema/eliminados', $super],
             ['Sistema · Estado', '/panel/sistema/estado', $super],

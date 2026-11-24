@@ -131,7 +131,7 @@ class FormularioOtIvaCobroTest extends TestCase
         $this->assertStringContainsString(e(__('ordenes.forma_anterior', ['forma' => 'Tarjeta'])), $html);
 
         Livewire::actingAs($this->admin())->test(Formulario::class, ['orden' => $ot])
-            ->assertSet('forma_cobro', 'tarjeta')->set('diagnostico', 'Sin cambios de cobro')->call('guardar')->assertHasNoErrors();
+            ->assertSet('forma_cobro', 'tarjeta')->set('observaciones_recepcion', 'Sin cambios de cobro')->call('guardar')->assertHasNoErrors();
         $this->assertSame('tarjeta', $ot->fresh()->forma_cobro);
 
         // Una OT nueva no la ofrece.
@@ -144,7 +144,7 @@ class FormularioOtIvaCobroTest extends TestCase
         $ot = OrdenTrabajo::firstOrFail();
         Livewire::actingAs($this->admin())->test(Formulario::class, ['orden' => $ot])
             ->set('incluye_iva', false)->set('estado_cobro', 'pagado')->set('forma_cobro', 'transferencia')->call('guardar')->assertHasNoErrors();
-        $ot = $ot->fresh(['vehiculo.modelo.marca', 'cliente.empresaColaboradora', 'asesor', 'tecnico', 'sede', 'items']);
+        $ot = $ot->fresh(['vehiculo.marca', 'cliente.empresaColaboradora', 'asesor', 'tecnico', 'sede', 'items']);
 
         $detalle = $this->actingAs($this->admin())->get(route('ordenes.edit', $ot))->assertOk()->getContent();
         $this->assertStringContainsString(e(__('ordenes.resumen.sin_iva')), $detalle);
@@ -157,16 +157,12 @@ class FormularioOtIvaCobroTest extends TestCase
             ->assertSee(__('ordenes.resumen.sin_iva'))->assertSee('Transferencia');
     }
 
-    public function test_resumen_guiado_esta_en_la_pagina_con_sus_cinco_pasos(): void
+    public function test_el_resumen_lleva_el_interruptor_de_iva_y_ya_no_hay_progreso(): void
     {
         $html = $this->actingAs($this->admin())->get('/panel/ordenes/nueva')->assertOk()->getContent();
 
-        $this->assertStringContainsString('progresoOt(', $html);
-        $this->assertStringContainsString((string) \Illuminate\Support\Js::from(__('ordenes.progreso.pasos')), $html, 'Los 5 pasos con sus nombres desde lang.');
-        $this->assertCount(5, __('ordenes.progreso.pasos'));
-        foreach (['ot-seccion-cliente', 'ot-seccion-recepcion', 'ot-seccion-diagnostico', 'ot-seccion-tecnico', 'ot-seccion-cobro'] as $ancla) {
-            $this->assertStringContainsString('id="'.$ancla.'"', $html, "El paso necesita la sección {$ancla} para el scroll.");
-        }
         $this->assertStringContainsString('role="switch"', $html);
+        $this->assertStringContainsString('resumenOt(', $html);
+        $this->assertStringNotContainsString('progresoOt', $html);
     }
 }

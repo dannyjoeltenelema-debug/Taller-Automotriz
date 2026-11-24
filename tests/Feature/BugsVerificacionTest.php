@@ -38,7 +38,7 @@ class BugsVerificacionTest extends TestCase
 
     private function super(): User
     {
-        return User::where('cedula', '1729057412')->first(); // sin empleado vinculado
+        return User::where('cedula', '1729057412')->first();
     }
 
     private function admin(): User
@@ -55,7 +55,8 @@ class BugsVerificacionTest extends TestCase
     public function test_bug1_superadmin_sin_empleado_crea_ot_eligiendo_asesor(): void
     {
         $v = Vehiculo::firstOrFail();
-        $asesor = Empleado::whereIn('cargo', ['asesor', 'admin'])->firstOrFail();
+        $this->super()->empleado->update(['user_id' => null]); // los seeders lo vinculan: se desvincula
+        $asesor = Empleado::where('cargo', 'asesor')->firstOrFail();
 
         $lw = $this->formularioBasico(Livewire::actingAs($this->super())->test(Formulario::class), $v)
             ->assertSee('Asesor')
@@ -74,27 +75,27 @@ class BugsVerificacionTest extends TestCase
         $this->assertSame($this->admin()->empleado->id, OrdenTrabajo::latest('id')->first()->asesor_id);
     }
 
-    // 2 ───────── Mecánicos asignables como técnicos (cargos en config)
-    public function test_bug2_mecanicos_son_asignables(): void
+    // 2 ───────── Técnicos asignables según los cargos de config (el cargo "mecánico" se unificó con técnico)
+    public function test_bug2_los_cargos_asignables_como_tecnico_salen_de_config(): void
     {
-        $mecanico = Empleado::create(['sede_id' => Sede::firstOrFail()->id, 'nombres' => 'Mario', 'apellidos' => 'Mecánico', 'cedula' => '0102030405', 'cargo' => 'mecanico']);
-        $this->assertTrue(Empleado::tecnicosActivos()->whereKey($mecanico->id)->exists());
+        $tecnico = Empleado::create(['sede_id' => Sede::firstOrFail()->id, 'nombres' => 'Mario', 'apellidos' => 'Mena', 'cedula' => '0102030405', 'cargo' => 'tecnico']);
+        $this->assertTrue(Empleado::tecnicosActivos()->whereKey($tecnico->id)->exists());
 
         $v = Vehiculo::firstOrFail();
         $this->formularioBasico(Livewire::actingAs($this->admin())->test(Formulario::class), $v)
-            ->assertSee('Mario Mecánico')
-            ->set('tecnico_id', $mecanico->id)->call('guardar')->assertHasNoErrors();
-        $this->assertSame($mecanico->id, OrdenTrabajo::latest('id')->first()->tecnico_id);
+            ->assertSee('Mario Mena')
+            ->set('tecnico_id', $tecnico->id)->call('guardar')->assertHasNoErrors();
+        $this->assertSame($tecnico->id, OrdenTrabajo::latest('id')->first()->tecnico_id);
 
-        config(['taller.ordenes.cargos_tecnico' => ['tecnico']]);
-        $this->assertFalse(Empleado::tecnicosActivos()->whereKey($mecanico->id)->exists());
+        config(['taller.ordenes.cargos_tecnico' => ['asesor']]);
+        $this->assertFalse(Empleado::tecnicosActivos()->whereKey($tecnico->id)->exists());
     }
 
     // 3 ───────── IVA histórico: la OT guarda su % y no cambia al cambiar el de la empresa
     public function test_bug3_iva_historico_por_orden(): void
     {
         $v = Vehiculo::firstOrFail();
-        $aceite = Servicio::where('nombre', 'Cambio de aceite y filtro')->firstOrFail();
+        $aceite = Servicio::where('nombre', 'Cambio de aceite de motor')->firstOrFail();
         $this->formularioBasico(Livewire::actingAs($this->admin())->test(Formulario::class), $v)
             ->call('agregarServicio', $aceite->id)->call('guardar')->assertHasNoErrors();
         $ot = OrdenTrabajo::latest('id')->first();
@@ -111,7 +112,7 @@ class BugsVerificacionTest extends TestCase
 
         // El PDF muestra el % guardado.
         $this->actingAs($this->admin())->get("/panel/ordenes/{$ot->id}/pdf")->assertOk();
-        $this->assertStringContainsString('IVA 15%', view('pdf.orden', ['orden' => $ot->fresh()->load(['vehiculo.modelo.marca', 'cliente.empresaColaboradora', 'asesor', 'tecnico', 'sede', 'items']), 'empresa' => Empresa::actual(), 'qr' => ''])->render());
+        $this->assertStringContainsString('IVA 15%', view('pdf.orden', ['orden' => $ot->fresh()->load(['vehiculo.marca', 'cliente.empresaColaboradora', 'asesor', 'tecnico', 'sede', 'items']), 'empresa' => Empresa::actual(), 'qr' => ''])->render());
 
         // Una OT nueva usa el vigente.
         $this->formularioBasico(Livewire::actingAs($this->admin())->test(Formulario::class), $v)->call('guardar');
@@ -146,7 +147,7 @@ class BugsVerificacionTest extends TestCase
             ['cantidad' => '3', 'precio_unitario' => '33.335'],
             ['cantidad' => '1', 'precio_unitario' => '0.1'],
             ['cantidad' => '1', 'precio_unitario' => '0.2'],
-        ], null, 15.0);
+        ], ivaPorcentaje: 15.0);
         $this->assertSame(['100.32', '0.00', '15.05', '115.37'], [$t['subtotal'], $t['descuento'], $t['iva'], $t['total']]);
         $this->assertSame('$ 1,234.50', Dinero::mostrar('1234.5'));
         $this->assertSame('$ -5.00', Dinero::mostrar(-5));
@@ -239,7 +240,7 @@ class BugsVerificacionTest extends TestCase
         $this->assertThrows(fn () => Vehiculo::limit(3)->get()->each(fn ($v) => $v->descripcion), LazyLoadingViolationException::class);
 
         // Con eager loading: cero consultas en el bucle.
-        $vehiculos = Vehiculo::with('modelo.marca')->get();
+        $vehiculos = Vehiculo::with('marca')->get();
         $n = 0;
         DB::listen(function () use (&$n) {
             $n++;

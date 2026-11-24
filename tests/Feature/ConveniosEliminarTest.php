@@ -6,8 +6,9 @@ use App\Livewire\Clientes\Listado as ClientesListado;
 use App\Livewire\Convenios\Listado;
 use App\Models\Cliente;
 use App\Models\EmpresaColaboradora;
-use App\Models\OrdenTrabajo;
+use App\Models\Marca;
 use App\Models\User;
+use App\Models\Vehiculo;
 use App\Support\Catalogos;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -38,31 +39,60 @@ class ConveniosEliminarTest extends TestCase
         $this->assertFalse(Schema::hasColumn('empresas_colaboradoras', 'activo'));
     }
 
-    public function test_eliminar_pide_confirmacion_y_deja_a_los_clientes_en_no_aplica_sin_tocar_las_ot(): void
+    public function test_no_se_elimina_una_empresa_con_clientes_y_avisa_cuantos(): void
     {
-        $convenio = EmpresaColaboradora::where('nombre', 'Avianca')->firstOrFail(); // tiene clientes de demo
-        $clientes = Cliente::where('empresa_colaboradora_id', $convenio->id)->pluck('id');
-        $this->assertNotEmpty($clientes);
-        $totales = OrdenTrabajo::whereIn('cliente_id', $clientes)->pluck('total', 'id')->all();
+        $convenio = EmpresaColaboradora::where('nombre', 'Avianca')->firstOrFail(); // tiene 2 clientes de demo
+        $this->assertSame(2, $convenio->clientes()->count());
 
         Livewire::actingAs($this->admin())->test(Listado::class)
             ->call('confirmarEliminar', $convenio->id)
-            ->assertSee("Se eliminará el convenio. {$clientes->count()} ".($clientes->count() === 1 ? 'cliente quedará' : 'clientes quedarán')." en 'No aplica'. Las órdenes ya emitidas no cambian.", false)
-            ->call('eliminar')
             ->assertSet('eliminandoId', null)
-            ->assertDispatched('toast')
-            ->assertDontSee($convenio->nombre);
+            ->assertDispatched('toast', tipo: 'error', mensaje: trans_choice('convenios.con_clientes', 2, ['nombre' => 'Avianca', 'count' => 2]))
+            ->set('eliminandoId', $convenio->id)->call('eliminar') // aunque se fuerce la acción
+            ->assertDispatched('toast', tipo: 'error');
+
+        $this->assertNotSoftDeleted($convenio);
+        $this->assertSame(2, $convenio->clientes()->count());
+    }
+
+    public function test_sin_clientes_se_elimina_con_confirmacion(): void
+    {
+        $convenio = EmpresaColaboradora::create(['nombre' => 'Sin clientes']);
+
+        Livewire::actingAs($this->admin())->test(Listado::class)
+            ->call('confirmarEliminar', $convenio->id)->assertSet('eliminandoId', $convenio->id)->assertSee('Se eliminará')
+            ->call('eliminar')->assertSet('eliminandoId', null)->assertDispatched('toast')->assertDontSee('Sin clientes');
 
         $this->assertSoftDeleted($convenio);
-        $this->assertSame(0, Cliente::where('empresa_colaboradora_id', $convenio->id)->count());
-        $this->assertSame(0.0, Cliente::find($clientes->first())->porcentajeDescuento());
-        $this->assertSame($totales, OrdenTrabajo::whereIn('cliente_id', $clientes)->pluck('total', 'id')->all());
         $this->assertFalse(Catalogos::convenios()->contains('id', $convenio->id));
+    }
+
+    public function test_la_tabla_cuenta_clientes_y_vehiculos_y_no_muestra_porcentaje_ni_telefono(): void
+    {
+        $this->actingAs($this->admin())->get('/panel/empresas-colaboradoras')->assertOk()
+            ->assertSee('Empresas con las que el taller tiene convenio.')->assertDontSee('descuento')->assertDontSee('<th>Teléfono</th>', false);
+
+        $fila = fn () => Livewire::actingAs($this->admin())->test(Listado::class)->viewData('empresas')->firstWhere('nombre', 'Avianca');
+        $this->assertSame([2, 2], [$fila()->clientes_count, $fila()->vehiculos_count]);
+
+        // Se actualizan solos al registrar un vehículo de un cliente de la empresa.
+        $cliente = EmpresaColaboradora::where('nombre', 'Avianca')->firstOrFail()->clientes()->firstOrFail();
+        Vehiculo::create(['placa' => 'PZZ-9988', 'cliente_id' => $cliente->id, 'marca_id' => Marca::value('id'), 'modelo' => 'Rio', 'anio' => 2020, 'color' => 'Rojo']);
+        $this->assertSame([2, 3], [$fila()->clientes_count, $fila()->vehiculos_count]);
+    }
+
+    public function test_ruc_opcional_pero_valido_si_se_llena(): void
+    {
+        $lw = Livewire::actingAs($this->admin())->test(Listado::class)->call('nuevo')->set('nombre', 'Con RUC');
+        $lw->set('ruc', '1790012345002')->call('guardar')->assertHasErrors('ruc');
+        $lw->set('ruc', '179001234500')->call('guardar')->assertHasErrors('ruc');
+        $lw->set('ruc', '')->call('guardar')->assertHasNoErrors();
+        $this->assertNull(EmpresaColaboradora::where('nombre', 'Con RUC')->value('ruc'));
     }
 
     public function test_cancelar_no_elimina(): void
     {
-        $convenio = EmpresaColaboradora::firstOrFail();
+        $convenio = EmpresaColaboradora::create(['nombre' => 'Sin clientes']);
 
         Livewire::actingAs($this->admin())->test(Listado::class)
             ->call('confirmarEliminar', $convenio->id)->set('eliminandoId', null);
@@ -85,12 +115,12 @@ class ConveniosEliminarTest extends TestCase
 
     public function test_el_ruc_de_un_convenio_eliminado_avisa_que_se_restaura(): void
     {
-        $convenio = EmpresaColaboradora::where('nombre', 'AGRIPAC')->firstOrFail();
+        $convenio = EmpresaColaboradora::create(['nombre' => 'AGRIPAC']);
         $convenio->update(['ruc' => '1790012345001']);
         $convenio->delete();
 
         Livewire::actingAs($this->admin())->test(Listado::class)
-            ->call('nuevo')->set('nombre', 'Otra')->set('ruc', $convenio->ruc)->set('porcentaje_descuento', '5')
+            ->call('nuevo')->set('nombre', 'Otra')->set('ruc', $convenio->ruc)
             ->call('guardar')
             ->assertHasErrors(['ruc' => 'unique']);
     }
@@ -102,6 +132,9 @@ class ConveniosEliminarTest extends TestCase
             $this->markTestSkipped('En MySQL el DDL hace commit implícito y rompe la transacción de RefreshDatabase.');
         }
 
+        // El esquema actual ya no tiene teléfono ni %: se recrean para poder correr la migración antigua.
+        (require database_path('migrations/2026_11_28_000004_quita_descuento_y_telefono_de_empresas_colaboradoras.php'))->down();
+        EmpresaColaboradora::create(['nombre' => 'PICHINCHA'])->clientes()->save(Cliente::whereNull('empresa_colaboradora_id')->firstOrFail());
         $migracion = require database_path('migrations/2026_11_23_000001_soft_delete_empresas_colaboradoras.php');
         $migracion->down();
 

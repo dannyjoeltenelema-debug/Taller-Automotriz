@@ -3,12 +3,13 @@
 namespace Tests\Feature;
 
 use App\Livewire\Ordenes\Formulario;
+use App\Livewire\Ordenes\RegistroRapido;
 use App\Models\Cliente;
 use App\Models\EmpresaColaboradora;
-use App\Models\OrdenTrabajo;
-use App\Models\Servicio;
+use App\Models\Marca;
 use App\Models\User;
 use App\Models\Vehiculo;
+use App\Support\Catalogos;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -35,32 +36,34 @@ class RegistroRapidoConvenioTest extends TestCase
 
     private function alta(string $cedula, string $placa): Testable
     {
-        return Livewire::actingAs($this->admin())->test(Formulario::class)
-            ->call('abrirAlta')
-            ->set('nuevo.nombres', 'Cliente Registro Rápido')
-            ->set('nuevo.tipo_documento', 'cedula')
-            ->set('nuevo.numero_documento', $cedula)
-            ->set('nuevo.telefono', '0991112222')
-            ->set('nuevo.placa', $placa)
-            ->set('nuevo.marca', 'Kia')
-            ->set('nuevo.modelo', 'Rio')
-            ->set('nuevo.anio', 2022)
-            ->set('nuevo.color', 'Blanco');
+        return Livewire::actingAs($this->admin())->test(RegistroRapido::class)
+            ->call('abrir')
+            ->set('cliente.nombres', 'Cliente Registro Rápido')
+            ->set('cliente.tipo_documento', 'cedula')
+            ->set('cliente.numero_documento', $cedula)
+            ->set('cliente.telefono', '0991112222')
+            ->set('vehiculo.placa', $placa)
+            ->set('vehiculo.marca', 'Kia')
+            ->set('vehiculo.modelo', 'Rio')
+            ->set('vehiculo.anio', 2022)
+            ->set('vehiculo.color', 'Blanco');
     }
 
-    public function test_el_select_muestra_no_aplica_y_las_empresas_con_su_porcentaje(): void
+    public function test_el_select_muestra_no_aplica_y_las_empresas_sin_porcentaje(): void
     {
-        Livewire::actingAs($this->admin())->test(Formulario::class)
-            ->call('abrirAlta')
-            ->assertSet('nuevo.empresa_colaboradora_id', '')
+        EmpresaColaboradora::create(['nombre' => 'CFN']);
+
+        Livewire::actingAs($this->admin())->test(RegistroRapido::class)
+            ->call('abrir')
+            ->assertSet('cliente.empresa_colaboradora_id', '')
+            ->assertSee(__('convenios.etiqueta'))->assertDontSee('/ Descuento')
             ->assertSeeHtml('<option value="" wire:key="conv-ninguno">No aplica</option>')
-            ->assertSee('Avianca — 0 %')
-            ->assertSee('Hauwei — 0 %');
+            ->assertSee('Avianca')->assertSee('CFN')->assertDontSee('Avianca —');
     }
 
     public function test_sin_tocar_el_select_el_cliente_queda_en_no_aplica(): void
     {
-        $this->alta('1715550008', 'PRR-1001')->call('guardarAlta')->assertHasNoErrors();
+        $this->alta('1715550008', 'PRR-1001')->call('guardar')->assertHasNoErrors();
 
         $this->assertNull(Cliente::where('numero_documento', '1715550008')->value('empresa_colaboradora_id'));
     }
@@ -69,23 +72,23 @@ class RegistroRapidoConvenioTest extends TestCase
     {
         $avianca = EmpresaColaboradora::where('nombre', 'Avianca')->firstOrFail();
 
-        $this->alta('1715550016', 'PRR-1002')->set('nuevo.empresa_colaboradora_id', (string) $avianca->id)
-            ->call('guardarAlta')->assertHasNoErrors();
+        $this->alta('1715550016', 'PRR-1002')->set('cliente.empresa_colaboradora_id', (string) $avianca->id)
+            ->call('guardar')->assertHasNoErrors();
 
         $this->assertSame($avianca->id, Cliente::where('numero_documento', '1715550016')->value('empresa_colaboradora_id'));
     }
 
     public function test_id_inexistente_o_eliminado_da_error_y_no_guarda_nada(): void
     {
-        $eliminada = EmpresaColaboradora::where('nombre', 'CFN')->firstOrFail();
+        $eliminada = EmpresaColaboradora::create(['nombre' => 'CFN']);
         $eliminada->delete();
         $clientes = Cliente::count();
         $vehiculos = Vehiculo::count();
 
         foreach ([999999, $eliminada->id] as $id) {
-            $this->alta('1715550024', 'PRR-1003')->set('nuevo.empresa_colaboradora_id', (string) $id)
-                ->call('guardarAlta')
-                ->assertHasErrors(['nuevo.empresa_colaboradora_id' => 'exists'])
+            $this->alta('1715550024', 'PRR-1003')->set('cliente.empresa_colaboradora_id', (string) $id)
+                ->call('guardar')
+                ->assertHasErrors(['cliente.empresa_colaboradora_id' => 'exists'])
                 ->assertSee('La empresa colaboradora elegida no existe o fue eliminada.');
         }
 
@@ -97,17 +100,17 @@ class RegistroRapidoConvenioTest extends TestCase
     {
         $ana = Cliente::where('numero_documento', '0912345675')->firstOrFail(); // convenio Avianca
         $convenio = $ana->empresa_colaboradora_id;
-        $otra = EmpresaColaboradora::where('nombre', 'QUIFATEX')->firstOrFail();
+        $otra = EmpresaColaboradora::create(['nombre' => 'QUIFATEX']);
 
         $this->alta('0912345675', 'PRR-1004')
             ->assertSet('clienteExistenteId', $ana->id)
             ->assertSee('Ya existe un cliente con este documento')
-            ->assertSee('Avianca — 0 %')
+            ->assertSee('Avianca')
             ->assertSeeHtml('href="'.route('clientes.index', ['editar' => $ana->id]).'"')
-            ->set('nuevo.empresa_colaboradora_id', (string) $otra->id) // intento de cambiarlo: se ignora
-            ->call('guardarAlta')
+            ->set('cliente.empresa_colaboradora_id', (string) $otra->id) // intento de cambiarlo: se ignora
+            ->call('guardar')
             ->assertHasNoErrors()
-            ->assertSet('cliente_id', $ana->id);
+            ->assertDispatched('cliente-registrado', clienteId: $ana->id);
 
         $this->assertSame($convenio, $ana->fresh()->empresa_colaboradora_id);
         $this->assertSame('Ana Lucía Torres Villacís', $ana->fresh()->nombres);
@@ -120,27 +123,64 @@ class RegistroRapidoConvenioTest extends TestCase
         $ana = Cliente::where('numero_documento', '0912345675')->firstOrFail();
 
         $this->actingAs($this->admin())->get(route('clientes.index', ['editar' => $ana->id]))
-            ->assertOk()->assertSee('Ana Lucía Torres Villacís')->assertSee('Avianca — 0 %');
+            ->assertOk()->assertSee('Ana Lucía Torres Villacís')->assertSee('Avianca');
     }
 
-    public function test_la_ot_creada_aplica_el_porcentaje_del_convenio(): void
+    public function test_la_ot_queda_con_lo_registrado_y_muestra_el_descuento_solo_con_empresa(): void
     {
         $avianca = EmpresaColaboradora::where('nombre', 'Avianca')->firstOrFail();
-        $servicio = Servicio::where('nombre', 'Diagnóstico por escáner')->firstOrFail(); // 20.00
 
-        foreach (['1715550032' => ['PRR-1005', 0], '1001234564' => ['PRR-1006', 10]] as $cedula => [$placa, $porcentaje]) {
-            $avianca->update(['porcentaje_descuento' => $porcentaje]);
+        foreach (['1715550032' => ['PRR-1005', ''], '1001234564' => ['PRR-1006', (string) $avianca->id]] as $cedula => [$placa, $empresa]) {
+            $this->alta((string) $cedula, $placa)->set('cliente.empresa_colaboradora_id', $empresa)
+                ->call('guardar')->assertHasNoErrors()->assertSet('modal', false);
+            $v = Vehiculo::porPlaca($placa);
 
-            $this->alta($cedula, $placa)->set('nuevo.empresa_colaboradora_id', (string) $avianca->id)
-                ->call('guardarAlta')->assertHasNoErrors()
-                ->set('kilometraje_ingreso', 1000)
-                ->call('agregarServicio', $servicio->id)
-                ->call('guardar')->assertHasNoErrors();
-
-            $orden = OrdenTrabajo::where('vehiculo_id', Vehiculo::porPlaca($placa)->id)->firstOrFail();
-            $this->assertSame('20.00', (string) $orden->subtotal);
-            $this->assertSame($porcentaje ? '2.00' : '0.00', (string) $orden->descuento, "Convenio al {$porcentaje} %");
+            $lw = Livewire::actingAs($this->admin())->test(Formulario::class)
+                ->dispatch('cliente-registrado', clienteId: $v->cliente_id, vehiculoId: $v->id)
+                ->assertSet('cliente_id', $v->cliente_id)->assertSet('vehiculo_id', $v->id);
+            $empresa !== '' ? $lw->assertSeeHtml('id="ot-seccion-descuento"')->assertSee('Descuento — Avianca') : $lw->assertDontSeeHtml('id="ot-seccion-descuento"');
         }
+    }
+
+    public function test_otro_vehiculo_de_un_cliente_ya_elegido(): void
+    {
+        $ana = Cliente::where('numero_documento', '0912345675')->firstOrFail();
+
+        Livewire::actingAs($this->admin())->test(RegistroRapido::class)
+            ->call('abrir', $ana->id)->assertSee('Agregar vehículo a '.$ana->nombres)
+            ->set('vehiculo.placa', 'prr1007')->set('vehiculo.marca', 'kia')->set('vehiculo.modelo', 'Rio')->set('vehiculo.anio', '2022')->set('vehiculo.color', 'Blanco')
+            ->call('guardar')->assertHasNoErrors()->assertDispatched('cliente-registrado');
+
+        $this->assertSame($ana->id, Vehiculo::porPlaca('PRR-1007')->cliente_id);
+    }
+
+    public function test_lo_buscado_en_la_ot_precarga_documento_placa_o_nombre(): void
+    {
+        $abrir = fn (string $texto) => Livewire::actingAs($this->admin())->test(RegistroRapido::class)->call('abrir', null, $texto)->assertSet('modal', true);
+
+        $abrir('1715550008')->assertSet('cliente.tipo_documento', 'cedula')->assertSet('cliente.numero_documento', '1715550008');
+        $abrir('1790012345001')->assertSet('cliente.tipo_documento', 'ruc');
+        $abrir('pxx1234')->assertSet('vehiculo.placa', 'PXX-1234');
+        $abrir('Juana Pérez')->assertSet('cliente.nombres', 'Juana Pérez');
+    }
+
+    public function test_marca_nueva_se_crea_una_sola_vez_y_queda_en_el_catalogo(): void
+    {
+        $this->alta('1715550008', 'PRR-1001')->set('vehiculo.marca', 'BYD')->call('guardar')->assertHasNoErrors();
+        $this->alta('1715550016', 'PRR-1002')->set('vehiculo.marca', '  byd ')->call('guardar')->assertHasNoErrors();
+
+        $this->assertSame(['BYD'], Marca::where('nombre', 'like', 'byd')->pluck('nombre')->all());
+        $this->assertTrue(Catalogos::marcas()->contains('BYD'), 'La caché de marcas se invalida.');
+        $this->assertSame(Vehiculo::porPlaca('PRR-1001')->marca_id, Vehiculo::porPlaca('PRR-1002')->marca_id);
+    }
+
+    public function test_la_placa_se_valida_al_salir_del_campo(): void
+    {
+        Livewire::actingAs($this->admin())->test(RegistroRapido::class)->call('abrir')
+            ->set('vehiculo.placa', 'pba4521')->assertHasErrors('vehiculo.placa')->assertSee(__('vehiculos.errores.placa_repetida'))
+            ->assertSet('vehiculo.placa', 'PBA-4521')
+            ->set('vehiculo.placa', 'abc12345')->assertHasErrors('vehiculo.placa')
+            ->set('vehiculo.placa', 'ab123c')->assertHasNoErrors('vehiculo.placa');
     }
 
     public function test_el_select_no_suma_consultas_al_render(): void
@@ -153,11 +193,11 @@ class RegistroRapidoConvenioTest extends TestCase
             return collect($sql)->filter(fn ($s) => str_contains($s, 'from "empresas_colaboradoras"'))->count();
         };
 
-        $lw = Livewire::actingAs($this->admin())->test(Formulario::class);
+        $lw = Livewire::actingAs($this->admin())->test(RegistroRapido::class);
 
         // Caché caliente: abrir el modal (render con el select) no consulta empresas colaboradoras.
         $sql = [];
-        $lw->call('abrirAlta');
+        $lw->call('abrir');
         $this->assertSame(0, $deEmpresas(), implode("\n", $sql));
 
         // Caché fría: una sola consulta (la reconstrucción del catálogo), no una por opción ni por render.
@@ -165,7 +205,7 @@ class RegistroRapidoConvenioTest extends TestCase
         Once::flush();
         $this->app->forgetScopedInstances();
         $sql = [];
-        $lw->set('nuevo.color', 'Rojo')->set('nuevo.anio', 2020);
+        $lw->set('vehiculo.color', 'Rojo')->set('vehiculo.anio', 2020);
         $this->assertSame(1, $deEmpresas(), implode("\n", $sql));
     }
 }

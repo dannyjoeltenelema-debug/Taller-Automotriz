@@ -48,7 +48,8 @@ class HumoAccionesLivewireTest extends TestCase
         $this->seed();
         $this->withoutMiddleware(ThrottleRequests::class);
         $this->admin = User::where('cedula', '1710000009')->firstOrFail();  // con empleado vinculado
-        $this->super = User::where('cedula', '1729057412')->firstOrFail();  // sin empleado vinculado
+        $this->super = User::where('cedula', '1729057412')->firstOrFail();
+        $this->super->empleado->update(['user_id' => null]); // caso borde: superadmin sin empleado vinculado
     }
 
     /**
@@ -64,16 +65,16 @@ class HumoAccionesLivewireTest extends TestCase
         $vehiculo = fn () => Vehiculo::value('id');
         $convenio = fn () => EmpresaColaboradora::value('id');
         $eliminado = function () {
-            $e = EmpresaColaboradora::where('nombre', 'CFN')->firstOrFail();
+            $e = EmpresaColaboradora::create(['nombre' => 'CFN']);
             $e->delete();
 
             return $e->id;
         };
-        $tecnicoOtraSede = fn () => Empleado::where('cargo', 'tecnico')->where('sede_id', 2)->value('id');
+        $tecnicoOtraSede = fn () => Empleado::where('cargo', 'tecnico')->value('id');
         $asesor = fn () => Empleado::where('cargo', 'asesor')->value('id');
         $servicio = fn () => Servicio::where('activo', true)->value('id');
         $cita = fn () => Cita::value('id');
-        $checklist = fn () => ChecklistItem::value('id');
+        $checklist = fn () => ChecklistItem::firstOrCreate(['nombre' => 'Luces'])->id;
         $X = 999999; // id inexistente
 
         return [
@@ -82,10 +83,10 @@ class HumoAccionesLivewireTest extends TestCase
                 ['call', 'cambiarEstado', $ot, 'en_proceso'], ['call', 'cambiarEstado', $X, 'en_proceso'],
                 ['call', 'confirmarEntrega'], ['call', 'cancelarEntrega'], ['call', 'gotoPage', 2],
             ]],
-            'ordenes.formulario (superadmin sin empleado, otra sede)' => [Livewire\Ordenes\Formulario::class, [], $this->super, [
+            'ordenes.formulario (superadmin sin empleado)' => [Livewire\Ordenes\Formulario::class, [], $this->super, [
                 ['set', 'buscarCliente', 'PBA'], ['call', 'seleccionarCliente', $cliente], ['call', 'seleccionarCliente', $X],
                 ['set', 'kilometraje_ingreso', '45000'], ['call', 'recalcularProximo', true],
-                ['set', 'sede_id', 2], ['set', 'tecnico_id', $tecnicoOtraSede],
+                ['set', 'tecnico_id', $tecnicoOtraSede], ['call', 'crearItemChecklist', 'Antena'], ['call', 'crearItemChecklist', '<b>'],
                 ['call', 'agregarServicio', $servicio], ['call', 'agregarServicio', $X], ['call', 'agregarLibre'],
                 ['set', 'items.1.descripcion', 'Lavado'], ['call', 'quitarItem', 1],
                 ['set', 'observaciones_recepcion', "Ruido al frenar\n- Antena doblada"],
@@ -94,12 +95,17 @@ class HumoAccionesLivewireTest extends TestCase
                 ['set', 'asesor_id', $asesor], ['set', 'estado_cobro', 'pagado'], ['set', 'forma_cobro', 'cheque'],
                 ['call', 'guardar', '0.00'],                           // forma de cobro inválida: error en el campo, no 500
                 ['set', 'forma_cobro', 'efectivo'], ['set', 'incluye_iva', false],
-                ['call', 'abrirAlta'], ['set', 'nuevo.empresa_colaboradora_id', $convenio], ['set', 'modalAlta', false],
-                ['call', 'abrirAlta', true], ['set', 'modalAlta', false], ['call', 'quitarCliente'], ['call', 'seleccionarCliente', $cliente],
+                ['set', 'descuento_tipo', 'porcentaje'], ['set', 'descuento_porcentaje', 'abc'], ['call', 'guardar'], // error en el campo, no 500
+                ['set', 'descuento_tipo', 'rol'], ['call', 'quitarCliente'], ['call', 'clienteRegistrado', $X, $X], ['call', 'seleccionarCliente', $cliente],
                 ['call', 'guardar'],
             ]],
+            'ordenes.registro-rapido' => [Livewire\Ordenes\RegistroRapido::class, [], $this->admin, [
+                ['call', 'abrir', null, '1712345678'], ['call', 'guardar'], ['set', 'cliente.tipo_documento', 'inventado'], ['call', 'guardar'],
+                ['set', 'cliente', []], ['set', 'vehiculo', ['placa' => ['x']]], ['call', 'guardar'],       // payload manipulado: error, no 500
+                ['call', 'abrir', $X], ['call', 'abrir', $cliente], ['set', 'vehiculo.placa', 'pba4521'], ['set', 'vehiculo.marca', 'Kia'], ['call', 'guardar'], ['set', 'modal', false],
+            ]],
             'ordenes.formulario (editar)' => [Livewire\Ordenes\Formulario::class, ['orden' => fn () => OrdenTrabajo::first()], $this->admin, [
-                ['set', 'diagnostico', 'Revisión'], ['call', 'agregarLibre'], ['set', 'items.0.descripcion', 'Mano de obra'], ['call', 'guardar'],
+                ['set', 'observaciones_recepcion', 'Revisión'], ['call', 'agregarLibre'], ['set', 'items.0.descripcion', 'Mano de obra'], ['call', 'guardar'],
             ]],
             'vehiculos.listado' => [Livewire\Vehiculos\Listado::class, [], $this->admin, [['set', 'buscar', 'PBA'], ['set', 'buscar', '']]],
             'vehiculos.formulario' => [Livewire\Vehiculos\Formulario::class, [], $this->admin, [
@@ -107,7 +113,7 @@ class HumoAccionesLivewireTest extends TestCase
                 ['set', 'marca', 'Toyota'], ['set', 'modelo', 'Yaris'], ['set', 'anio', '2021'], ['set', 'color', 'Rojo'], ['call', 'guardar'],
             ]],
             'vehiculos.formulario (editar)' => [Livewire\Vehiculos\Formulario::class, ['vehiculo' => fn () => Vehiculo::first()], $this->admin, [
-                ['set', 'color', 'Plata'], ['call', 'guardar'],
+                ['set', 'color', 'Plata'], ['set', 'placa', 'PBA-4521'], ['call', 'eliminarFoto', $X], ['call', 'guardar'],
             ]],
             'vehiculos.ficha' => [Livewire\Vehiculos\Ficha::class, ['vehiculo' => fn () => Vehiculo::first()], $this->admin, [['call', '$refresh']]],
             'clientes.listado' => [Livewire\Clientes\Listado::class, [], $this->admin, [
@@ -115,7 +121,7 @@ class HumoAccionesLivewireTest extends TestCase
                 ['set', 'empresa_colaboradora_id', $convenio], ['call', 'guardar'], ['call', 'editar', $X],
             ]],
             'convenios.listado (eliminado y desconocido)' => [Livewire\Convenios\Listado::class, [], $this->admin, [
-                ['call', 'nuevo'], ['set', 'nombre', 'Convenio humo'], ['set', 'porcentaje_descuento', '5'], ['call', 'guardar'],
+                ['call', 'nuevo'], ['set', 'nombre', 'Convenio humo'], ['set', 'contacto', 'Ana'], ['call', 'guardar'],
                 ['call', 'editar', $convenio], ['call', 'guardar'], ['call', 'editar', $X], ['call', 'editar', $eliminado],
                 ['call', 'confirmarEliminar', $X], ['call', 'eliminar'],
             ]],
@@ -124,20 +130,20 @@ class HumoAccionesLivewireTest extends TestCase
                 ['call', 'confirmar', $cita], ['call', 'cancelar', $X], ['call', 'confirmar', $X], ['call', 'convertir', $X],
             ]],
             'empleados.listado' => [Livewire\Empleados\Listado::class, [], $this->admin, [
-                ['set', 'filtroCargo', 'tecnico'], ['call', 'nuevo'], ['set', 'modal', false], ['call', 'editar', $asesor], ['call', 'editar', $X],
+                ['set', 'filtroCargo', 'tecnico'], ['set', 'filtroRol', 'sin_acceso'], ['set', 'filtroRol', 'asesor'], ['set', 'filtroEstado', 'activos'], ['set', 'buscar', '17'],
+                ['call', 'nuevo'], ['call', 'guardar'], ['set', 'modal', false], ['call', 'editar', $asesor], ['call', 'guardar'], ['call', 'editar', $X],
+                ['call', 'alternarActivo', $asesor], ['call', 'alternarActivo', $X], ['call', 'alternarActivo', fn () => $this->admin->empleado->id],
             ]],
             'catalogos' => [Livewire\Configuracion\Catalogos::class, [], $this->admin, [
                 ['call', 'editarServicio', $servicio], ['call', 'editarServicio', $X], ['call', 'toggleServicio', $X],
                 ['set', 'tab', 'checklist'], ['call', 'toggleChecklist', $checklist], ['call', 'toggleChecklist', $X], ['call', 'moverChecklist', $checklist, 1],
-                ['set', 'tab', 'marcas'], ['set', 'm_marca', 'Kia'], ['set', 'm_modelo', 'Picanto Humo'], ['call', 'agregarModelo'],
+                ['call', 'renombrarChecklist', $checklist], ['set', 'c_renombrar', 'Luces altas'], ['call', 'guardarNombreChecklist'], ['call', 'renombrarChecklist', $X],
+                ['call', 'eliminarChecklist', $checklist], ['call', 'eliminarChecklist', $X], ['set', 'tab', 'otra'],
+                ['call', 'nuevoServicio'], ['call', 'guardarServicio'], ['call', 'eliminarServicio', $servicio], ['call', 'eliminarServicio', $X],
             ]],
             'datos-empresa' => [Livewire\Configuracion\DatosEmpresa::class, [], $this->super, [['set', 'form.telefono', '022111222'], ['call', 'guardar']]],
             'sistema.auditoria' => [Livewire\Sistema\Auditoria::class, [], $this->super, [
                 ['set', 'accion', 'login'], ['set', 'buscar', 'x'], ['call', 'verDetalle', $X], ['call', 'limpiarFiltros'],
-            ]],
-            'sistema.usuarios' => [Livewire\Sistema\Usuarios::class, [], $this->super, [
-                ['set', 'buscar', 'Mar'], ['call', 'nuevo'], ['set', 'modal', false], ['call', 'editar', fn () => $this->admin->id], ['call', 'editar', $X],
-                ['call', 'pedirConfirmacion', $X, 'bloquear'], ['call', 'confirmar'], ['call', 'cancelarConfirmacion'],
             ]],
             'sistema.sesiones' => [Livewire\Sistema\Sesiones::class, [], $this->super, [['call', 'confirmarCierre', 'no-existe'], ['call', 'cerrar']]],
             'sistema.eliminados' => [Livewire\Sistema\Eliminados::class, [], $this->super, [['call', 'confirmarRestaurar', $X], ['call', 'restaurar']]],
@@ -210,7 +216,7 @@ class HumoAccionesLivewireTest extends TestCase
             $url = '/'.ltrim(preg_replace_callback('/\{(\w+)\??\}/', fn ($m) => $params[$m[1]], $ruta->uri()), '/');
             $mw = $ruta->gatherMiddleware();
             $publica = ! in_array('auth', $mw, true);
-            $soloSuper = in_array('role:superadmin', $mw, true); // aunque el grupo también diga superadmin|admin
+            $soloSuper = in_array('role:superadmin', $mw, true);
 
             // Snapshot con el perfil dueño de la pantalla.
             $this->app['auth']->forgetGuards();

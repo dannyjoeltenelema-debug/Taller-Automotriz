@@ -5,12 +5,16 @@ namespace Tests\Feature;
 use App\Models\OrdenTrabajo;
 use App\Models\User;
 use App\Models\Vehiculo;
+use App\Models\VehiculoFoto;
+use App\Services\FotosVehiculo;
 use Illuminate\Auth\Middleware\Authenticate;
 use Illuminate\Auth\Middleware\RedirectIfAuthenticated;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Routing\Middleware\ThrottleRequests;
 use Illuminate\Routing\Route as Ruta;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Storage;
 use Spatie\Permission\Middleware\RoleMiddleware;
 use Tests\TestCase;
 
@@ -20,8 +24,8 @@ use Tests\TestCase;
  *
  * Tabla esperada (derivada del middleware de cada ruta):
  *  - Portal público: 200 para todos.
- *  - Panel: invitado → redirect a /login; sin rol → 403; admin y superadmin → 200 (o 302 si la ruta
- *    es un redirect), salvo lo exclusivo de superadmin (Datos del taller, Sistema) → 403 para admin.
+ *  - Panel: invitado → redirect a /login; sin rol → 403; superadmin → 200 (o 301/302 si la ruta es un redirect);
+ *    administrador → 403 en Sistema; asesor → 403 en Administración y Sistema.
  *  - Pantallas solo de invitado (login, recuperar contraseña): invitado 200; con sesión → redirect.
  * Cualquier 500, o un 403/404 fuera de esta tabla, es un fallo.
  */
@@ -40,12 +44,16 @@ class HumoRutasTest extends TestCase
         $perfiles = [
             'invitado' => null,
             'sin_rol' => User::factory()->create(),
-            'admin' => User::where('cedula', '1710000009')->first(),
+            'administrador' => User::where('cedula', '1710000009')->first(),
+            'asesor' => User::where('cedula', '1712345675')->first(),
             'superadmin' => User::where('cedula', '1729057412')->first(),
         ];
+        $foto = $this->fotoDePrueba();
         $params = [
+            'foto' => $foto->id,
+            'tamano' => 'miniatura',
             'orden' => OrdenTrabajo::firstOrFail()->id,
-            'vehiculo' => Vehiculo::firstOrFail()->id,
+            'vehiculo' => $foto->vehiculo_id,
             'token' => Vehiculo::firstOrFail()->qr_token,
         ];
 
@@ -75,6 +83,15 @@ class HumoRutasTest extends TestCase
 
         $this->assertGreaterThan(100, $revisadas);
         $this->assertSame([], $fallos, "Respuestas inesperadas:\n".implode("\n", $fallos));
+    }
+
+    private function fotoDePrueba(): VehiculoFoto
+    {
+        Storage::fake(config('taller.fotos.disco'));
+        $vehiculo = Vehiculo::firstOrFail();
+        app(FotosVehiculo::class)->guardar($vehiculo, [UploadedFile::fake()->image('foto.jpg', 40, 30)], null);
+
+        return $vehiculo->fotos()->firstOrFail();
     }
 
     private function omitir(string $uri): bool
@@ -128,8 +145,15 @@ class HumoRutasTest extends TestCase
             }
         }
 
+        // Permisos (Spatie): lo que el rol del usuario no tiene da 403.
+        foreach ($mw as $m) {
+            if (str_starts_with($m, 'permission:') && ! $user->can(substr($m, strlen('permission:')))) {
+                return 403;
+            }
+        }
+
         if ($esRedirect) {
-            return 302;
+            return $ruta->uri() === 'panel/sistema/usuarios' ? 301 : 302;
         }
 
         return 200;

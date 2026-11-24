@@ -234,7 +234,7 @@ class RegistroErroresTest extends TestCase
     public function test_paginas_de_error_con_la_paleta_y_enlace_para_volver(): void
     {
         $this->get('/no-existe-esta-pagina')->assertNotFound()->assertSee('Página no encontrada')->assertSee('wire:navigate', false)->assertSee('Volver al inicio');
-        $this->actingAs($this->admin)->get('/panel/sistema/errores')->assertForbidden()->assertSee('Acceso no permitido')->assertSee('Volver al panel');
+        $this->actingAs($this->admin)->get('/panel/sistema/errores')->assertForbidden()->assertSee('Acceso no permitido')->assertSee('Volver al inicio');
         $this->assertSame(1, RegistroError::where('tipo', 'http_403')->count());
         $this->assertNotNull(OrdenTrabajo::first());
     }

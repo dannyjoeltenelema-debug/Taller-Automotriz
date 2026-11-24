@@ -26,6 +26,14 @@ class FormularioOtChecklistTest extends TestCase
         $this->seed();
     }
 
+    /** El catálogo se siembra vacío: lo construyen los usuarios. */
+    private function catalogo(string ...$nombres): void
+    {
+        foreach ($nombres ?: ['Luces', 'Llanta de emergencia'] as $i => $n) {
+            ChecklistItem::create(['nombre' => $n, 'orden' => $i + 1]);
+        }
+    }
+
     private function admin(): User
     {
         return User::where('cedula', '1710000009')->firstOrFail();
@@ -55,28 +63,59 @@ class FormularioOtChecklistTest extends TestCase
         return $lista;
     }
 
-    public function test_nueva_ot_trae_el_catalogo_sin_marcar_y_sin_campo_de_nota(): void
+    public function test_nueva_ot_empieza_vacia_y_luego_trae_el_catalogo_sin_marcar(): void
     {
-        $lw = Livewire::actingAs($this->admin())->test(Formulario::class);
+        Livewire::actingAs($this->admin())->test(Formulario::class)->assertSet('checklist', []);
 
-        $this->assertSame(Catalogos::checklist()->pluck('nombre')->all(), array_column($lw->get('checklist'), 'nombre'));
-        $this->assertSame([false], array_values(array_unique(array_column($lw->get('checklist'), 'ok'))));
+        $this->catalogo();
+        $lw = Livewire::actingAs($this->admin())->test(Formulario::class);
+        $this->assertSame(['Luces', 'Llanta de emergencia'], array_column($lw->get('checklist'), 'nombre'));
+        $this->assertSame([false, false], array_column($lw->get('checklist'), 'ok'));
 
         $html = $this->actingAs($this->admin())->get('/panel/ordenes/nueva')->assertOk()->getContent();
-        $this->assertStringNotContainsString('wire:model="checklist.', $html, 'El checklist vive en Alpine y ya no edita notas por ítem.');
-        $this->assertStringNotContainsString('<th>Nota</th>', $html);
-        $this->assertStringContainsString(__('ordenes.recepcion.agregar_item'), $html);
+        $this->assertStringNotContainsString('wire:model="checklist.', $html, 'El checklist vive en Alpine.');
+        $this->assertStringContainsString('@keydown.enter.prevent="agregar()"', $html, 'Enter agrega el ítem sin enviar el formulario.');
         $this->assertStringContainsString(e(__('ordenes.recepcion.observaciones_placeholder')), $html);
     }
 
-    public function test_guarda_items_marcados_propios_y_observaciones_sin_tocar_el_catalogo(): void
+    public function test_agregar_un_item_lo_guarda_en_el_catalogo_normalizado_y_sin_duplicar(): void
     {
-        $catalogoAntes = ChecklistItem::orderBy('id')->get(['id', 'nombre', 'activo', 'orden'])->toArray();
-        $primero = Catalogos::checklist()->first()->nombre;
-        $obs = "Cliente reporta ruido al frenar.\n- {$primero}\n- Antena doblada";
+        $lw = Livewire::actingAs($this->admin())->test(Formulario::class);
+
+        $lw->call('crearItemChecklist', '  llanta   de emergencia ')->assertReturned(['nombre' => 'Llanta de emergencia', 'error' => null]);
+        // Ya existe (sin distinguir mayúsculas ni espacios): se usa el existente.
+        $lw->call('crearItemChecklist', 'LLANTA  DE EMERGENCIA')->assertReturned(['nombre' => 'Llanta de emergencia', 'error' => null]);
+        $this->assertSame(['Llanta de emergencia'], ChecklistItem::pluck('nombre')->all());
+
+        // Aparece en la siguiente orden.
+        $this->assertSame(['Llanta de emergencia'], array_column(Livewire::actingAs($this->admin())->test(Formulario::class)->get('checklist'), 'nombre'));
+    }
+
+    public function test_agregar_un_item_invalido_devuelve_el_error_y_no_lo_guarda(): void
+    {
+        $lw = Livewire::actingAs($this->admin())->test(Formulario::class);
+        foreach (['   ' => 'error_vacio', '<b>x</b>' => 'error_html'] as $nombre => $clave) {
+            $lw->call('crearItemChecklist', $nombre)->assertReturned(['nombre' => null, 'error' => __('ordenes.recepcion.'.$clave)]);
+        }
+        $this->assertSame(0, ChecklistItem::count());
+    }
+
+    /** La lógica de marcar/anotar vive en el navegador: se vigila que el ítem nuevo use la misma línea "- Nombre". */
+    public function test_el_item_nuevo_se_anota_con_el_mismo_formato_que_uno_existente(): void
+    {
+        $js = file_get_contents(resource_path('js/app.js'));
+        $this->assertStringContainsString("return '- ' + it.nombre", $js);
+        $this->assertStringContainsString('this.marcar(this.buscar(nombre), true)', $js, 'El ítem nuevo pasa por el mismo marcar() que los demás.');
+        $this->assertSame(1, substr_count($js, 'ok ? this.anotar(this.linea(it)) : this.desanotar(this.linea(it))'));
+    }
+
+    public function test_guarda_items_marcados_y_observaciones(): void
+    {
+        $this->catalogo('Luces', 'Antena');
+        $obs = "Cliente reporta ruido al frenar.\n- Luces";
 
         $this->nuevaOt()
-            ->set('checklist', $this->checklistCon([0], ['  Antena   doblada ']))
+            ->set('checklist', $this->checklistCon([0], []))
             ->set('observaciones_recepcion', $obs)
             ->call('guardar')
             ->assertHasNoErrors()
@@ -84,14 +123,7 @@ class FormularioOtChecklistTest extends TestCase
 
         $ot = OrdenTrabajo::latest('id')->firstOrFail();
         $this->assertSame($obs, $ot->observaciones_recepcion);
-        $this->assertTrue($ot->checklist[0]['ok']);
-        $this->assertFalse($ot->checklist[1]['ok']);
-        $propio = collect($ot->checklist)->firstWhere('manual', true);
-        ksort($propio); // el tipo JSON de MySQL reordena las claves
-        $this->assertSame(['manual' => true, 'nombre' => 'Antena doblada', 'nota' => '', 'ok' => true], $propio);
-
-        $this->assertSame($catalogoAntes, ChecklistItem::orderBy('id')->get(['id', 'nombre', 'activo', 'orden'])->toArray(),
-            'Los ítems propios de una OT no van al catálogo.');
+        $this->assertSame([true, false], array_column($ot->checklist, 'ok'));
     }
 
     public static function itemsInvalidos(): array
@@ -117,9 +149,9 @@ class FormularioOtChecklistTest extends TestCase
         $this->assertSame(0, OrdenTrabajo::where('kilometraje_ingreso', 50000)->count());
     }
 
-    public function test_mas_items_propios_que_el_maximo_da_error(): void
+    public function test_mas_items_que_el_maximo_da_error(): void
     {
-        config(['taller.ordenes.checklist.manuales_max' => 2]);
+        config(['taller.ordenes.checklist.items_max' => 2]);
 
         $this->nuevaOt()
             ->set('checklist', $this->checklistCon([], ['Uno', 'Dos', 'Tres']))
@@ -146,14 +178,15 @@ class FormularioOtChecklistTest extends TestCase
 
     public function test_ot_antigua_conserva_y_muestra_sus_notas_por_item(): void
     {
+        $nota = 'Rayón leve puerta posterior derecha';
         $ot = OrdenTrabajo::firstOrFail();
-        $nota = collect($ot->checklist)->pluck('nota')->filter()->first();
-        $this->assertNotEmpty($nota, 'Los datos de demo traen una nota por ítem.');
+        $ot->update(['checklist' => [['nombre' => 'Luces', 'ok' => true, 'nota' => ''], ['nombre' => 'Golpes', 'ok' => false, 'nota' => $nota]]]);
+        $ot = $ot->fresh();
 
         // Detalle (editar): la nota llega al checklist de solo lectura y sobrevive al guardar.
         $lw = Livewire::actingAs($this->admin())->test(Formulario::class, ['orden' => $ot])
             ->assertSet('checklist.1.nota', $nota)
-            ->set('diagnostico', 'Revisión general')
+            ->set('observaciones_recepcion', 'Revisión general')
             ->call('guardar')
             ->assertHasNoErrors();
         $this->assertSame($nota, collect($ot->fresh()->checklist)->pluck('nota')->filter()->first());
@@ -162,7 +195,7 @@ class FormularioOtChecklistTest extends TestCase
         $this->assertStringContainsString(e(__('ordenes.recepcion.nota')), $html, 'El detalle tiene dónde mostrar la nota.');
 
         // PDF: la vista sigue imprimiendo la nota.
-        $ot = $ot->fresh(['vehiculo.modelo.marca', 'cliente.empresaColaboradora', 'asesor', 'tecnico', 'sede', 'items']);
+        $ot = $ot->fresh(['vehiculo.marca', 'cliente.empresaColaboradora', 'asesor', 'tecnico', 'sede', 'items']);
         $pdf = view('pdf.orden', ['orden' => $ot, 'empresa' => Empresa::actual(), 'qr' => ''])->render();
         $this->assertStringContainsString(e($nota), $pdf);
     }

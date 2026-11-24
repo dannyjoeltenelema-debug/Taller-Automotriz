@@ -4,8 +4,11 @@ namespace Tests\Feature;
 
 use App\Livewire\Ordenes\Formulario;
 use App\Livewire\Ordenes\Listado;
+use App\Livewire\Ordenes\RegistroRapido;
+use App\Models\Empresa;
 use App\Models\EmpresaColaboradora;
 use App\Models\OrdenTrabajo;
+use App\Models\Sede;
 use App\Models\Servicio;
 use App\Models\User;
 use App\Models\Vehiculo;
@@ -62,27 +65,33 @@ class TallerOrdenesTest extends TestCase
         $this->assertSame($this->admin()->empleado->id, $ultimo->empleado_id);
     }
 
-    public function test_crea_ot_con_alta_rapida_y_descuento_por_convenio(): void
+    public function test_crea_ot_con_registro_rapido_y_descuento_por_orden(): void
     {
-        // Las empresas reales nacen en 0 %: el test le asigna su porcentaje como lo haría el admin.
-        $convenio = EmpresaColaboradora::where('nombre', 'Avianca')->firstOrFail();
-        $convenio->update(['porcentaje_descuento' => 10]);
-        $aceite = Servicio::where('nombre', 'Cambio de aceite y filtro')->first(); // 35.00
+        $empresa = EmpresaColaboradora::where('nombre', 'Avianca')->firstOrFail();
+        $aceite = Servicio::where('nombre', 'Cambio de aceite de motor')->firstOrFail();
+        $aceite->update(['precio_referencial' => 35]);
+
+        Livewire::actingAs($this->admin())->test(RegistroRapido::class)
+            ->call('abrir')
+            ->set('cliente.nombres', 'Pedro Paredes')
+            ->set('cliente.tipo_documento', 'cedula')
+            ->set('cliente.numero_documento', '1001234564')
+            ->set('cliente.telefono', '0991112222')
+            ->set('cliente.empresa_colaboradora_id', (string) $empresa->id)
+            ->set('vehiculo.placa', 'pdx 0101')
+            ->set('vehiculo.marca', 'Chevrolet')
+            ->set('vehiculo.modelo', 'Onix')
+            ->set('vehiculo.anio', '2023')
+            ->set('vehiculo.color', 'Negro')
+            ->call('guardar')
+            ->assertHasNoErrors();
+
+        $v = Vehiculo::porPlaca('PDX-0101');
+        $this->assertNotNull($v->qr_token);
+        $this->assertNull($v->intervalo_mantenimiento_km, 'Usa el de config/taller.php.');
 
         Livewire::actingAs($this->admin())->test(Formulario::class)
-            ->call('abrirAlta')
-            ->set('nuevo.nombres', 'Pedro Paredes')
-            ->set('nuevo.tipo_documento', 'cedula')
-            ->set('nuevo.numero_documento', '1001234564')
-            ->set('nuevo.telefono', '0991112222')
-            ->set('nuevo.empresa_colaboradora_id', $convenio->id)
-            ->set('nuevo.placa', 'pdx 0101')
-            ->set('nuevo.marca', 'Chevrolet')
-            ->set('nuevo.modelo', 'Onix')
-            ->set('nuevo.anio', 2023)
-            ->set('nuevo.color', 'Negro')
-            ->call('guardarAlta')
-            ->assertHasNoErrors()
+            ->call('clienteRegistrado', $v->cliente_id, $v->id)
             ->set('kilometraje_ingreso', 15000)
             ->assertSet('proximo_kilometraje', 20000)
             ->call('agregarServicio', $aceite->id)
@@ -90,12 +99,11 @@ class TallerOrdenesTest extends TestCase
             ->set('items.1.descripcion', 'Filtro de aire')
             ->set('items.1.cantidad', '2')
             ->set('items.1.precio_unitario', '7.335')
+            ->set('descuento_tipo', 'porcentaje')->set('descuento_porcentaje', '10')
             ->call('guardar')
             ->assertHasNoErrors()
             ->assertRedirect();
 
-        $v = Vehiculo::porPlaca('PDX-0101');
-        $this->assertNotNull($v->qr_token);
         $orden = OrdenTrabajo::where('vehiculo_id', $v->id)->firstOrFail();
 
         // 35.00 + 2 × 7.34 = 49.68 ; desc 10% = 4.97 ; base 44.71 ; IVA 15% = 6.71 ; total 51.42
@@ -109,12 +117,46 @@ class TallerOrdenesTest extends TestCase
 
     public function test_cedula_invalida_es_rechazada(): void
     {
+        Livewire::actingAs($this->admin())->test(RegistroRapido::class)
+            ->call('abrir')
+            ->set('cliente.tipo_documento', 'cedula')
+            ->set('cliente.numero_documento', '1712345678')
+            ->call('guardar')
+            ->assertHasErrors(['cliente.numero_documento']);
+    }
+
+    public function test_sede_y_fecha_las_pone_el_sistema(): void
+    {
+        $this->travelTo(now()->setTime(10, 25, 0));
+        $v = Vehiculo::firstOrFail();
+
+        // Una sola sede: texto, no selector.
+        $html = $this->actingAs($this->admin())->get(route('ordenes.create'))->assertOk()->getContent();
+        $this->assertStringContainsString('Sede: Matriz — Av. 10 de Agosto N45-120 y Río Palora, Quito', $html);
+        $this->assertStringNotContainsString('wire:model="sede_id"', $html);
+
         Livewire::actingAs($this->admin())->test(Formulario::class)
-            ->call('abrirAlta')
-            ->set('nuevo.tipo_documento', 'cedula')
-            ->set('nuevo.numero_documento', '1712345678')
-            ->call('guardarAlta')
-            ->assertHasErrors(['nuevo.numero_documento']);
+            ->call('seleccionarCliente', $v->cliente_id, $v->id)->set('kilometraje_ingreso', 1)->call('guardar')->assertHasNoErrors();
+        $orden = OrdenTrabajo::latest('id')->firstOrFail();
+        $this->assertSame(now()->format('Y-m-d H:i'), $orden->fecha_ingreso->format('Y-m-d H:i'));
+        $this->assertSame($this->admin()->empleado->sede_id, $orden->sede_id);
+
+        // Editar no cambia la fecha de ingreso.
+        $this->travel(3)->hours();
+        Livewire::actingAs($this->admin())->test(Formulario::class, ['orden' => $orden])->set('observaciones_recepcion', 'x')->call('guardar')->assertHasNoErrors();
+        $this->assertTrue($orden->fecha_ingreso->equalTo($orden->fresh()->fecha_ingreso));
+    }
+
+    public function test_con_varias_sedes_aparece_el_selector_con_la_del_usuario(): void
+    {
+        $otra = Sede::create(['empresa_id' => Empresa::value('id'), 'nombre' => 'Norte', 'codigo' => 'NOR', 'activa' => true]);
+        $this->admin()->empleado->update(['sede_id' => $otra->id]);
+
+        Livewire::actingAs($this->admin())->test(Formulario::class)->assertSet('sede_id', $otra->id)->assertSeeHtml('wire:model="sede_id"');
+
+        // Sin empleado: la principal.
+        $this->admin()->empleado->update(['user_id' => null]);
+        Livewire::actingAs($this->admin())->test(Formulario::class)->assertSet('sede_id', Sede::where('es_principal', true)->value('id'));
     }
 
     public function test_pdf_y_etiqueta_qr(): void

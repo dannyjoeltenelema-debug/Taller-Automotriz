@@ -104,6 +104,7 @@ final class ReglasCliente
             'nombres.regex' => __('clientes.errores.'.($tipo === 'ruc' ? 'razon_social' : 'nombres')),
             'telefono.regex' => __('clientes.errores.telefono'),
             'email.email' => __('clientes.errores.correo'),
+            'empresa_colaboradora_id.exists' => __('clientes.errores.empresa'),
         ], $prefijo);
     }
 

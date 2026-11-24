@@ -245,6 +245,7 @@ document.addEventListener('alpine:init', () => {
             if (valor === this.datos.tipo_documento) return
             this.datos.tipo_documento = valor
             this.datos.numero_documento = ''
+            this.$root.querySelector('[data-foco]').value = '' // lo tecleado que aún no llegó a $wire
         },
         get filtroDocumento() {
             return this.tipo === 'pasaporte' ? 'alfanumerico' : 'digitos'

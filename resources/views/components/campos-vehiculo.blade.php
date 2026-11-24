@@ -6,7 +6,7 @@
 @php($p = $prefijo === '' ? '' : $prefijo.'.')
 <div class="grid {{ $columnas }} gap-3">
     <x-campo label="Placa" :req="true" :error="$p.'placa'">
-        <input class="inp placa uppercase" wire:model.blur="{{ $p }}placa" x-data x-filtro="'placa'" maxlength="8" placeholder="ABC-1234" autocomplete="off" autocapitalize="characters" spellcheck="false">
+        <input class="inp placa uppercase" wire:model.live.blur="{{ $p }}placa" x-data x-filtro="'placa'" maxlength="8" placeholder="ABC-1234" autocomplete="off" autocapitalize="characters" spellcheck="false">
     </x-campo>
     <x-campo label="Marca" :req="true" :error="$p.'marca'">
         <x-combobox-marca :model="$p.'marca'" :marcas="$marcas" />
