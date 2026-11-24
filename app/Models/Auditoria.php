@@ -40,7 +40,7 @@ class Auditoria extends Model
         Servicio::class => 'Catálogos: servicios',
         ChecklistItem::class => 'Catálogos: checklist',
         Marca::class => 'Catálogos: marcas',
-        Modelo::class => 'Catálogos: modelos',
+        VehiculoFoto::class => 'Vehículos: fotos',
         Sede::class => 'Sedes',
         Empresa::class => 'Datos del taller',
         User::class => 'Usuarios',

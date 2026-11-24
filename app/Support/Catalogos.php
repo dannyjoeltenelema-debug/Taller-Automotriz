@@ -8,7 +8,6 @@ use App\Models\Empleado;
 use App\Models\Empresa;
 use App\Models\EmpresaColaboradora;
 use App\Models\Marca;
-use App\Models\Modelo;
 use App\Models\Sede;
 use App\Models\Servicio;
 use Illuminate\Database\Eloquent\Model;
@@ -17,7 +16,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Catálogos casi estáticos (empresa, servicios, sedes, convenios, marcas/modelos,
+ * Catálogos casi estáticos (empresa, servicios, sedes, convenios, marcas,
  * checklist y técnicos) en UNA sola clave de caché.
  *
  * - Una sola lectura de caché por request, sea cual sea el driver (con CACHE_STORE=database
@@ -30,7 +29,7 @@ use Illuminate\Support\Facades\DB;
  */
 class Catalogos
 {
-    public const CLAVE = 'taller:catalogos:v2'; // v2: convenios sin "activo" (soft delete)
+    public const CLAVE = 'taller:catalogos:v3'; // v3: sin modelos, servicios por categoría, sede principal
 
     private ?array $datos = null;
 
@@ -43,13 +42,13 @@ class Catalogos
         return $a ? (new Empresa)->newFromBuilder($a) : null;
     }
 
-    /** Servicios activos, por nombre. */
+    /** Servicios activos: por categoría, en su orden. */
     public static function servicios(): Collection
     {
         return Servicio::hydrate(self::get('servicios'));
     }
 
-    /** Todas las sedes (activas e inactivas), por nombre. */
+    /** Todas las sedes (activas e inactivas): la principal primero y luego por nombre. */
     public static function sedes(): Collection
     {
         return Sede::hydrate(self::get('sedes'));
@@ -58,6 +57,12 @@ class Catalogos
     public static function sedesActivas(): Collection
     {
         return self::sedes()->where('activa', true)->values();
+    }
+
+    /** Sede principal (o la primera activa si ninguna está marcada). */
+    public static function sedePrincipal(): ?Sede
+    {
+        return self::sedesActivas()->firstWhere('es_principal', true) ?? self::sedesActivas()->first();
     }
 
     /** Empresas colaboradoras vigentes (las eliminadas no se incluyen), por nombre. */
@@ -84,20 +89,7 @@ class Catalogos
     /** Nombres de marcas, ordenados. */
     public static function marcas(): Collection
     {
-        return collect(array_keys(self::get('marcas')));
-    }
-
-    /** Modelos de una marca (comparación sin distinguir mayúsculas, como la collation de MySQL). */
-    public static function modelosDe(?string $marca): Collection
-    {
-        $buscada = mb_strtolower(trim((string) $marca));
-        foreach (self::get('marcas') as $nombre => $modelos) {
-            if (mb_strtolower($nombre) === $buscada) {
-                return collect($modelos);
-            }
-        }
-
-        return collect();
+        return collect(self::get('marcas'));
     }
 
     /** Ítems activos del checklist de recepción, en su orden. */
@@ -141,24 +133,17 @@ class Catalogos
 
     private static function construir(): array
     {
-        $listaMarcas = Marca::orderBy('nombre')->get(['id', 'nombre']);
-        $marcas = $listaMarcas->mapWithKeys(fn ($m) => [$m->nombre => []])->all();
-        $porId = $listaMarcas->pluck('nombre', 'id');
-        foreach (Modelo::orderBy('nombre')->get(['marca_id', 'nombre']) as $mod) {
-            $marcas[$porId[$mod->marca_id]][] = $mod->nombre;
-        }
-
         $empresa = Empresa::query()->toBase()->first();
 
         return [
             'empresa' => $empresa ? (array) $empresa : null,
-            'servicios' => self::filas(Servicio::where('activo', true)->orderBy('nombre')
-                ->select(['id', 'nombre', 'descripcion', 'precio_referencial', 'activo'])),
-            'sedes' => self::filas(Sede::orderBy('nombre')
-                ->select(['id', 'nombre', 'codigo', 'direccion', 'telefono', 'horario', 'activa'])),
+            'servicios' => self::filas(Servicio::where('activo', true)->orderBy('categoria')->orderBy('orden')->orderBy('nombre')
+                ->select(['id', 'nombre', 'descripcion', 'categoria', 'precio_referencial', 'activo', 'destacado', 'orden'])),
+            'sedes' => self::filas(Sede::orderByDesc('es_principal')->orderBy('nombre')
+                ->select(['id', 'nombre', 'codigo', 'direccion', 'telefono', 'horario', 'activa', 'es_principal'])),
             'convenios' => self::filas(EmpresaColaboradora::orderBy('nombre')
-                ->select(['id', 'nombre', 'porcentaje_descuento'])),
-            'marcas' => $marcas,
+                ->select(['id', 'nombre'])),
+            'marcas' => Marca::orderBy('nombre')->pluck('nombre')->all(),
             'checklist' => self::filas(ChecklistItem::where('activo', true)->orderBy('orden')->orderBy('id')
                 ->select(['id', 'nombre', 'orden', 'activo'])),
             'tecnicos' => self::filas(Empleado::tecnicosActivos()->orderBy('nombres')

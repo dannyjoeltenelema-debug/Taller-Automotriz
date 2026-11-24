@@ -25,9 +25,9 @@ class Placa
         return $p;
     }
 
-    /** ¿Parece una placa? (autos: ABC1234 / ABC123, motos: AB123C) */
+    /** ¿Parece una placa? (autos: ABC1234 / ABC123, motos: AB123C). Hasta 7 caracteres sin guion. */
     public static function pareceValida(?string $placa): bool
     {
-        return (bool) preg_match('/^[A-Z]{2,3}\d{3,4}[A-Z]?$/', self::normalizar($placa));
+        return (bool) preg_match('/^(?=.{1,7}$)[A-Z]{2,3}\d{3,4}[A-Z]?$/', self::normalizar($placa));
     }
 }

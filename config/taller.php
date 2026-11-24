@@ -19,10 +19,26 @@ return [
 
     'iva_por_defecto' => (float) env('TALLER_IVA_POR_DEFECTO', 15),
 
-    'mantenimiento' => [
-        // Intervalo por defecto de un vehículo nuevo y respaldo del "km + intervalo"
-        // con el que se sugiere el próximo kilometraje en la OT.
-        'intervalo_km' => (int) env('TALLER_INTERVALO_KM', 5000),
+    // "km + intervalo" con el que se sugiere el próximo mantenimiento, si el vehículo no tiene uno propio.
+    'intervalo_mantenimiento_km' => (int) env('TALLER_INTERVALO_KM', 5000),
+
+    'vehiculos' => [
+        // Año admitido: desde anio_min hasta el actual + anio_extra.
+        'anio_min' => 1950,
+        'anio_extra' => 1,
+        'modelo_max' => 80,
+    ],
+
+    // Fotos de vehículos (disco privado; se recodifican a WebP en el servidor).
+    'fotos_max_por_vehiculo' => (int) env('TALLER_FOTOS_MAX', 8),
+    'fotos' => [
+        'disco' => 'local',
+        'max_kb' => (int) env('TALLER_FOTOS_MAX_KB', 5120),   // por archivo, ya comprimido en el navegador
+        'lado_max_px' => 1600,
+        'miniatura_px' => 400,
+        'calidad' => 80,                                      // WebP
+        'entrada_max_px' => 8000,                             // defensa: lado máximo que se acepta abrir con GD…
+        'entrada_max_mpx' => 25,                              // …y megapíxeles (memoria)
     ],
 
     'citas' => [
@@ -68,7 +84,7 @@ return [
 
     'ordenes' => [
         // Cargos de empleado que pueden asignarse como técnico de una OT.
-        'cargos_tecnico' => ['tecnico', 'mecanico'],
+        'cargos_tecnico' => ['tecnico'],
         // Cargos que pueden registrarse como asesor de una OT (selector para usuarios sin empleado vinculado).
         'cargos_asesor' => ['asesor', 'admin'],
 
@@ -84,16 +100,16 @@ return [
         // A qué estado vuelve una OT final cuando el superadmin la reabre.
         'reabrir_a' => 'en_proceso',
 
-        // Presupuesto de la OT: tope de líneas por orden y desde cuántos servicios se muestra el filtro de chips.
+        // Presupuesto de la OT: tope de líneas por orden.
         'items_max' => 100,
-        'filtro_servicios_desde' => 10,
+        // Botones fijos de la OT: cuántos servicios del catálogo pueden marcarse como destacados.
+        'destacados_max' => 4,
 
-        // Checklist de recepción de la OT (JSON en ordenes_trabajo.checklist). Los ítems propios de una
-        // orden (manual = true) se guardan solo en esa OT, nunca en el catálogo checklist_items.
+        // Checklist de recepción de la OT (JSON en ordenes_trabajo.checklist). Los ítems que agregan los usuarios se
+        // guardan en el catálogo checklist_items.
         'checklist' => [
-            'manuales_max' => (int) env('TALLER_CHECKLIST_MANUALES_MAX', 10),
             'nombre_max' => 100,   // igual que checklist_items.nombre
-            'items_max' => 60,     // tope total por OT (catálogo + propios), defensa ante payloads inflados
+            'items_max' => 60,     // tope total por OT, defensa ante payloads inflados
         ],
     ],
 

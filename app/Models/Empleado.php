@@ -15,10 +15,12 @@ class Empleado extends Model
 
     public const CARGOS = [
         'admin' => 'Administrador',
-        'asesor' => 'Asesor de servicio',
+        'asesor' => 'Asesor',
         'tecnico' => 'Técnico',
-        'mecanico' => 'Mecánico',
     ];
+
+    /** Cargos que pueden tener usuario (los técnicos no inician sesión). */
+    public const CARGOS_CON_ACCESO = ['admin', 'asesor'];
 
     protected $fillable = [
         'sede_id', 'user_id', 'nombres', 'apellidos', 'cedula', 'telefono', 'cargo', 'especialidad', 'activo',

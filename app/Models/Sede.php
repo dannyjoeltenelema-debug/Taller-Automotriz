@@ -13,9 +13,9 @@ class Sede extends Model
 {
     use Auditable, InvalidaCatalogos;
 
-    protected $fillable = ['empresa_id', 'nombre', 'codigo', 'direccion', 'telefono', 'horario', 'activa'];
+    protected $fillable = ['empresa_id', 'nombre', 'codigo', 'direccion', 'telefono', 'horario', 'activa', 'es_principal'];
 
-    protected $casts = ['activa' => 'boolean'];
+    protected $casts = ['activa' => 'boolean', 'es_principal' => 'boolean'];
 
     public function empresa(): BelongsTo
     {

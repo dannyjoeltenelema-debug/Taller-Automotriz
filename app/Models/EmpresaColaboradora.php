@@ -7,10 +7,11 @@ use App\Models\Concerns\InvalidaCatalogos;
 use App\Support\NombreNormalizado;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 /**
- * Convenio corporativo: sus clientes reciben porcentaje_descuento.
+ * Empresa con la que el taller tiene convenio. No define descuento: se decide por orden (App\Enums\TipoDescuento).
  * Se elimina con soft delete (no hay "activo"): ver App\Services\GestorConvenios.
  *
  * Nombre único: `nombre_normalizado` (UNIQUE, incluye eliminadas) se calcula aquí al guardar con
@@ -22,9 +23,7 @@ class EmpresaColaboradora extends Model
 
     protected $table = 'empresas_colaboradoras';
 
-    protected $fillable = ['nombre', 'ruc', 'porcentaje_descuento', 'contacto', 'telefono'];
-
-    protected $casts = ['porcentaje_descuento' => 'decimal:2'];
+    protected $fillable = ['nombre', 'ruc', 'contacto'];
 
     /** Derivado de `nombre`: no se registra en auditoría. */
     protected array $auditarExcluir = ['nombre_normalizado'];
@@ -40,5 +39,11 @@ class EmpresaColaboradora extends Model
     public function clientes(): HasMany
     {
         return $this->hasMany(Cliente::class);
+    }
+
+    /** Vehículos de sus clientes. */
+    public function vehiculos(): HasManyThrough
+    {
+        return $this->hasManyThrough(Vehiculo::class, Cliente::class);
     }
 }

@@ -25,6 +25,12 @@ class Dinero
         return '$ '.($r[0] === '-' ? '-' : '').number_format((int) $ent, 0, '.', ',').'.'.$dec;
     }
 
+    /** Porcentaje para mostrar, sin ceros de más: "10.00" → "10", "12.50" → "12.5". */
+    public static function porcentajeLegible(float|int|string|null $valor): string
+    {
+        return rtrim(rtrim(self::r($valor), '0'), '.');
+    }
+
     /** Suma de montos, cada uno redondeado a 2 decimales antes de sumar. */
     public static function sumar(float|int|string|null ...$valores): string
     {

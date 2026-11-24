@@ -11,9 +11,9 @@ class Servicio extends Model
 {
     use Auditable, InvalidaCatalogos;
 
-    protected $fillable = ['nombre', 'descripcion', 'precio_referencial', 'activo'];
+    protected $fillable = ['nombre', 'descripcion', 'categoria', 'precio_referencial', 'activo', 'destacado', 'orden'];
 
-    protected $casts = ['precio_referencial' => 'decimal:2', 'activo' => 'boolean'];
+    protected $casts = ['precio_referencial' => 'decimal:2', 'activo' => 'boolean', 'destacado' => 'boolean'];
 
     public function items(): HasMany
     {

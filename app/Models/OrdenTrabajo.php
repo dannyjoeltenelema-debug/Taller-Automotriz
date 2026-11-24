@@ -2,8 +2,10 @@
 
 namespace App\Models;
 
+use App\Enums\TipoDescuento;
 use App\Models\Concerns\Auditable;
 use App\Models\Inventario\MovimientoInventario;
+use App\Support\Dinero;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -38,8 +40,11 @@ class OrdenTrabajo extends Model
         'codigo', 'sede_id', 'vehiculo_id', 'cliente_id', 'asesor_id', 'tecnico_id',
         'fecha_ingreso', 'fecha_entrega', 'kilometraje_ingreso', 'proximo_kilometraje', 'nivel_combustible',
         'observaciones_recepcion', 'checklist', 'diagnostico', 'estado',
-        'subtotal', 'descuento', 'iva', 'iva_porcentaje', 'incluye_iva', 'total', 'estado_cobro', 'forma_cobro',
+        'subtotal', 'descuento_tipo', 'descuento_porcentaje', 'descuento', 'iva', 'iva_porcentaje', 'incluye_iva', 'total', 'estado_cobro', 'forma_cobro',
     ];
+
+    /** Defaults en memoria (iguales a los de la migración) para instancias recién creadas. */
+    protected $attributes = ['descuento_tipo' => 'ninguno', 'descuento_porcentaje' => 0];
 
     /** Etiqueta de una forma de cobro (también las antiguas que ya no se ofrecen, como 'tarjeta'). */
     public static function etiquetaFormaCobro(?string $forma): ?string
@@ -57,6 +62,8 @@ class OrdenTrabajo extends Model
         'fecha_entrega' => 'datetime',
         'checklist' => 'array',
         'subtotal' => 'decimal:2',
+        'descuento_tipo' => TipoDescuento::class,
+        'descuento_porcentaje' => 'decimal:2',
         'descuento' => 'decimal:2',
         'iva' => 'decimal:2',
         'iva_porcentaje' => 'decimal:2',
@@ -121,6 +128,29 @@ class OrdenTrabajo extends Model
     public function scopeActivas(Builder $q): Builder
     {
         return $q->whereIn('estado', self::ESTADOS_ACTIVOS);
+    }
+
+    /** OT que tienen marcado ese ítem del checklist de recepción (JSON, por nombre). */
+    public function scopeConChecklistMarcado(Builder $q, string $nombre): Builder
+    {
+        if ($q->getConnection()->getDriverName() === 'sqlite') {
+            return $q->whereRaw(
+                "EXISTS (SELECT 1 FROM json_each(ordenes_trabajo.checklist) AS c WHERE json_extract(c.value, '$.nombre') = ? AND json_extract(c.value, '$.ok') = 1)",
+                [$nombre]
+            );
+        }
+
+        return $q->whereJsonContains('checklist', ['nombre' => $nombre, 'ok' => true]);
+    }
+
+    /** Texto de la línea de descuento del resumen ("Descuento ROL", "Descuento 10%"); null si no hay descuento. */
+    public function etiquetaDescuento(): ?string
+    {
+        return match ($this->descuento_tipo) {
+            TipoDescuento::Rol => __('ordenes.descuento.linea_rol'),
+            TipoDescuento::Porcentaje => __('ordenes.descuento.linea_porcentaje', ['porcentaje' => Dinero::porcentajeLegible($this->descuento_porcentaje)]),
+            default => null,
+        };
     }
 
     // ───────────── Transiciones de estado (config/taller.php → ordenes.transiciones) ─────────────

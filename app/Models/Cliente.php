@@ -34,12 +34,6 @@ class Cliente extends Model
         return $this->hasMany(OrdenTrabajo::class);
     }
 
-    /** % de descuento vigente por convenio (0 si "No aplica"; un convenio eliminado no se carga). */
-    public function porcentajeDescuento(): float
-    {
-        return (float) ($this->empresaColaboradora?->porcentaje_descuento ?? 0);
-    }
-
     /**
      * Búsqueda por documento (exacto/prefijo, usa índice único), placa (índice único) o nombre.
      */

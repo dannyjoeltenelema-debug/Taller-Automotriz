@@ -4,12 +4,18 @@ namespace Database\Seeders;
 
 use App\Models\Empleado;
 use App\Models\Empresa;
+use App\Models\EmpresaColaboradora;
 use App\Models\User;
+use App\Support\Catalogos;
+use App\Support\Permisos;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
 
 class OrganizacionSeeder extends Seeder
 {
+    /** Única empresa colaboradora con la que arranca el taller. */
+    private const EMPRESA_COLABORADORA = 'Avianca';
+
     public function run(): void
     {
         $empresa = Empresa::create([
@@ -21,54 +27,53 @@ class OrganizacionSeeder extends Seeder
             'direccion' => 'Av. 10 de Agosto N45-120 y Río Palora, Quito',
         ]);
 
-        $norte = $empresa->sedes()->create([
-            'nombre' => 'Quito Norte', 'codigo' => 'QN', 'direccion' => 'Av. 10 de Agosto N45-120, Quito',
-            'telefono' => '022456789', 'horario' => 'Lun–Vie 08:00–17:00, Sáb 08:00–13:00',
-        ]);
-        $sur = $empresa->sedes()->create([
-            'nombre' => 'Quito Sur', 'codigo' => 'QS', 'direccion' => 'Av. Maldonado S12-45, Quito',
-            'telefono' => '022654321', 'horario' => 'Lun–Vie 08:00–17:00',
+        $matriz = $empresa->sedes()->create([
+            'nombre' => 'Matriz', 'codigo' => 'MTZ', 'direccion' => 'Av. 10 de Agosto N45-120 y Río Palora, Quito',
+            'telefono' => '022456789', 'horario' => 'Lun–Vie 08:00–17:00, Sáb 08:00–13:00', 'es_principal' => true,
         ]);
 
-        // Login por cédula (campo "Usuario").
+        // Login por cédula (campo "Usuario"). Todo usuario tiene su empleado.
         // ⚠ Contraseña = cédula SOLO para desarrollo: en producción cambiarlas por contraseñas fuertes.
         foreach ([
-            ['Super Administrador 1', '1729057412'],
-            ['Super Administrador 2', '1721708608'],
-        ] as [$nombre, $cedula]) {
-            User::create([
-                'name' => $nombre, 'cedula' => $cedula, 'email' => null,
-                'password' => Hash::make($cedula),
-            ])->assignRole('superadmin');
+            ['Super', 'Administrador Uno', '1729057412', Permisos::SUPERADMIN, 'admin', null, null],
+            ['Super', 'Administrador Dos', '1721708608', Permisos::SUPERADMIN, 'admin', null, null],
+            ['María Fernanda', 'López Cevallos', '1710000009', Permisos::ADMINISTRADOR, 'admin', '0992223344', 'admin@taller.ec'],
+            ['Diego', 'Salazar Mena', '1712345675', Permisos::ASESOR, 'asesor', '0991112233', null],
+        ] as [$nombres, $apellidos, $cedula, $rol, $cargo, $telefono, $email]) {
+            $user = User::create([
+                'name' => $nombres.' '.$apellidos, 'cedula' => $cedula, 'email' => $email,
+                'password' => Hash::make($cedula), 'email_verified_at' => $email ? now() : null,
+            ]);
+            $user->assignRole($rol);
+            Empleado::create([
+                'sede_id' => $matriz->id, 'user_id' => $user->id, 'nombres' => $nombres, 'apellidos' => $apellidos,
+                'cedula' => $cedula, 'telefono' => $telefono, 'cargo' => $cargo,
+            ]);
         }
-
-        // Admin de prueba, vinculado a su empleado (misma cédula).
-        $admin = User::create([
-            'name' => 'María Fernanda López', 'cedula' => '1710000009', 'email' => 'admin@taller.ec',
-            'password' => Hash::make('1710000009'), 'email_verified_at' => now(),
-        ]);
-        $admin->assignRole('admin');
-        Empleado::create([
-            'sede_id' => $norte->id, 'user_id' => $admin->id, 'nombres' => 'María Fernanda', 'apellidos' => 'López Cevallos',
-            'cedula' => '1710000009', 'telefono' => '0992223344', 'cargo' => 'asesor',
-        ]);
-
-        // Empleado administrativo sin usuario propio
-        Empleado::create([
-            'sede_id' => $norte->id, 'nombres' => 'Diego', 'apellidos' => 'Salazar Mena',
-            'cedula' => '1712345675', 'telefono' => '0991112233', 'cargo' => 'admin',
-        ]);
 
         // Técnicos SIN usuario
         foreach ([
-            ['Carlos', 'Guamán Quishpe', '1723456784', 'Motor y lubricación', $norte->id],
-            ['Luis', 'Pilataxi Tipán', '1711112225', 'Frenos y suspensión', $norte->id],
-            ['Jorge', 'Chicaiza Toapanta', '1804567897', 'Electricidad automotriz', $sur->id],
-        ] as [$n, $a, $c, $esp, $sede]) {
+            ['Carlos', 'Guamán Quishpe', '1723456784', 'Motor y lubricación'],
+            ['Luis', 'Pilataxi Tipán', '1711112225', 'Frenos y suspensión'],
+            ['Jorge', 'Chicaiza Toapanta', '1804567897', 'Electricidad automotriz'],
+        ] as [$nombres, $apellidos, $cedula, $especialidad]) {
             Empleado::create([
-                'sede_id' => $sede, 'nombres' => $n, 'apellidos' => $a, 'cedula' => $c,
-                'telefono' => '09'.substr($c, 2, 8), 'cargo' => 'tecnico', 'especialidad' => $esp,
+                'sede_id' => $matriz->id, 'nombres' => $nombres, 'apellidos' => $apellidos, 'cedula' => $cedula,
+                'telefono' => '09'.substr($cedula, 2, 8), 'cargo' => 'tecnico', 'especialidad' => $especialidad,
             ]);
         }
+
+        $this->dejarSoloAvianca();
+    }
+
+    /**
+     * La migración 2026_11_24_000001 inserta 13 empresas; el taller arranca solo con Avianca. Las demás se borran de
+     * verdad (no soft delete) si nadie las usa: así una BD recién sembrada no las muestra ni en "Registros eliminados".
+     */
+    private function dejarSoloAvianca(): void
+    {
+        EmpresaColaboradora::withTrashed()->where('nombre', '!=', self::EMPRESA_COLABORADORA)->doesntHave('clientes')->forceDelete();
+        EmpresaColaboradora::firstOrCreate(['nombre' => self::EMPRESA_COLABORADORA]);
+        Catalogos::olvidar(); // el borrado masivo no dispara eventos de modelo
     }
 }

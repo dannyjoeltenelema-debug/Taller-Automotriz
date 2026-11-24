@@ -2,52 +2,93 @@
 
 namespace Database\Seeders;
 
-use App\Models\ChecklistItem;
 use App\Models\Marca;
 use App\Models\Servicio;
 use Illuminate\Database\Seeder;
 
+/**
+ * Marcas (para el autocompletado) y catálogo de servicios unificado por categorías.
+ * Los precios arrancan en 0.00: el administrador los completa en Catálogos. El checklist de recepción arranca vacío
+ * (lo construyen los usuarios desde la OT).
+ */
 class CatalogosSeeder extends Seeder
 {
+    private const MARCAS = ['Chevrolet', 'Kia', 'Toyota', 'Hyundai', 'Suzuki', 'Nissan', 'Mazda', 'Great Wall', 'Renault'];
+
+    /** Botones fijos de la OT, en este orden. */
+    private const DESTACADOS = [
+        'Cambio de aceite de motor',
+        'Lavado exterior',
+        'Limpieza interior completa',
+        'Inspección general de seguridad con informe',
+    ];
+
+    /** Categoría → [nombre, descripción]. */
+    private const SERVICIOS = [
+        'Limpieza y estética' => [
+            ['Lavado exterior', null],
+            ['Limpieza interior completa', 'Aspirado, tablero y paneles'],
+            ['Limpieza de tapicería y alfombras', null],
+            ['Desinfección de interiores', null],
+            ['Pulido y encerado de carrocería', null],
+            ['Limpieza de motor', 'Según procedimiento y tipo de vehículo'],
+        ],
+        'Mantenimiento preventivo' => [
+            ['Cambio de aceite de motor', null],
+            ['Cambio de filtro de aceite', null],
+            ['Cambio de filtro de aire', null],
+            ['Cambio de filtro de combustible', null],
+            ['Revisión y reposición de fluidos', 'Incluye refrigerante'],
+            ['Revisión y mantenimiento de batería', null],
+            ['Inspección de correas y mangueras', null],
+        ],
+        'Seguridad vehicular' => [
+            ['Inspección general de seguridad con informe', 'Inspección visual de componentes, elementos de seguridad, observaciones y recomendaciones'],
+            ['Inspección del sistema de frenos', null],
+            ['Revisión de neumáticos y presión', 'Incluye inflado'],
+            ['Inspección de suspensión', null],
+            ['Revisión de luces y sistema eléctrico básico', 'Incluye señalización'],
+            ['Cambio de focos y elementos de iluminación', null],
+            ['Revisión y cambio de plumillas limpiaparabrisas', null],
+            ['Revisión de accesorios vehiculares', null],
+        ],
+        self::FUTURA => [
+            ['Mecánica general', null],
+            ['Reparación de motores', null],
+            ['Sistema de frenos especializado', null],
+            ['Suspensión y dirección', null],
+            ['Electricidad automotriz', null],
+            ['Diagnóstico electrónico', null],
+            ['Alineación y balanceo', null],
+            ['Reparación de sistemas de transmisión', null],
+            ['Reparaciones especializadas', null],
+        ],
+    ];
+
+    /** Se siembra inactiva: no aparece en la OT hasta que el administrador la active. */
+    private const FUTURA = 'Futura implementación';
+
     public function run(): void
     {
-        $marcas = [
-            'Chevrolet' => ['Sail', 'Aveo', 'Spark GT', 'D-Max', 'Tracker'],
-            'Kia' => ['Sportage', 'Rio', 'Picanto', 'Soluto'],
-            'Toyota' => ['Hilux', 'Fortuner', 'Corolla', 'Yaris'],
-            'Hyundai' => ['Accent', 'Tucson', 'Creta'],
-            'Suzuki' => ['Vitara', 'Swift', 'Grand Vitara'],
-            'Nissan' => ['Frontier', 'Sentra', 'Kicks'],
-            'Mazda' => ['BT-50', 'CX-5', 'Mazda 3'],
-            'Great Wall' => ['Wingle 7', 'Haval H6'],
-            'Renault' => ['Duster', 'Logan'],
-        ];
-        foreach ($marcas as $marca => $modelos) {
-            $m = Marca::create(['nombre' => $marca]);
-            foreach ($modelos as $modelo) {
-                $m->modelos()->create(['nombre' => $modelo]);
+        foreach (self::MARCAS as $marca) {
+            Marca::firstOrCreate(['nombre' => $marca]);
+        }
+
+        $orden = 0;
+        foreach (self::SERVICIOS as $categoria => $servicios) {
+            foreach ($servicios as [$nombre, $descripcion]) {
+                $destacado = array_search($nombre, self::DESTACADOS, true);
+                Servicio::create([
+                    'nombre' => $nombre,
+                    'descripcion' => $descripcion,
+                    'categoria' => $categoria,
+                    'precio_referencial' => 0,
+                    'activo' => $categoria !== self::FUTURA,
+                    'destacado' => $destacado !== false,
+                    // Los destacados van primero, en el orden pedido; el resto conserva el de la lista.
+                    'orden' => $destacado !== false ? $destacado + 1 : 10 + ++$orden,
+                ]);
             }
         }
-
-        foreach ([
-            ['Cambio de aceite y filtro', 'Aceite de motor + filtro de aceite (mano de obra)', 35.00],
-            ['Alineación y balanceo', 'Alineación computarizada y balanceo de 4 ruedas', 28.00],
-            ['Mantenimiento de frenos', 'Limpieza y regulación de frenos delanteros y posteriores', 45.00],
-            ['ABC de motor', 'Limpieza de inyectores, cambio de bujías y filtros', 85.00],
-            ['Diagnóstico por escáner', 'Lectura de códigos de falla OBD2', 20.00],
-            ['Cambio de pastillas de freno', 'Mano de obra por eje', 25.00],
-            ['Mantenimiento preventivo 5.000 km', 'Revisión de 21 puntos', 60.00],
-            ['Revisión de suspensión', 'Inspección de amortiguadores, rótulas y terminales', 18.00],
-        ] as [$n, $d, $p]) {
-            Servicio::create(['nombre' => $n, 'descripcion' => $d, 'precio_referencial' => $p]);
-        }
-
-        foreach (['Luces delanteras y posteriores', 'Plumas limpiaparabrisas', 'Llanta de emergencia', 'Gata y llave de ruedas',
-            'Radio / pantalla', 'Golpes o rayones visibles', 'Documentos (matrícula)', 'Tapacubos completos'] as $i => $n) {
-            ChecklistItem::create(['nombre' => $n, 'orden' => $i + 1]);
-        }
-
-        // Las empresas colaboradoras NO se siembran aquí: las crea la migración de datos
-        // 2026_11_24_000001_insertar_empresas_colaboradoras_iniciales (corre siempre con migrate).
     }
 }
