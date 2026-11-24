@@ -2,29 +2,27 @@
 
 namespace App\Services;
 
-use App\Models\Cliente;
 use App\Models\EmpresaColaboradora;
-use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Eliminar / restaurar empresas colaboradoras (soft delete).
  *
- * - Eliminar: en una transacción, sus clientes pasan a "No aplica" (sin descuento) y luego
- *   se hace el soft delete. Las OT ya emitidas guardan sus montos: no se recalculan.
- * - Restaurar: solo devuelve el convenio. Los clientes NO se vuelven a vincular solos.
+ * Una empresa con clientes asociados no se elimina: primero se cambian sus clientes.
+ * Las OT ya emitidas guardan sus montos: no se recalculan.
  */
 class GestorConvenios
 {
-    /** @return int clientes que quedaron en "No aplica" */
-    public function eliminar(EmpresaColaboradora $convenio): int
+    /** @throws ValidationException si tiene clientes asociados (clave "convenio") */
+    public function eliminar(EmpresaColaboradora $convenio): void
     {
-        return DB::transaction(function () use ($convenio) {
-            // Updates de una fila a la vez no hacen falta: un UPDATE masivo basta (Cliente no tiene eventos ni caché).
-            $desvinculados = Cliente::where('empresa_colaboradora_id', $convenio->id)->update(['empresa_colaboradora_id' => null]);
-            $convenio->delete();
-
-            return $desvinculados;
-        });
+        $clientes = $convenio->clientes()->count();
+        if ($clientes > 0) {
+            throw ValidationException::withMessages([
+                'convenio' => trans_choice('convenios.con_clientes', $clientes, ['nombre' => $convenio->nombre, 'count' => $clientes]),
+            ]);
+        }
+        $convenio->delete();
     }
 
     public function restaurar(EmpresaColaboradora $convenio): void

@@ -3,27 +3,30 @@
 namespace App\Livewire\Clientes;
 
 use App\Livewire\Concerns\AvisaRegistroInexistente;
+use App\Livewire\Concerns\ExigePermiso;
 use App\Models\Cliente;
-use App\Rules\CedulaRucEcuador;
 use App\Support\Catalogos;
-use Illuminate\Validation\Rule;
+use App\Support\ReglasCliente;
 use Livewire\Attributes\Layout;
+use Livewire\Attributes\Locked;
 use Livewire\Attributes\Title;
 use Livewire\Attributes\Url;
 use Livewire\Component;
 use Livewire\WithPagination;
 
+/** Clientes. Campos, normalización y reglas: App\Support\ReglasCliente (las mismas del registro rápido de la OT). */
 #[Layout('components.layouts.panel')]
 #[Title('Clientes')]
 class Listado extends Component
 {
-    use AvisaRegistroInexistente, WithPagination;
+    use AvisaRegistroInexistente, ExigePermiso, WithPagination;
 
     #[Url(as: 'q', except: '')]
     public string $buscar = '';
 
     public bool $modal = false;
 
+    #[Locked]
     public ?int $editandoId = null;
 
     public string $tipo_documento = 'cedula';
@@ -40,6 +43,11 @@ class Listado extends Component
 
     public $empresa_colaboradora_id = '';
 
+    protected function permisoRequerido(): string
+    {
+        return 'clientes.ver';
+    }
+
     /** ?editar=ID abre el modal de edición (enlace desde el registro rápido de la OT). */
     public function mount(): void
     {
@@ -55,9 +63,9 @@ class Listado extends Component
 
     public function nuevo(): void
     {
-        $this->reset(['editandoId', 'numero_documento', 'nombres', 'telefono', 'email', 'direccion', 'empresa_colaboradora_id']);
-        $this->tipo_documento = 'cedula';
         $this->resetValidation();
+        $this->editandoId = null;
+        $this->fill(ReglasCliente::vacio());
         $this->modal = true;
     }
 
@@ -71,52 +79,26 @@ class Listado extends Component
         }
         $this->resetValidation();
         $this->editandoId = $c->id;
-        $this->tipo_documento = $c->tipo_documento;
-        $this->numero_documento = $c->numero_documento;
-        $this->nombres = $c->nombres;
-        $this->telefono = $c->telefono;
-        $this->email = (string) $c->email;
-        $this->direccion = (string) $c->direccion;
-        $this->empresa_colaboradora_id = (string) $c->empresa_colaboradora_id;
+        $this->fill(ReglasCliente::desde($c));
         $this->modal = true;
-    }
-
-    protected function rules(): array
-    {
-        return [
-            'tipo_documento' => ['required', Rule::in(array_keys(Cliente::TIPOS_DOCUMENTO))],
-            'numero_documento' => array_filter([
-                'required', 'string', 'max:20',
-                Rule::unique('clientes', 'numero_documento')->ignore($this->editandoId),
-                match ($this->tipo_documento) {
-                    'cedula' => 'digits:10', 'ruc' => 'digits:13', default => null
-                },
-                $this->tipo_documento !== 'pasaporte' ? new CedulaRucEcuador($this->tipo_documento) : null,
-            ]),
-            'nombres' => ['required', 'string', 'max:150'],
-            'telefono' => ['required', 'regex:/^\+?\d{9,13}$/'],
-            'email' => ['nullable', 'email', 'max:120'],
-            'direccion' => ['nullable', 'string', 'max:255'],
-            'empresa_colaboradora_id' => ['nullable', Rule::exists('empresas_colaboradoras', 'id')->whereNull('deleted_at')],
-        ];
-    }
-
-    protected function validationAttributes(): array
-    {
-        return ['numero_documento' => 'cédula/RUC', 'nombres' => 'nombre', 'telefono' => 'teléfono', 'email' => 'correo'];
     }
 
     public function guardar(): void
     {
-        $datos = $this->validate();
-        $datos['numero_documento'] = trim($datos['numero_documento']);
-        $datos['email'] = $datos['email'] ?: null;
-        $datos['direccion'] = $datos['direccion'] ?: null;
-        $datos['empresa_colaboradora_id'] = $datos['empresa_colaboradora_id'] ?: null;
+        $this->authorize($this->editandoId ? 'clientes.editar' : 'clientes.crear');
 
-        $nuevo = ! $this->editandoId;
-        $cliente = Cliente::updateOrCreate(['id' => $this->editandoId], $datos);
-        if ($nuevo) {
+        $datos = ReglasCliente::normalizar($this->only(ReglasCliente::CAMPOS));
+        $this->fill($datos);
+        $this->validate(ReglasCliente::reglas($datos, $this->editandoId), ReglasCliente::mensajes($datos), ReglasCliente::atributos());
+
+        $cliente = $this->editandoId ? Cliente::find($this->editandoId) : new Cliente;
+        if (! $cliente) {
+            $this->avisarInexistente();
+
+            return;
+        }
+        $cliente->fill(ReglasCliente::paraGuardar($datos))->save();
+        if ($cliente->wasRecentlyCreated) {
             $this->dispatch('fila-nueva', id: 'cli-'.$cliente->id);
         }
 
@@ -132,7 +114,7 @@ class Listado extends Component
             ->withCount('ordenes')
             ->orderBy('nombres')
             ->paginate(config('taller.paginacion.clientes'));
-        Catalogos::asignarConvenios($clientes->getCollection()); // convenio desde la caché: sin consulta extra
+        Catalogos::asignarConvenios($clientes->getCollection()); // empresa desde la caché: sin consulta extra
 
         return view('livewire.clientes.listado', [
             'clientes' => $clientes,

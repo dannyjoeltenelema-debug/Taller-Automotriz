@@ -3,13 +3,16 @@
 namespace App\Livewire\Convenios;
 
 use App\Livewire\Concerns\AvisaRegistroInexistente;
+use App\Livewire\Concerns\ExigePermiso;
 use App\Models\EmpresaColaboradora;
 use App\Rules\CedulaRucEcuador;
 use App\Services\GestorConvenios;
 use App\Support\NombreNormalizado;
 use Illuminate\Database\QueryException;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Layout;
+use Livewire\Attributes\Locked;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 use Livewire\WithPagination;
@@ -18,28 +21,30 @@ use Livewire\WithPagination;
 #[Title('Empresas colaboradoras')]
 class Listado extends Component
 {
-    use AvisaRegistroInexistente, WithPagination;
+    use AvisaRegistroInexistente, ExigePermiso, WithPagination;
 
     public bool $modal = false;
 
+    #[Locked]
     public ?int $editandoId = null;
 
     public string $nombre = '';
 
     public string $ruc = '';
 
-    public $porcentaje_descuento = '';
-
     public string $contacto = '';
 
-    public string $telefono = '';
-
-    /** Convenio a eliminar (abre el modal de confirmación). */
+    /** Empresa a eliminar (abre el modal de confirmación). */
     public ?int $eliminandoId = null;
+
+    protected function permisoRequerido(): string
+    {
+        return 'empresas.ver';
+    }
 
     public function nuevo(): void
     {
-        $this->reset(['editandoId', 'nombre', 'ruc', 'porcentaje_descuento', 'contacto', 'telefono']);
+        $this->reset(['editandoId', 'nombre', 'ruc', 'contacto']);
         $this->resetValidation();
         $this->modal = true;
     }
@@ -56,15 +61,17 @@ class Listado extends Component
         $this->editandoId = $e->id;
         $this->nombre = $e->nombre;
         $this->ruc = (string) $e->ruc;
-        $this->porcentaje_descuento = (string) (float) $e->porcentaje_descuento;
         $this->contacto = (string) $e->contacto;
-        $this->telefono = (string) $e->telefono;
         $this->modal = true;
     }
 
     public function guardar(): void
     {
+        $this->authorize($this->editandoId ? 'empresas.editar' : 'empresas.crear');
+
         $this->nombre = NombreNormalizado::limpio($this->nombre);
+        $this->ruc = preg_replace('/\D/', '', $this->ruc);
+        $this->contacto = NombreNormalizado::limpio($this->contacto);
         $datos = $this->validate([
             // Único normalizado, incluidas las eliminadas (mismo criterio que el UNIQUE de nombre_normalizado).
             'nombre' => ['required', 'string', 'max:150', function (string $attr, $valor, \Closure $fail) {
@@ -73,15 +80,14 @@ class Listado extends Component
                 }
             }],
             // El UNIQUE de BD incluye los eliminados: si el RUC es de uno eliminado, se restaura desde Sistema.
-            'ruc' => ['nullable', 'digits:13', new CedulaRucEcuador('ruc'), Rule::unique('empresas_colaboradoras', 'ruc')->ignore($this->editandoId)],
-            'porcentaje_descuento' => ['required', 'numeric', 'min:0', 'max:100'],
+            'ruc' => ['bail', 'nullable', 'digits:13', new CedulaRucEcuador('ruc'), Rule::unique('empresas_colaboradoras', 'ruc')->ignore($this->editandoId)],
             'contacto' => ['nullable', 'string', 'max:120'],
-            'telefono' => ['nullable', 'regex:/^\+?\d{9,13}$/'],
         ], [
             'ruc.unique' => 'Ya existe una empresa colaboradora con ese RUC (puede estar eliminada: el superadmin la restaura en Sistema > Registros eliminados).',
-        ], ['porcentaje_descuento' => '% de descuento', 'telefono' => 'teléfono']);
+        ], ['ruc' => 'RUC']);
 
         $datos['ruc'] = $datos['ruc'] ?: null;
+        $datos['contacto'] = $datos['contacto'] ?: null;
         $nueva = ! $this->editandoId;
         try {
             $e = EmpresaColaboradora::updateOrCreate(['id' => $this->editandoId], $datos);
@@ -119,41 +125,50 @@ class Listado extends Component
 
     // ───────────── Eliminar (soft delete) ─────────────
 
+    /** Con clientes asociados no se puede: avisa con la cantidad. Si está libre, abre el modal de confirmación. */
     public function confirmarEliminar(int $id): void
     {
-        $this->eliminandoId = $id; // el modal (render) carga nombre y nº de clientes
-    }
-
-    public function eliminar(GestorConvenios $gestor): void
-    {
-        $convenio = EmpresaColaboradora::find($this->eliminandoId);
-        if (! $convenio) {
-            $this->eliminandoId = null;
+        $empresa = EmpresaColaboradora::withCount('clientes')->find($id, ['id', 'nombre']);
+        if (! $empresa) {
             $this->avisarInexistente();
 
             return;
         }
-        $n = $gestor->eliminar($convenio);
-        $this->eliminandoId = null;
+        if ($empresa->clientes_count > 0) {
+            $this->dispatch('toast', tipo: 'error', mensaje: trans_choice('convenios.con_clientes', $empresa->clientes_count, ['nombre' => $empresa->nombre, 'count' => $empresa->clientes_count]));
 
-        $this->dispatch('toast', mensaje: "Convenio «{$convenio->nombre}» eliminado. {$n} ".($n === 1 ? 'cliente quedó' : 'clientes quedaron')." en 'No aplica'.");
+            return;
+        }
+        $this->eliminandoId = $empresa->id;
+    }
+
+    public function eliminar(GestorConvenios $gestor): void
+    {
+        $this->authorize('empresas.eliminar');
+
+        $convenio = EmpresaColaboradora::find($this->eliminandoId);
+        $this->eliminandoId = null;
+        if (! $convenio) {
+            $this->avisarInexistente();
+
+            return;
+        }
+        try {
+            $gestor->eliminar($convenio);
+        } catch (ValidationException $e) { // le agregaron un cliente mientras el modal estaba abierto
+            $this->dispatch('toast', tipo: 'error', mensaje: $e->getMessage());
+
+            return;
+        }
+
+        $this->dispatch('toast', mensaje: "Empresa «{$convenio->nombre}» eliminada.");
     }
 
     public function render()
     {
-        // Modal de eliminar: cuántos clientes quedarán en "No aplica". Si otro usuario lo eliminó mientras
-        // el modal estaba abierto, se cierra con un aviso (antes: findOrFail → 404 en cada render).
-        $porEliminar = $this->eliminandoId
-            ? EmpresaColaboradora::withCount('clientes')->find($this->eliminandoId, ['id', 'nombre'])
-            : null;
-        if ($this->eliminandoId && ! $porEliminar) {
-            $this->eliminandoId = null;
-            $this->avisarInexistente();
-        }
-
         return view('livewire.convenios.listado', [
-            'empresas' => EmpresaColaboradora::withCount('clientes')->orderBy('nombre')->paginate(config('taller.paginacion.convenios')),
-            'porEliminar' => $porEliminar,
+            'empresas' => EmpresaColaboradora::withCount(['clientes', 'vehiculos'])->orderBy('nombre')->paginate(config('taller.paginacion.convenios')),
+            'porEliminar' => $this->eliminandoId ? EmpresaColaboradora::find($this->eliminandoId, ['id', 'nombre']) : null,
         ]);
     }
 }
