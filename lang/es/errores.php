@@ -32,6 +32,6 @@ return [
     ],
     'referencia' => 'Código de referencia',
     'referencia_ayuda' => 'Si el problema continúa, envíe este código al administrador del sistema.',
-    'volver_panel' => 'Volver al panel',
+    'volver_panel' => 'Volver al inicio',
     'volver_inicio' => 'Volver al inicio',
 ];

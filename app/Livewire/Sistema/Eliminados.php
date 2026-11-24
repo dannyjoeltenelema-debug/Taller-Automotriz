@@ -39,14 +39,14 @@ class Eliminados extends Component
         $gestor->restaurar($convenio);
         $this->restaurandoId = null;
 
-        $this->dispatch('toast', mensaje: "Convenio «{$convenio->nombre}» restaurado. Vuelva a vincular sus clientes desde Clientes si corresponde.");
+        $this->dispatch('toast', mensaje: "Empresa «{$convenio->nombre}» restaurada.");
     }
 
     public function render()
     {
         return view('livewire.sistema.eliminados', [
             'convenios' => EmpresaColaboradora::onlyTrashed()
-                ->select(['id', 'nombre', 'ruc', 'porcentaje_descuento', 'deleted_at'])
+                ->select(['id', 'nombre', 'ruc', 'contacto', 'deleted_at'])
                 ->latest('deleted_at')
                 ->paginate(config('taller.paginacion.convenios')),
             'porRestaurar' => $this->restaurandoId

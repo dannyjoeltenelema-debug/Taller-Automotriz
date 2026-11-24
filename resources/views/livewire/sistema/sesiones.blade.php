@@ -38,7 +38,7 @@
 
     <x-modal model="cerrandoId" tamano="sm" titulo="Cerrar sesión">
         @if ($cerrandoId)
-        <div><p>La persona tendrá que volver a iniciar sesión. Si usó "Recordarme", podrá entrar de nuevo sin contraseña; para impedirlo, bloquee su usuario en Usuarios y roles.</p></div>
+        <div><p>La persona tendrá que volver a iniciar sesión. Si usó "Recordarme", podrá entrar de nuevo sin contraseña; para impedirlo, desactívela en Empleados.</p></div>
         @endif
         <x-slot:pie>
                     <button type="button" class="btn" x-on:click="cerrar()">Cancelar</button>

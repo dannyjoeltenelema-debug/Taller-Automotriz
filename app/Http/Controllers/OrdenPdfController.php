@@ -11,7 +11,7 @@ class OrdenPdfController extends Controller
 {
     public function __invoke(OrdenTrabajo $orden)
     {
-        $orden->load(['vehiculo.modelo.marca', 'cliente.empresaColaboradora', 'asesor', 'tecnico', 'sede', 'items']);
+        $orden->load(['vehiculo.marca', 'cliente.empresaColaboradora', 'asesor', 'tecnico', 'sede', 'items']);
 
         $qr = base64_encode(QrCode::format('svg')->size(110)->margin(0)
             ->generate(route('publico.vehiculo', $orden->vehiculo->qr_token)));

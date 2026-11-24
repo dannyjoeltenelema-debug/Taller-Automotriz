@@ -11,7 +11,7 @@ class EtiquetaQrController extends Controller
 {
     public function __invoke(Vehiculo $vehiculo)
     {
-        $vehiculo->load('modelo.marca', 'cliente');
+        $vehiculo->load('marca', 'cliente');
         $url = route('publico.vehiculo', $vehiculo->qr_token);
 
         return view('etiqueta-qr', [

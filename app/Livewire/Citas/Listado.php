@@ -3,6 +3,7 @@
 namespace App\Livewire\Citas;
 
 use App\Livewire\Concerns\AvisaRegistroInexistente;
+use App\Livewire\Concerns\ExigePermiso;
 use App\Models\Cita;
 use App\Models\Vehiculo;
 use App\Rules\PlacaEcuador;
@@ -19,7 +20,7 @@ use Livewire\WithPagination;
 #[Title('Citas / Solicitudes')]
 class Listado extends Component
 {
-    use AvisaRegistroInexistente, WithPagination;
+    use AvisaRegistroInexistente, ExigePermiso, WithPagination;
 
     #[Url(except: 'abiertas')]
     public string $estado = 'abiertas';
@@ -31,6 +32,11 @@ class Listado extends Component
     public bool $modal = false;
 
     public array $form = [];
+
+    protected function permisoRequerido(): string
+    {
+        return 'citas.ver';
+    }
 
     public function updatedEstado(): void
     {
@@ -74,7 +80,7 @@ class Listado extends Component
     {
         $this->resetValidation();
         $this->form = [
-            'sede_id' => auth()->user()->empleado?->sede_id ?? Catalogos::sedes()->min('id'),
+            'sede_id' => auth()->user()->empleado?->sede_id ?? Catalogos::sedePrincipal()?->id,
             'placa' => '', 'cliente_nombre' => '', 'cliente_telefono' => '',
             'fecha_deseada' => now()->addDay()->toDateString(), 'hora_inicio' => Cita::franjas()[0],
             'motivo' => '', 'observacion' => '',
@@ -122,7 +128,7 @@ class Listado extends Component
     {
         $citas = Cita::query()
             ->with([
-                'vehiculo:id,modelo_id', 'vehiculo.modelo:id,marca_id,nombre', 'vehiculo.modelo.marca:id,nombre',
+                'vehiculo:id,marca_id,modelo', 'vehiculo.marca:id,nombre',
                 'orden:id,codigo', 'sede:id,nombre',
             ])
             ->when($this->estado === 'abiertas', fn ($q) => $q->whereIn('estado', ['pendiente', 'confirmada']))

@@ -7,7 +7,7 @@
     <form class="panel max-w-[720px]" wire:submit="guardar">
         <div class="panel-body space-y-2">
             <div class="form-row"><label class="lbl">Razón social <span class="req">*</span></label><div><input class="inp" wire:model="form.razon_social">@error('form.razon_social')<div class="err">{{ $message }}</div>@enderror</div></div>
-            <div class="form-row"><label class="lbl">RUC <span class="req">*</span></label><div><input class="inp" wire:model="form.ruc" maxlength="13">@error('form.ruc')<div class="err">{{ $message }}</div>@enderror</div></div>
+            <div class="form-row"><label class="lbl">RUC <span class="req">*</span></label><div><input class="inp" wire:model="form.ruc" x-data x-filtro="'digitos'" inputmode="numeric" maxlength="13" aria-label="RUC">@error('form.ruc')<div class="err">{{ $message }}</div>@enderror</div></div>
             <div class="form-row"><label class="lbl">IVA (%) <span class="req">*</span></label><div><input type="number" step="0.01" class="inp w-28" wire:model="form.iva_porcentaje">@error('form.iva_porcentaje')<div class="err">{{ $message }}</div>@enderror</div></div>
             <div class="form-row"><label class="lbl">Teléfono / WhatsApp</label><div><input class="inp" wire:model="form.telefono">@error('form.telefono')<div class="err">{{ $message }}</div>@enderror</div></div>
             <div class="form-row"><label class="lbl">Correo</label><div><input class="inp" wire:model="form.email">@error('form.email')<div class="err">{{ $message }}</div>@enderror</div></div>

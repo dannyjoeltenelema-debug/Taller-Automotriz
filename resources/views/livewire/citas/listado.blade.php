@@ -30,7 +30,7 @@
                         <td class="whitespace-nowrap"><strong>{{ $c->fecha_deseada->format('d/m/Y') }}</strong><div class="text-[12px]">{{ $c->franja }} · {{ $c->sede->nombre }}</div></td>
                         <td>
                             <span class="placa">{{ \App\Support\Placa::formatear($c->placa) }}</span>
-                            <div class="muted text-[12px]">{{ $c->vehiculo ? $c->vehiculo->modelo->marca->nombre.' '.$c->vehiculo->modelo->nombre : 'No registrado' }}</div>
+                            <div class="muted text-[12px]">{{ $c->vehiculo ? $c->vehiculo->marca_modelo : 'No registrado' }}</div>
                         </td>
                         <td>{{ $c->cliente_nombre }}<div class="muted text-[12px]">{{ $c->cliente_telefono }}</div></td>
                         <td>{{ $c->motivo }}@if($c->observacion)<div class="muted text-[12px]">{{ \Illuminate\Support\Str::limit($c->observacion, 60) }}</div>@endif</td>
@@ -60,12 +60,12 @@
 
     <x-modal model="modal" tamano="md" submit="guardar" titulo="Nueva cita (recepción)">
         <div class="grid sm:grid-cols-2 gap-3">
-                    <x-campo label="Placa" :req="true" error="form.placa"><input class="inp placa uppercase" wire:model.blur="form.placa" placeholder="PBA-4521"></x-campo>
+                    <x-campo label="Placa" :req="true" error="form.placa"><input class="inp placa uppercase" wire:model.blur="form.placa" x-filtro="'placa'" maxlength="8" placeholder="ABC-1234" autocomplete="off"></x-campo>
                     <x-campo label="Sede" :req="true" error="form.sede_id">
                         <select class="inp" wire:model="form.sede_id">@foreach ($sedes as $s)<option value="{{ $s->id }}" wire:key="sede-{{ $s->id }}">{{ $s->nombre }}</option>@endforeach</select>
                     </x-campo>
                     <x-campo label="Nombre del cliente" :req="true" error="form.cliente_nombre"><input class="inp" wire:model="form.cliente_nombre"></x-campo>
-                    <x-campo label="Teléfono" :req="true" error="form.cliente_telefono"><input class="inp" wire:model="form.cliente_telefono"></x-campo>
+                    <x-campo label="Teléfono" :req="true" error="form.cliente_telefono"><input class="inp" wire:model="form.cliente_telefono" x-filtro="'digitos'" inputmode="tel" maxlength="10" placeholder="09XXXXXXXX" autocomplete="off"></x-campo>
                     <x-campo label="Fecha deseada" :req="true" error="form.fecha_deseada"><input type="date" class="inp" wire:model="form.fecha_deseada" min="{{ now()->toDateString() }}"></x-campo>
                     <x-campo label="Franja horaria" :req="true" error="form.hora_inicio">
                         <select class="inp" wire:model="form.hora_inicio">@foreach (Cita::franjas() as $f)<option value="{{ $f }}" wire:key="opt-{{ $f }}">{{ Cita::etiquetaFranja($f) }}</option>@endforeach</select>

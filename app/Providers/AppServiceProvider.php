@@ -8,6 +8,7 @@ use App\Models\Vehiculo;
 use App\Observers\OrdenTrabajoObserver;
 use App\Observers\VehiculoObserver;
 use App\Support\Catalogos;
+use App\Support\Permisos;
 use Illuminate\Auth\Events\Failed;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Auth\Events\Logout;
@@ -16,6 +17,7 @@ use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
 use Livewire\Livewire;
+use Spatie\Permission\Middleware\PermissionMiddleware;
 use Spatie\Permission\Middleware\RoleMiddleware;
 
 class AppServiceProvider extends ServiceProvider
@@ -39,10 +41,10 @@ class AppServiceProvider extends ServiceProvider
         Event::listen(Logout::class, [AuditarAcceso::class, 'logout']);
         Event::listen(Failed::class, [AuditarAcceso::class, 'fallido']);
 
-        // Las peticiones Livewire (acciones, carga diferida) re-aplican también el middleware de rol de la ruta original.
-        Livewire::addPersistentMiddleware([RoleMiddleware::class]);
+        // Las peticiones Livewire (acciones, carga diferida) re-aplican también el middleware de rol y permiso de la ruta original.
+        Livewire::addPersistentMiddleware([RoleMiddleware::class, PermissionMiddleware::class]);
 
         // superadmin tiene acceso total a cualquier permiso/gate.
-        Gate::before(fn ($user) => $user->hasRole('superadmin') ? true : null);
+        Gate::before(fn ($user) => $user->hasRole(Permisos::SUPERADMIN) ? true : null);
     }
 }

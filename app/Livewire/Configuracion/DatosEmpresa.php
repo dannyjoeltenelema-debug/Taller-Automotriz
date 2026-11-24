@@ -2,18 +2,26 @@
 
 namespace App\Livewire\Configuracion;
 
+use App\Livewire\Concerns\ExigePermiso;
 use App\Models\Empresa;
 use App\Rules\CedulaRucEcuador;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 
-/** Datos del taller (solo superadmin). */
+/** Datos del taller (administrador y superadmin). */
 #[Layout('components.layouts.panel')]
 #[Title('Datos del taller')]
 class DatosEmpresa extends Component
 {
+    use ExigePermiso;
+
     public array $form = [];
+
+    protected function permisoRequerido(): string
+    {
+        return 'taller.ver';
+    }
 
     public function mount(): void
     {
@@ -30,6 +38,7 @@ class DatosEmpresa extends Component
 
     public function guardar(): void
     {
+        $this->authorize('taller.editar');
         $this->validate([
             'form.razon_social' => ['required', 'string', 'max:150'],
             'form.ruc' => ['required', 'digits:13', new CedulaRucEcuador('ruc')],

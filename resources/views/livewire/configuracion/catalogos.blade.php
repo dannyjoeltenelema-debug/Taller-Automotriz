@@ -1,96 +1,112 @@
 <div>
-    <div class="mb-3">
-        <h1 class="page-title">Catálogos</h1>
-        <div class="page-sub">Servicios fijos, checklist de recepción y marcas/modelos</div>
+    <div class="pagina-cab">
+        <div>
+            <h1 class="page-title">Catálogos</h1>
+            <div class="page-sub">Servicios del taller y checklist de recepción</div>
+        </div>
+        @if ($tab === 'servicios')<button class="btn btn-primary" wire:click="nuevoServicio">+ Nuevo servicio</button>@endif
     </div>
 
-    <div class="flex border-b border-[var(--c-border)] mb-3">
-        @foreach (['servicios' => 'Servicios fijos', 'checklist' => 'Checklist de recepción', 'marcas' => 'Marcas y modelos'] as $k => $v)
-            <button wire:click="$set('tab', '{{ $k }}')" wire:key="tab-{{ $k }}" @class(['px-4 py-2 -mb-px border-b-2', 'border-[var(--c-accent)] text-[var(--c-accent)] font-semibold' => $tab === $k, 'border-transparent' => $tab !== $k])>{{ $v }}</button>
+    <div class="pestanas" role="tablist">
+        @foreach (['servicios' => 'Servicios', 'checklist' => 'Checklist de recepción'] as $k => $v)
+            <button type="button" role="tab" class="pestana" wire:click="$set('tab', '{{ $k }}')" wire:key="tab-{{ $k }}" @if ($tab === $k) aria-current="page" aria-selected="true" @endif>{{ $v }}</button>
         @endforeach
     </div>
 
-
-    @if ($tab === 'servicios')
-        <div class="grid lg:grid-cols-3 gap-3">
-            <div class="panel lg:col-span-2 tbl-wrap">
+    @if ($tab === 'checklist')
+        <div class="panel max-w-[760px]" wire:key="panel-checklist">
+            <form class="filtros" wire:submit="agregarChecklist" novalidate>
+                <input class="inp flex-1" wire:model="c_nombre" maxlength="{{ config('taller.ordenes.checklist.nombre_max') }}" placeholder="Nuevo ítem de checklist" aria-label="Nuevo ítem de checklist">
+                <x-boton-guardar accion="agregarChecklist" texto="Agregar" />
+                @error('c_nombre')<div class="err w-full">{{ $message }}</div>@enderror
+            </form>
+            <div class="tbl-wrap">
                 <table class="tbl">
-                    <thead><tr><th>Servicio</th><th>Descripción</th><th class="num">Precio ref.</th><th>Estado</th><th></th></tr></thead>
+                    <thead><tr><th class="num">#</th><th>Ítem</th><th>Estado</th><th class="acciones">Acciones</th></tr></thead>
                     <tbody>
-                    @foreach ($servicios as $s)
-                        <tr wire:key="s-{{ $s->id }}" @class(['muted' => ! $s->activo])>
-                            <td class="font-medium">{{ $s->nombre }}</td>
-                            <td class="text-[12px]">{{ $s->descripcion }}</td>
-                            <td class="num">{{ \App\Support\Dinero::mostrar($s->precio_referencial) }}</td>
-                            <td>{{ $s->activo ? 'Activo' : 'Inactivo' }}</td>
-                            <td class="text-right whitespace-nowrap">
-                                <button class="btn btn-sm" wire:click="editarServicio({{ $s->id }})">Editar</button>
-                                <button class="btn btn-sm" wire:click="toggleServicio({{ $s->id }})">{{ $s->activo ? 'Desactivar' : 'Activar' }}</button>
+                    @forelse ($checklist as $c)
+                        <tr wire:key="c-{{ $c->id }}" @class(['muted' => ! $c->activo])>
+                            <td class="w-10 num">{{ $loop->iteration }}</td>
+                            <td>{{ $c->nombre }}</td>
+                            <td><span @class(['badge', 'st-listo_entrega' => $c->activo, 'st-entregado' => ! $c->activo])>{{ $c->activo ? 'Activo' : 'Inactivo' }}</span></td>
+                            <td class="acciones">
+                                <button class="btn btn-sm" wire:click="moverChecklist({{ $c->id }}, -1)" title="Subir" aria-label="Subir {{ $c->nombre }}" @disabled($loop->first)>↑</button>
+                                <button class="btn btn-sm" wire:click="moverChecklist({{ $c->id }}, 1)" title="Bajar" aria-label="Bajar {{ $c->nombre }}" @disabled($loop->last)>↓</button>
+                                <button class="btn btn-sm" wire:click="renombrarChecklist({{ $c->id }})">Renombrar</button>
+                                <button class="btn btn-sm" wire:click="toggleChecklist({{ $c->id }})">{{ $c->activo ? 'Desactivar' : 'Activar' }}</button>
+                                <button class="btn btn-sm btn-danger" wire:click="eliminarChecklist({{ $c->id }})" wire:confirm="¿Eliminar «{{ $c->nombre }}»?">Eliminar</button>
                             </td>
                         </tr>
-                    @endforeach
+                    @empty
+                        <x-tabla-vacia :cols="4" />
+                    @endforelse
                     </tbody>
                 </table>
             </div>
-            <form class="panel" wire:submit="guardarServicio">
-                <div class="panel-head">{{ $servicioId ? 'Editar servicio' : 'Nuevo servicio' }}</div>
-                <div class="panel-body space-y-3">
-                    <x-campo label="Nombre" :req="true" error="s_nombre"><input class="inp" wire:model="s_nombre"></x-campo>
-                    <x-campo label="Descripción" error="s_descripcion"><input class="inp" wire:model="s_descripcion"></x-campo>
-                    <x-campo label="Precio referencial (USD, sin IVA)" :req="true" error="s_precio"><input type="number" step="0.01" class="inp" wire:model="s_precio"></x-campo>
-                    <div class="flex justify-end gap-2">
-                        @if ($servicioId)<button type="button" class="btn" wire:click="$set('servicioId', null)">Nuevo</button>@endif
-                        <button class="btn btn-primary">Guardar</button>
-                    </div>
-                </div>
-            </form>
-        </div>
-    @elseif ($tab === 'checklist')
-        <div class="panel max-w-[640px]">
-            <form class="panel-head" wire:submit="agregarChecklist">
-                <input class="inp" wire:model="c_nombre" placeholder="Nuevo ítem de checklist">
-                <button class="btn btn-primary">Agregar</button>
-            </form>
-            @error('c_nombre')<div class="err px-3">{{ $message }}</div>@enderror
-            <table class="tbl">
-                <tbody>
-                @foreach ($checklist as $c)
-                    <tr wire:key="c-{{ $c->id }}" @class(['muted' => ! $c->activo])>
-                        <td class="w-10 num">{{ $loop->iteration }}</td>
-                        <td>{{ $c->nombre }}</td>
-                        <td class="text-right whitespace-nowrap">
-                            <button class="btn btn-sm" wire:click="moverChecklist({{ $c->id }}, -1)" title="Subir">↑</button>
-                            <button class="btn btn-sm" wire:click="moverChecklist({{ $c->id }}, 1)" title="Bajar">↓</button>
-                            <button class="btn btn-sm" wire:click="toggleChecklist({{ $c->id }})">{{ $c->activo ? 'Desactivar' : 'Activar' }}</button>
-                        </td>
-                    </tr>
-                @endforeach
-                </tbody>
-            </table>
         </div>
     @else
-        <div class="grid lg:grid-cols-3 gap-3">
-            <div class="panel lg:col-span-2 tbl-wrap">
+        <div class="panel" wire:key="panel-servicios">
+            <div class="filtros"><span class="muted text-[12.5px]">Destacados (botones fijos de la OT): {{ $destacados }} de {{ config('taller.ordenes.destacados_max') }}</span></div>
+            <div class="tbl-wrap tbl-listado">
                 <table class="tbl">
-                    <thead><tr><th class="w-40">Marca</th><th>Modelos</th></tr></thead>
-                    <tbody>
-                    @foreach ($marcas as $m)
-                        <tr wire:key="m-{{ $m->id }}"><td class="font-medium">{{ $m->nombre }}</td><td>{{ $m->modelos->pluck('nombre')->join(', ') }}</td></tr>
-                    @endforeach
-                    </tbody>
+                    <thead><tr><th class="num">Orden</th><th>Servicio</th><th>Descripción</th><th class="num">Precio ref.</th><th>Destacado</th><th>Estado</th><th class="acciones">Acciones</th></tr></thead>
+                    @forelse ($grupos as $categoria => $lista)
+                        <tbody wire:key="cat-{{ Str::slug($categoria) }}">
+                            <tr class="fila-grupo"><td colspan="7">{{ $categoria }}</td></tr>
+                            @foreach ($lista as $s)
+                                <tr wire:key="s-{{ $s->id }}" data-fila="srv-{{ $s->id }}" @class(['muted' => ! $s->activo])>
+                                    <td class="num">{{ $s->orden }}</td>
+                                    <td class="font-medium">{{ $s->nombre }}</td>
+                                    <td class="text-[12px]">{{ $s->descripcion ?? '—' }}</td>
+                                    <td class="num">{{ \App\Support\Dinero::mostrar($s->precio_referencial) }}</td>
+                                    <td>@if ($s->destacado)<span class="badge st-confirmada">Destacado</span>@else<span class="muted">—</span>@endif</td>
+                                    <td><span @class(['badge', 'st-listo_entrega' => $s->activo, 'st-entregado' => ! $s->activo])>{{ $s->activo ? 'Activo' : 'Inactivo' }}</span></td>
+                                    <td class="acciones">
+                                        <button class="btn btn-sm" wire:click="editarServicio({{ $s->id }})">Editar</button>
+                                        <button class="btn btn-sm" wire:click="toggleServicio({{ $s->id }})">{{ $s->activo ? 'Desactivar' : 'Activar' }}</button>
+                                        <button class="btn btn-sm btn-danger" wire:click="eliminarServicio({{ $s->id }})" wire:confirm="¿Eliminar «{{ $s->nombre }}»?">Eliminar</button>
+                                    </td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    @empty
+                        <tbody><x-tabla-vacia :cols="7" /></tbody>
+                    @endforelse
                 </table>
             </div>
-            <form class="panel" wire:submit="agregarModelo">
-                <div class="panel-head">Agregar modelo</div>
-                <div class="panel-body space-y-3">
-                    <x-campo label="Marca (existente o nueva)" :req="true" error="m_marca">
-                        <input class="inp" list="dl-cat-marcas" wire:model="m_marca">
-                        <datalist id="dl-cat-marcas">@foreach ($marcas as $m)<option value="{{ $m->nombre }}" wire:key="opt-{{ $m->nombre }}">@endforeach</datalist>
-                    </x-campo>
-                    <x-campo label="Modelo" :req="true" error="m_modelo"><input class="inp" wire:model="m_modelo"></x-campo>
-                    <div class="flex justify-end"><button class="btn btn-primary">Agregar</button></div>
-                </div>
-            </form>
         </div>
     @endif
+
+    <x-modal model="modalServicio" tamano="md" submit="guardarServicio" titulo="Servicio">
+        <x-slot:cabecera>{{ $servicioId ? 'Editar servicio' : 'Nuevo servicio' }}</x-slot:cabecera>
+        <div class="grid sm:grid-cols-2 gap-3">
+            <x-campo label="Nombre" :req="true" error="servicio.nombre" class="sm:col-span-2"><input class="inp" wire:model="servicio.nombre" maxlength="120" autocomplete="off"></x-campo>
+            <x-campo label="Descripción" error="servicio.descripcion" class="sm:col-span-2"><input class="inp" wire:model="servicio.descripcion" maxlength="255" autocomplete="off"></x-campo>
+            <x-campo label="Categoría" error="servicio.categoria" class="sm:col-span-2">
+                <input class="inp" list="dl-categorias" wire:model="servicio.categoria" maxlength="60" autocomplete="off">
+                <datalist id="dl-categorias">@foreach ($categorias as $cat)<option value="{{ $cat }}" wire:key="dl-{{ Str::slug($cat) }}">@endforeach</datalist>
+            </x-campo>
+            <x-campo label="Precio referencial (USD, sin IVA)" :req="true" error="servicio.precio_referencial"><input class="inp" inputmode="decimal" x-filtro="'decimal'" wire:model="servicio.precio_referencial" autocomplete="off"></x-campo>
+            <x-campo label="Orden" :req="true" error="servicio.orden"><input class="inp" inputmode="numeric" x-filtro="'digitos'" maxlength="4" wire:model="servicio.orden" autocomplete="off"></x-campo>
+            <div>
+                <label class="inline-flex items-center gap-2"><input type="checkbox" class="chk-casilla" wire:model="servicio.activo"> Activo</label>
+            </div>
+            <div>
+                <label class="inline-flex items-center gap-2"><input type="checkbox" class="chk-casilla" wire:model="servicio.destacado"> Destacado (botón fijo en la OT)</label>
+                @error('servicio.destacado') <div class="err">{{ $message }}</div> @enderror
+            </div>
+        </div>
+        <x-slot:pie>
+            <button type="button" class="btn" x-on:click="cerrar()">{{ __('panel.cancelar') }}</button>
+            <x-boton-guardar accion="guardarServicio" />
+        </x-slot:pie>
+    </x-modal>
+
+    <x-modal model="renombrandoId" tamano="sm" submit="guardarNombreChecklist" titulo="Renombrar ítem">
+        <x-campo label="Nombre" :req="true" error="c_renombrar"><input class="inp" wire:model="c_renombrar" maxlength="{{ config('taller.ordenes.checklist.nombre_max') }}" autocomplete="off"></x-campo>
+        <x-slot:pie>
+            <button type="button" class="btn" x-on:click="cerrar()">{{ __('panel.cancelar') }}</button>
+            <x-boton-guardar accion="guardarNombreChecklist" />
+        </x-slot:pie>
+    </x-modal>
 </div>
