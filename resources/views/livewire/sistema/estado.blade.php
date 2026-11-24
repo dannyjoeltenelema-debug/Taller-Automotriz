@@ -1,5 +1,5 @@
 <div class="anim-aparece">
-    <div class="flex flex-wrap items-end justify-between gap-2 mb-3">
+    <div class="pagina-cab">
         <div>
             <h1 class="page-title">Estado del sistema</h1>
             <div class="page-sub">Versiones, entorno y tamaño de la base de datos. Esta pantalla no ejecuta migraciones ni nada destructivo</div>

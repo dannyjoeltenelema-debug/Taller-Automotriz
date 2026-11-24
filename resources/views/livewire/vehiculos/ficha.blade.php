@@ -1,6 +1,6 @@
 @php($v = $vehiculo)
 <div>
-    <div class="flex flex-wrap items-end justify-between gap-2 mb-3">
+    <div class="pagina-cab">
         <div>
             <div class="page-sub"><a href="{{ route('vehiculos.index') }}" wire:navigate class="link">Vehículos</a> /</div>
             <h1 class="page-title"><span class="placa">{{ $v->placa_formateada }}</span> · {{ $v->modelo->marca->nombre }} {{ $v->modelo->nombre }} {{ $v->anio }}</h1>

@@ -7,7 +7,7 @@
     @include('livewire.sistema.partials.pestanas-errores', ['activa' => 'logs'])
 
     <div class="panel">
-        <div class="panel-head justify-start flex-wrap">
+        <div class="filtros">
             <select class="inp w-auto" wire:model.live="archivo" aria-label="Archivo">
                 @forelse ($archivos as $a)
                     <option value="{{ $a['nombre'] }}" wire:key="log-{{ $a['nombre'] }}">{{ $a['nombre'] }} ({{ number_format($a['kb'], 1) }} KB)</option>
@@ -41,7 +41,7 @@
                             </td>
                         </tr>
                     @empty
-                        <tr><td colspan="3" class="text-center muted py-6">Sin entradas{{ $nivel ? ' de nivel '.strtoupper($nivel) : '' }}.</td></tr>
+                        <tr class="fila-vacia"><td colspan="3">Sin entradas{{ $nivel ? ' de nivel '.strtoupper($nivel) : '' }}.</td></tr>
                     @endforelse
                     </tbody>
                 </table>

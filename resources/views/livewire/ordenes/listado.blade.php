@@ -1,5 +1,5 @@
 <div>
-    <div class="flex flex-wrap items-end justify-between gap-2 mb-3">
+    <div class="pagina-cab">
         <div>
             <h1 class="page-title">Órdenes de trabajo</h1>
             <div class="page-sub">Recepción, seguimiento y entrega de vehículos</div>
@@ -15,9 +15,8 @@
     </div>
 
     <div class="panel">
-        <div class="panel-head">
-            <div class="flex flex-wrap items-center gap-2 w-full">
-                <input type="search" wire:model.live.debounce.300ms="buscar" class="inp max-w-sm"
+        <div class="filtros">
+                <input type="search" wire:model.live.debounce.300ms="buscar" class="inp inp-buscar" aria-label="Buscar orden"
                        placeholder="Buscar por placa, cédula/RUC, nombre o código OT">
                 <select wire:model.live="estado" class="inp w-auto">
                     <option value="activas">Activas (no entregadas)</option>
@@ -26,9 +25,8 @@
                     @endforeach
                     <option value="todas">Todas</option>
                 </select>
-            </div>
         </div>
-        <div class="tbl-wrap relative">
+        <div class="tbl-wrap tbl-listado relative">
             <x-skeleton-tabla target="buscar,estado" />
             <table class="tbl">
                 <thead>
@@ -41,7 +39,7 @@
                     <th class="num">Total</th>
                     <th>Estado</th>
                     <th>Cobro</th>
-                    <th class="text-right">Acciones</th>
+                    <th class="acciones">Acciones</th>
                 </tr>
                 </thead>
                 <tbody>
@@ -78,35 +76,32 @@
                             <x-estado :estado="$o->estado_cobro" :labels="['pendiente' => 'Pendiente', 'pagado' => 'Pagado']" />
                             @if ($o->forma_cobro)<div class="muted text-[11.5px]">{{ \App\Models\OrdenTrabajo::etiquetaFormaCobro($o->forma_cobro) }}</div>@endif
                         </td>
-                        <td class="text-right whitespace-nowrap">
+                        <td class="acciones">
                             <a href="{{ route('ordenes.edit', $o) }}" wire:navigate class="btn btn-sm">Ver / Editar</a>
                             <a href="{{ route('vehiculos.etiqueta', $o->vehiculo_id) }}" target="_blank" class="btn btn-sm">Etiqueta QR</a>
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="9" class="text-center muted py-6">No hay órdenes que coincidan con la búsqueda.</td></tr>
+                    <x-tabla-vacia :cols="9" />
                 @endforelse
                 </tbody>
             </table>
         </div>
         @if ($ordenes->hasPages())
-            <div class="px-3 py-2 border-t border-[var(--c-border)]">{{ $ordenes->links() }}</div>
+            <div class="panel-paginas">{{ $ordenes->links() }}</div>
         @endif
     </div>
 
-    @if ($porEntregar)
-        <div class="modal-back" wire:transition wire:key="modal-entrega">
-            <div class="modal max-w-[460px]" role="dialog" aria-modal="true">
-                <div class="modal-head"><span>Entregar con cobro pendiente</span><button type="button" wire:click="cancelarEntrega">✕</button></div>
-                <div class="p-4 space-y-2">
+    <x-modal model="entregaPendienteId" tamano="sm" cerrar="cancelarEntrega" titulo="Entregar con cobro pendiente">
+        @if ($porEntregar)
+        <div class="space-y-2">
                     <p>La orden <strong>{{ $porEntregar->codigo }}</strong> tiene el cobro pendiente ({{ \App\Support\Dinero::mostrar($porEntregar->total) }}).</p>
                     <p class="muted text-[12.5px]">Puede entregarla igual; el cobro seguirá pendiente hasta que se registre en la orden.</p>
                 </div>
-                <div class="modal-foot">
-                    <button type="button" class="btn" wire:click="cancelarEntrega">Cancelar</button>
+        @endif
+        <x-slot:pie>
+                    <button type="button" class="btn" x-on:click="cerrar()">Cancelar</button>
                     <button type="button" class="btn btn-primary" wire:click="confirmarEntrega" wire:loading.attr="disabled" wire:target="confirmarEntrega">Entregar de todas formas</button>
-                </div>
-            </div>
-        </div>
-    @endif
+                </x-slot:pie>
+    </x-modal>
 </div>

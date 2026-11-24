@@ -52,7 +52,7 @@
             <x-campo label="Intervalo de mantenimiento (km)" error="intervalo_mantenimiento_km"><input type="number" class="inp" wire:model="intervalo_mantenimiento_km"></x-campo>
             <label class="flex items-center gap-2 mt-5"><input type="checkbox" wire:model="activo"> Vehículo activo</label>
         </div>
-        <div class="modal-foot">
+        <div class="panel-pie">
             <span class="muted text-[12px] mr-auto" wire:dirty>Cambios sin guardar</span>
             <a href="{{ $vehiculo ? route('vehiculos.show', $vehiculo) : route('vehiculos.index') }}" wire:navigate class="btn">Cancelar</a>
             <button type="submit" class="btn btn-primary" wire:loading.attr="disabled" wire:target="guardar"><span wire:loading.remove wire:target="guardar">Guardar</span><span wire:loading wire:target="guardar">Guardando…</span></button>

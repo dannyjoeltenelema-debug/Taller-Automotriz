@@ -116,6 +116,7 @@ class Formulario extends Component
 
     public function mount(?OrdenTrabajo $orden = null): void
     {
+        $this->resetNuevo(); // el modal de alta rápida siempre está en la página (x-show)
         if ($orden?->exists) {
             $this->ordenMontada = $orden;
             $this->ordenId = $orden->id;
@@ -145,7 +146,6 @@ class Formulario extends Component
         // Sin marcar: al marcar un ítem (en el navegador) su texto se anota en Observaciones.
         $this->checklist = Catalogos::checklist()
             ->map(fn ($c) => ['nombre' => $c->nombre, 'ok' => false, 'nota' => '', 'manual' => false])->values()->all();
-        $this->resetNuevo();
 
         // ?cita=ID → "Convertir en OT" (sin parámetro no se consulta nada)
         $citaId = request()->integer('cita');

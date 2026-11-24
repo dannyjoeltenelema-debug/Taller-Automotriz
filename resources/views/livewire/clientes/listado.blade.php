@@ -1,5 +1,5 @@
 <div>
-    <div class="flex flex-wrap items-end justify-between gap-2 mb-3">
+    <div class="pagina-cab">
         <div>
             <h1 class="page-title">Clientes</h1>
             <div class="page-sub">Personas y empresas propietarias de vehículos</div>
@@ -9,14 +9,14 @@
 
 
     <div class="panel">
-        <div class="panel-head">
-            <input type="search" class="inp max-w-sm" wire:model.live.debounce.300ms="buscar" placeholder="Buscar por cédula/RUC, nombre o placa">
-            <span class="muted text-[12px] font-normal">{{ $clientes->total() }} registros</span>
+        <div class="filtros">
+            <input type="search" class="inp inp-buscar" aria-label="Buscar cliente" wire:model.live.debounce.300ms="buscar" placeholder="Buscar por cédula/RUC, nombre o placa">
+            <span class="filtros-total">{{ $clientes->total() }} registros</span>
         </div>
-        <div class="tbl-wrap relative">
+        <div class="tbl-wrap tbl-listado relative">
             <x-skeleton-tabla target="buscar" />
             <table class="tbl">
-                <thead><tr><th>Nombre / Razón social</th><th>Documento</th><th>Teléfono</th><th>Correo</th><th>Convenio</th><th>Vehículos</th><th class="num">OT</th><th></th></tr></thead>
+                <thead><tr><th>Nombre / Razón social</th><th>Documento</th><th>Teléfono</th><th>Correo</th><th>Convenio</th><th>Vehículos</th><th class="num">OT</th><th class="acciones">Acciones</th></tr></thead>
                 <tbody>
                 @forelse ($clientes as $c)
                     <tr wire:key="cli-{{ $c->id }}" data-fila="cli-{{ $c->id }}">
@@ -31,25 +31,23 @@
                             @endforeach
                         </td>
                         <td class="num">{{ $c->ordenes_count }}</td>
-                        <td class="text-right whitespace-nowrap">
+                        <td class="acciones">
                             <button class="btn btn-sm" wire:click="editar({{ $c->id }})">Editar</button>
                             <a class="btn btn-sm" href="{{ route('vehiculos.create', ['cliente' => $c->id]) }}" wire:navigate>+ Vehículo</a>
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="8" class="text-center muted py-6">Sin clientes.</td></tr>
+                    <x-tabla-vacia :cols="8" />
                 @endforelse
                 </tbody>
             </table>
         </div>
-        @if ($clientes->hasPages())<div class="px-3 py-2 border-t border-[var(--c-border)]">{{ $clientes->links() }}</div>@endif
+        @if ($clientes->hasPages())<div class="panel-paginas">{{ $clientes->links() }}</div>@endif
     </div>
 
-    @if ($modal)
-        <div class="modal-back" wire:transition>
-            <form class="modal" wire:submit="guardar">
-                <div class="modal-head"><span>{{ $editandoId ? 'Editar cliente' : 'Nuevo cliente' }}</span><button type="button" wire:click="$set('modal', false)">✕</button></div>
-                <div class="p-4 grid sm:grid-cols-2 gap-3">
+    <x-modal model="modal" tamano="lg" submit="guardar" titulo="Formulario">
+        <x-slot:cabecera>{{ $editandoId ? 'Editar cliente' : 'Nuevo cliente' }}</x-slot:cabecera>
+        <div class="grid sm:grid-cols-2 gap-3">
                     <x-campo label="Nombre / Razón social" :req="true" error="nombres" class="sm:col-span-2"><input class="inp" wire:model="nombres"></x-campo>
                     <x-campo label="Documento" :req="true" error="numero_documento">
                         <div class="flex gap-1">
@@ -64,12 +62,10 @@
                     <x-campo label="Dirección" error="direccion"><input class="inp" wire:model="direccion"></x-campo>
                     <x-selector-convenio model="empresa_colaboradora_id" :convenios="$convenios" class="sm:col-span-2" />
                 </div>
-                <div class="modal-foot">
+        <x-slot:pie>
                     <span class="muted text-[12px] mr-auto" wire:dirty>Cambios sin guardar</span>
-                    <button type="button" class="btn" wire:click="$set('modal', false)">Cancelar</button>
-                    <button type="submit" class="btn btn-primary" wire:loading.attr="disabled" wire:target="guardar"><span wire:loading.remove wire:target="guardar">Guardar</span><span wire:loading wire:target="guardar">Guardando…</span></button>
-                </div>
-            </form>
-        </div>
-    @endif
+                    <button type="button" class="btn" x-on:click="cerrar()">Cancelar</button>
+                    <x-boton-guardar accion="guardar" texto="Guardar" cargando="Guardando…" />
+                </x-slot:pie>
+    </x-modal>
 </div>

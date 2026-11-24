@@ -22,6 +22,13 @@
 
 [x-cloak] { display: none !important; }
 
+/* El fondo del panel llega siempre al borde de la ventana (sin franjas blancas al hacer scroll o con contenido corto). */
+html { background: var(--c-bg); }
+/* Modal abierto: la página de atrás no se mueve; --ancho-scroll compensa la barra de scroll que desaparece. */
+html.modal-abierto { overflow: hidden; }
+html.modal-abierto body { overflow: hidden; padding-right: var(--ancho-scroll, 0px); }
+html.modal-abierto .topbar { padding-right: calc(12px + var(--ancho-scroll, 0px)); }
+
 @layer components {
     .ui { font-family: var(--font-ui); background: var(--c-bg); color: var(--c-text); font-size: 13.5px; line-height: 1.45; }
 
@@ -50,12 +57,28 @@
 
     /* Tablas densas */
     .tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
-    .tbl th { text-align: left; font-weight: 600; font-size: 12px; color: #374151; background: #F3F4F6; border-bottom: 1px solid var(--c-border); padding: 6px 8px; white-space: nowrap; }
-    .tbl td { border-bottom: 1px solid var(--c-border-soft); padding: 5px 8px; vertical-align: middle; }
+    .tbl th { text-align: left; font-weight: 600; font-size: 12px; color: #374151; background: #F3F4F6; border-bottom: 1px solid var(--c-border); padding: 7px 10px; white-space: nowrap; }
+    .tbl td { border-bottom: 1px solid var(--c-border-soft); padding: 5px 10px; vertical-align: middle; height: 38px; }
+    .tbl tbody tr:last-child td { border-bottom: 0; }
     .tbl tbody tr:hover { background: var(--c-row-hover); }
     .tbl .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
     .tbl .muted, .muted { color: var(--c-muted); }
+    .tbl .acciones { text-align: right; white-space: nowrap; width: 1%; }
+    .tbl .fila-vacia td { height: 88px; text-align: center; color: var(--c-muted); }
+    .tbl .fila-vacia:hover { background: none; }
     .tbl-wrap { overflow-x: auto; }
+    /* Listados: la tabla hace scroll dentro de su caja y la cabecera queda fija. */
+    .tbl-listado { overflow: auto; max-height: max(340px, calc(100dvh - 236px)); overscroll-behavior-x: contain; }
+    .tbl-listado .tbl { border-collapse: separate; border-spacing: 0; }
+    .tbl-listado .tbl th { position: sticky; top: 0; z-index: 2; }
+
+    /* Cabecera de página (título + acciones) y barra de filtros de un listado */
+    .pagina-cab { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
+    .filtros { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--c-border); background: var(--color-erp-fondo-suave); }
+    .filtros .inp { width: auto; max-width: 100%; }
+    .filtros .inp-buscar { flex: 1 1 240px; max-width: 380px; }
+    .filtros .filtros-total { margin-left: auto; color: var(--c-muted); font-size: 12px; white-space: nowrap; }
+    .panel-paginas { padding: 8px 12px; border-top: 1px solid var(--c-border); }
 
     /* Formularios */
     .lbl { display: block; font-size: 12px; font-weight: 600; color: #374151; margin-bottom: 2px; }
@@ -165,11 +188,24 @@
     .alert-err { background: #FEF2F2; border-color: #FCA5A5; color: #991B1B; }
     .alert-info { background: var(--c-accent-soft); border-color: #BFDBFE; color: var(--c-accent); }
 
-    /* Modal */
-    .modal-back { position: fixed; inset: 0; background: rgba(17, 24, 39, .45); z-index: 40; display: flex; align-items: flex-start; justify-content: center; padding: 40px 12px; overflow-y: auto; }
-    .modal { background: #fff; border: 1px solid var(--c-border); border-radius: 3px; width: 100%; max-width: 720px; }
-    .modal-head { padding: 9px 14px; border-bottom: 1px solid var(--c-border); font-weight: 600; display: flex; justify-content: space-between; background: var(--color-erp-fondo-suave); }
-    .modal-foot { padding: 9px 14px; border-top: 1px solid var(--c-border); display: flex; justify-content: flex-end; gap: 8px; background: var(--color-erp-fondo-suave); }
+    /* Modal (<x-modal>): fondo sobre toda la ventana, caja en columna con cabecera y pie fijos y cuerpo con scroll propio. */
+    .modal-fondo { position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center; padding: 1rem; background: rgb(17 24 39 / .45); }
+    .modal-caja { display: flex; flex-direction: column; width: 100%; max-height: calc(100dvh - 2rem); background: var(--c-surface); border: 1px solid var(--c-border); border-radius: 4px; overflow: hidden; }
+    .modal-caja:focus { outline: none; }
+    .modal-sm { max-width: 460px; } .modal-md { max-width: 620px; } .modal-lg { max-width: 840px; } .modal-xl { max-width: 1140px; }
+    .modal-cab { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 16px; border-bottom: 1px solid var(--c-border); font-weight: 600; background: var(--color-erp-fondo-suave); }
+    .modal-x { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 3px; color: var(--c-muted); cursor: pointer; }
+    .modal-x:hover { background: var(--c-border-soft); color: var(--c-text); }
+    .modal-x:focus-visible { outline: 2px solid var(--c-accent); outline-offset: -1px; }
+    .modal-cuerpo { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 16px; }
+    .modal-pie { flex: none; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; padding: 10px 16px; border-top: 1px solid var(--c-border); background: var(--color-erp-fondo-suave); }
+    @media (max-width: 639.98px) {
+        .modal-fondo { padding: 0; align-items: stretch; }
+        .modal-caja { max-width: none; height: 100dvh; max-height: 100dvh; border: 0; border-radius: 0; }
+    }
+
+    /* Pie de un formulario de página (no modal). */
+    .panel-pie { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; padding: 10px 12px; border-top: 1px solid var(--c-border); background: var(--color-erp-fondo-suave); }
 
     /* Dropdown de resultados */
     .dropdown { position: absolute; z-index: 30; left: 0; right: 0; top: 100%; background: #fff; border: 1px solid var(--c-border); border-top: 0; max-height: 260px; overflow-y: auto; }

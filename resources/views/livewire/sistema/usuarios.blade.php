@@ -1,6 +1,6 @@
 @php use App\Models\Empleado; @endphp
 <div>
-    <div class="flex flex-wrap items-end justify-between gap-2 mb-3">
+    <div class="pagina-cab">
         <div>
             <h1 class="page-title">Usuarios y roles</h1>
             <div class="page-sub">Cuentas del panel: el usuario es la cédula. El rol (Spatie) define el acceso; el cargo del empleado es solo descriptivo</div>
@@ -16,13 +16,13 @@
     @endif
 
     <div class="panel">
-        <div class="panel-head justify-start">
+        <div class="filtros">
             <input class="inp w-64" type="search" placeholder="Buscar por nombre o cédula…" wire:model.live.debounce.300ms="buscar" aria-label="Buscar">
         </div>
-        <div class="tbl-wrap relative">
+        <div class="tbl-wrap tbl-listado relative">
             <x-skeleton-tabla target="buscar" :filas="4" />
             <table class="tbl">
-                <thead><tr><th>Nombre</th><th>Usuario (cédula)</th><th>Correo</th><th>Rol</th><th>Empleado vinculado</th><th>Acceso</th><th></th></tr></thead>
+                <thead><tr><th>Nombre</th><th>Usuario (cédula)</th><th>Correo</th><th>Rol</th><th>Empleado vinculado</th><th>Acceso</th><th class="acciones">Acciones</th></tr></thead>
                 <tbody>
                 @forelse ($usuarios as $u)
                     <tr wire:key="usr-{{ $u->id }}" @class(['muted' => $u->bloqueado_at])>
@@ -32,7 +32,7 @@
                         <td>{{ $u->roles->pluck('name')->join(', ') ?: 'sin rol' }}</td>
                         <td>{{ $u->empleado ? $u->empleado->apellidos.', '.$u->empleado->nombres.' ('.(Empleado::CARGOS[$u->empleado->cargo] ?? $u->empleado->cargo).')' : '—' }}</td>
                         <td>{!! $u->bloqueado_at ? '<span class="badge st-cancelado">Bloqueado</span>' : '<span class="badge st-listo_entrega">Habilitado</span>' !!}</td>
-                        <td class="text-right whitespace-nowrap">
+                        <td class="acciones">
                             <button class="btn btn-sm" wire:click="editar({{ $u->id }})">Editar</button>
                             <button class="btn btn-sm" wire:click="pedirConfirmacion({{ $u->id }}, 'restablecer')">Restablecer contraseña</button>
                             @if ($u->bloqueado_at)
@@ -43,19 +43,17 @@
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="7" class="text-center muted py-6">Sin usuarios.</td></tr>
+                    <x-tabla-vacia :cols="7" />
                 @endforelse
                 </tbody>
             </table>
         </div>
-        @if ($usuarios->hasPages())<div class="px-3 py-2 border-t border-[var(--c-border)]">{{ $usuarios->links() }}</div>@endif
+        @if ($usuarios->hasPages())<div class="panel-paginas">{{ $usuarios->links() }}</div>@endif
     </div>
 
-    @if ($modal)
-        <div class="modal-back" wire:transition wire:key="modal-usuario">
-            <form class="modal max-w-[560px]" wire:submit="guardar">
-                <div class="modal-head"><span>{{ $editandoId ? 'Editar usuario' : 'Nuevo usuario' }}</span><button type="button" wire:click="$set('modal', false)">✕</button></div>
-                <div class="p-4 grid sm:grid-cols-2 gap-3">
+    <x-modal model="modal" tamano="md" submit="guardar" titulo="Formulario">
+        <x-slot:cabecera>{{ $editandoId ? 'Editar usuario' : 'Nuevo usuario' }}</x-slot:cabecera>
+        <div class="grid sm:grid-cols-2 gap-3">
                     <x-campo label="Nombre" :req="true" error="form.name" class="sm:col-span-2"><input class="inp" wire:model="form.name"></x-campo>
                     <x-campo label="Cédula (usuario)" :req="true" error="form.cedula"><input class="inp" wire:model="form.cedula" inputmode="numeric" maxlength="10"></x-campo>
                     <x-campo label="Correo (recuperar contraseña)" error="form.email"><input class="inp" type="email" wire:model="form.email"></x-campo>
@@ -75,25 +73,17 @@
                         <input class="inp" type="password" wire:model="form.password" autocomplete="new-password">
                     </x-campo>
                 </div>
-                <div class="modal-foot">
+        <x-slot:pie>
                     <span class="muted text-[12px] mr-auto" wire:dirty wire:target="form">Cambios sin guardar</span>
-                    <button type="button" class="btn" wire:click="$set('modal', false)">Cancelar</button>
-                    <button type="submit" class="btn btn-primary" wire:loading.attr="disabled" wire:target="guardar">
-                        <span wire:loading.remove wire:target="guardar">Guardar</span><span wire:loading wire:target="guardar">Guardando…</span>
-                    </button>
-                </div>
-            </form>
-        </div>
-    @endif
+                    <button type="button" class="btn" x-on:click="cerrar()">Cancelar</button>
+                    <x-boton-guardar accion="guardar" texto="Guardar" cargando="Guardando…" />
+                </x-slot:pie>
+    </x-modal>
 
-    @if ($confirmando)
-        <div class="modal-back" wire:transition wire:key="modal-confirmar">
-            <div class="modal max-w-[460px]" role="dialog" aria-modal="true">
-                <div class="modal-head">
-                    <span>{{ ['bloquear' => 'Bloquear acceso', 'desbloquear' => 'Desbloquear acceso', 'restablecer' => 'Restablecer contraseña'][$confirmarAccion] }}</span>
-                    <button type="button" wire:click="cancelarConfirmacion">✕</button>
-                </div>
-                <div class="p-4">
+    <x-modal model="confirmarId" tamano="sm" titulo="Detalle">
+        <x-slot:cabecera>@if ($confirmando){{ ['bloquear' => 'Bloquear acceso', 'desbloquear' => 'Desbloquear acceso', 'restablecer' => 'Restablecer contraseña'][$confirmarAccion] }}@endif</x-slot:cabecera>
+        @if ($confirmando)
+        <div>
                     @if ($confirmarAccion === 'bloquear')
                         <p><strong>{{ $confirmando->name }}</strong> no podrá iniciar sesión y se cerrarán sus sesiones abiertas.</p>
                     @elseif ($confirmarAccion === 'desbloquear')
@@ -102,13 +92,13 @@
                         <p>Se generará una contraseña temporal para <strong>{{ $confirmando->name }}</strong> y se cerrará su "Recordarme". La contraseña se muestra una sola vez.</p>
                     @endif
                 </div>
-                <div class="modal-foot">
-                    <button type="button" class="btn" wire:click="cancelarConfirmacion">Cancelar</button>
-                    <button type="button" class="btn btn-primary" wire:click="confirmar" wire:loading.attr="disabled" wire:target="confirmar">
-                        <span wire:loading.remove wire:target="confirmar">Confirmar</span><span wire:loading wire:target="confirmar">Procesando…</span>
-                    </button>
-                </div>
-            </div>
-        </div>
-    @endif
+        @endif
+        <x-slot:pie>
+            @if ($confirmando)
+                    <button type="button" class="btn" x-on:click="cerrar()">Cancelar</button>
+                    <x-boton-guardar tipo="button" wire:click="confirmar" accion="confirmar" texto="Confirmar" cargando="Procesando…" />
+                
+            @endif
+        </x-slot:pie>
+    </x-modal>
 </div>

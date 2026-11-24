@@ -1,6 +1,6 @@
 @php use App\Models\Auditoria; @endphp
 <div class="anim-aparece">
-    <div class="flex flex-wrap items-end justify-between gap-2 mb-3">
+    <div class="pagina-cab">
         <div>
             <h1 class="page-title">Auditoría</h1>
             <div class="page-sub">Quién hizo qué y cuándo: altas, cambios campo por campo, eliminaciones y accesos al sistema</div>
@@ -11,7 +11,7 @@
     </div>
 
     <div class="panel">
-        <div class="panel-head flex-wrap justify-start">
+        <div class="filtros">
             <input class="inp w-56" type="search" placeholder="Buscar usuario, cédula, IP o ID…" wire:model.live.debounce.300ms="buscar" aria-label="Buscar">
             <select class="inp w-auto" wire:model.live="usuario" aria-label="Usuario">
                 <option value="">Todos los usuarios</option>
@@ -33,7 +33,7 @@
             @error('hasta')<span class="err">{{ $message }}</span>@enderror
         </div>
 
-        <div class="tbl-wrap relative">
+        <div class="tbl-wrap tbl-listado relative">
             <x-skeleton-tabla target="buscar,usuario,modulo,accion,desde,hasta,limpiarFiltros" :filas="6" />
             <table class="tbl">
                 <thead><tr><th>Fecha</th><th>Usuario</th><th>Acción</th><th>Módulo</th><th>Registro</th><th>IP</th><th>Cambios</th></tr></thead>
@@ -74,11 +74,11 @@
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="7" class="text-center muted py-6">No hay registros con esos filtros.</td></tr>
+                    <x-tabla-vacia :cols="7" />
                 @endforelse
                 </tbody>
             </table>
         </div>
-        @if ($registros->hasPages())<div class="px-3 py-2 border-t border-[var(--c-border)]">{{ $registros->links() }}</div>@endif
+        @if ($registros->hasPages())<div class="panel-paginas">{{ $registros->links() }}</div>@endif
     </div>
 </div>

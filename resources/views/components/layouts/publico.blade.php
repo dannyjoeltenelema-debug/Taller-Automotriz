@@ -9,7 +9,7 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
-<body class="ui min-h-screen flex flex-col">
+<body class="ui min-h-dvh flex flex-col">
     @include('partials.topbar-publico')
 
     <main class="flex-1 w-full max-w-3xl mx-auto px-4 py-6 pagina-entra">

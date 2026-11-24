@@ -78,8 +78,106 @@ function irAlPrimerError(raiz) {
 
 window.TallerOt = { Dinero, totalesOt, faltantesOt }
 
+/*
+ | Modales abiertos (pila) y bloqueo del scroll de fondo: mientras haya uno, <html> queda con overflow oculto y
+ | --ancho-scroll compensa la barra que desaparece para que la página no salte (ver .modal-abierto en panel.css).
+ */
+const modalesAbiertos = {
+    pila: [],
+    poner(m) {
+        if (this.pila.includes(m)) return
+        if (this.pila.length === 0) {
+            const raiz = document.documentElement
+            raiz.style.setProperty('--ancho-scroll', `${window.innerWidth - raiz.clientWidth}px`)
+            raiz.classList.add('modal-abierto')
+        }
+        this.pila.push(m)
+    },
+    sacar(m) {
+        this.pila = this.pila.filter((x) => x !== m)
+        if (this.pila.length === 0) {
+            document.documentElement.classList.remove('modal-abierto')
+            document.documentElement.style.removeProperty('--ancho-scroll')
+        }
+    },
+    esElDeArriba(m) {
+        return this.pila[this.pila.length - 1] === m
+    },
+}
+
+const ENFOCABLES = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), iframe, [tabindex]:not([tabindex="-1"])'
+const visibles = (raiz, selector) => Array.from(raiz?.querySelectorAll(selector) ?? []).filter((e) => e.offsetParent !== null && e.tabIndex !== -1)
+let serieModal = 0
+
 document.addEventListener('alpine:init', () => {
     const Alpine = window.Alpine
+
+    // Modal del panel (<x-modal>): abierto = propiedad de Livewire (bool o id) o estado propio abierto por un evento.
+    Alpine.data('modal', ({ modelo = null, evento = null, accionCerrar = null, fuera = false }) => ({
+        clave: ++serieModal,
+        abiertoLocal: false,
+        datos: {},
+        focoPrevio: null,
+        escucha: null,
+        init() {
+            if (evento) {
+                this.escucha = (e) => { this.datos = e.detail ?? {}; this.abiertoLocal = true }
+                window.addEventListener(evento, this.escucha)
+            }
+            this.$watch('abierto', (v) => (v ? this.alAbrir() : this.alCerrar()))
+            if (this.abierto) this.alAbrir()
+        },
+        destroy() {
+            if (this.escucha) window.removeEventListener(evento, this.escucha)
+            modalesAbiertos.sacar(this.clave)
+        },
+        get abierto() {
+            return modelo ? !! this.$wire[modelo] : this.abiertoLocal
+        },
+        alAbrir() {
+            modalesAbiertos.poner(this.clave)
+            this.focoPrevio = document.activeElement
+            this.$nextTick(() => requestAnimationFrame(() => this.enfocar()))
+        },
+        alCerrar() {
+            modalesAbiertos.sacar(this.clave)
+            if (this.focoPrevio?.isConnected) this.focoPrevio.focus({ preventScroll: true })
+            this.focoPrevio = null
+        },
+        enfocar() {
+            if (! this.abierto) return
+            const cuerpo = this.$refs.cuerpo
+            if (cuerpo) cuerpo.scrollTop = 0
+            const campo = visibles(cuerpo, '[data-foco]')[0]
+                ?? visibles(cuerpo, 'input:not([disabled]):not([readonly]):not([type="file"]), select:not([disabled]), textarea:not([disabled])')[0]
+            const destino = campo ?? this.$refs.caja
+            destino?.focus({ preventScroll: true })
+        },
+        cerrar() {
+            if (! modelo) { this.abiertoLocal = false; return }
+            if (accionCerrar) { this.$wire.call(accionCerrar); return }
+            // Diferido: viaja con la siguiente petición; cerrar no va al servidor.
+            this.$wire.$set(modelo, typeof this.$wire[modelo] === 'boolean' ? false : null, false)
+        },
+        alEscape(e) {
+            if (! this.abierto || e.defaultPrevented || ! modalesAbiertos.esElDeArriba(this.clave)) return
+            e.preventDefault() // un Esc cierra un solo modal
+            this.cerrar()
+        },
+        alFondo() {
+            if (fuera) this.cerrar()
+        },
+        // El foco no sale del modal con Tab / Shift+Tab.
+        atraparFoco(e) {
+            if (e.defaultPrevented) return
+            const lista = visibles(this.$refs.caja, ENFOCABLES)
+            if (! lista.length) { e.preventDefault(); return }
+            const [primero, ultimo] = [lista[0], lista[lista.length - 1]]
+            const activo = document.activeElement
+            if (e.shiftKey && (activo === primero || activo === this.$refs.caja)) { e.preventDefault(); ultimo.focus() }
+            if (! e.shiftKey && activo === ultimo) { e.preventDefault(); primero.focus() }
+        },
+    }))
 
     // Presupuesto de la OT (chips + tabla de líneas): 0 peticiones por clic. Las líneas son $wire.items
     // (estado local de Livewire, diferido): se envían con la siguiente acción (Guardar).

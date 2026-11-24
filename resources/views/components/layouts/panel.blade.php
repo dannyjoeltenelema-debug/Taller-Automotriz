@@ -33,7 +33,7 @@
     <title>{{ $title ?? 'Panel' }} · {{ $empresa?->razon_social ?? config('app.name') }}</title>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
-<body class="ui min-h-screen">
+<body class="ui min-h-dvh">
     {{--
      | Marco persistente (cabecera + menú): con wire:navigate no se vuelve a renderizar ni pierde su estado.
      | El ítem activo lo marca el componente Alpine "indicadorNav" (resources/js/app.js) al cargar y tras cada navegación.
@@ -68,7 +68,7 @@
             </div>
         </header>
 
-        <aside class="sidebar no-print w-56 fixed left-0 top-12 bottom-0 overflow-y-auto z-10 md:block" :class="menu ? 'block' : 'hidden'">
+        <aside class="sidebar no-print w-56 fixed left-0 top-12 bottom-0 overflow-y-auto overscroll-contain z-10 md:block" :class="menu ? 'block' : 'hidden'">
             <nav class="py-2 relative con-indicador" x-data="indicadorNav" x-init="$nextTick(() => mover())" x-on:livewire:navigated.window="$nextTick(() => mover())">
                 {{-- Indicador del ítem activo: se desliza con transform (la altura no se anima). --}}
                 <span class="nav-indicador" aria-hidden="true" :style="estilo"></span>
@@ -113,9 +113,9 @@
         <span id="contador-errores" data-n="{{ \App\Support\RegistroErrores::contadorMenu() }}" hidden></span>
     @endrole
 
-    <main class="md:ml-56 pt-12 min-w-0">
+    <main class="md:ml-56 pt-12 min-w-0 min-h-dvh">
         {{-- Contenido: se reemplaza al navegar y entra con un fundido corto. --}}
-        <div class="mx-auto max-w-[1200px] px-4 py-4 pagina-entra">
+        <div class="mx-auto max-w-[1280px] px-3 sm:px-4 py-4 pagina-entra">
             {{ $slot }}
         </div>
     </main>

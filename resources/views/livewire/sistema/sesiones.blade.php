@@ -10,9 +10,9 @@
             No se cambió el driver: si se necesita esta función, configure <code>SESSION_DRIVER=database</code> en el .env.
         </div>
     @else
-        <div class="panel tbl-wrap">
+        <div class="panel tbl-wrap tbl-listado">
             <table class="tbl">
-                <thead><tr><th>Usuario</th><th>IP</th><th>Navegador</th><th>Última actividad</th><th></th></tr></thead>
+                <thead><tr><th>Usuario</th><th>IP</th><th>Navegador</th><th>Última actividad</th><th class="acciones">Acciones</th></tr></thead>
                 <tbody>
                 @forelse ($sesiones as $s)
                     <tr wire:key="ses-{{ $s->id }}">
@@ -21,31 +21,28 @@
                         <td>{{ $s->ip_address ?? '—' }}</td>
                         <td class="muted" title="{{ $s->user_agent }}">{{ Str::limit($s->user_agent, 60) }}</td>
                         <td class="whitespace-nowrap">{{ $s->ultima->format('d/m/Y H:i') }} <span class="muted">({{ $s->ultima->diffForHumans() }})</span></td>
-                        <td class="text-right">
+                        <td class="acciones">
                             @if ($s->id !== $actual)
                                 <button class="btn btn-sm btn-danger" wire:click="confirmarCierre('{{ $s->id }}')">Cerrar sesión</button>
                             @endif
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="5" class="text-center muted py-6">No hay sesiones activas.</td></tr>
+                    <x-tabla-vacia :cols="5" />
                 @endforelse
                 </tbody>
             </table>
-            @if ($sesiones->hasPages())<div class="px-3 py-2 border-t border-[var(--c-border)]">{{ $sesiones->links() }}</div>@endif
+            @if ($sesiones->hasPages())<div class="panel-paginas">{{ $sesiones->links() }}</div>@endif
         </div>
     @endif
 
-    @if ($cerrandoId)
-        <div class="modal-back" wire:transition wire:key="modal-cerrar-sesion">
-            <div class="modal max-w-[440px]" role="dialog" aria-modal="true">
-                <div class="modal-head"><span>Cerrar sesión</span><button type="button" wire:click="$set('cerrandoId', null)">✕</button></div>
-                <div class="p-4"><p>La persona tendrá que volver a iniciar sesión. Si usó "Recordarme", podrá entrar de nuevo sin contraseña; para impedirlo, bloquee su usuario en Usuarios y roles.</p></div>
-                <div class="modal-foot">
-                    <button type="button" class="btn" wire:click="$set('cerrandoId', null)">Cancelar</button>
+    <x-modal model="cerrandoId" tamano="sm" titulo="Cerrar sesión">
+        @if ($cerrandoId)
+        <div><p>La persona tendrá que volver a iniciar sesión. Si usó "Recordarme", podrá entrar de nuevo sin contraseña; para impedirlo, bloquee su usuario en Usuarios y roles.</p></div>
+        @endif
+        <x-slot:pie>
+                    <button type="button" class="btn" x-on:click="cerrar()">Cancelar</button>
                     <button type="button" class="btn btn-primary" wire:click="cerrar" wire:loading.attr="disabled" wire:target="cerrar">Cerrar sesión</button>
-                </div>
-            </div>
-        </div>
-    @endif
+                </x-slot:pie>
+    </x-modal>
 </div>

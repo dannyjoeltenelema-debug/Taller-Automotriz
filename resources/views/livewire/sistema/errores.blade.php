@@ -4,7 +4,7 @@
     $d = $this->detalle;
 @endphp
 <div class="anim-aparece">
-    <div class="flex flex-wrap items-end justify-between gap-2 mb-3">
+    <div class="pagina-cab">
         <div>
             <h1 class="page-title">Registro de errores</h1>
             <div class="page-sub">Qué falló, a quién, en qué pantalla, componente y acción. Un mismo error se agrupa en una fila y suma ocurrencias</div>
@@ -17,7 +17,7 @@
     @include('livewire.sistema.partials.pestanas-errores', ['activa' => 'errores'])
 
     <div class="panel">
-        <div class="panel-head flex-wrap justify-start">
+        <div class="filtros">
             <input class="inp w-64" type="search" placeholder="Buscar mensaje, URL, componente o ERR-…" wire:model.live.debounce.300ms="buscar" aria-label="Buscar">
             <select class="inp w-auto" wire:model.live="estado" aria-label="Estado">
                 <option value="abiertos" wire:key="e-abiertos">Sin resolver</option>
@@ -43,10 +43,10 @@
             @error('hasta')<span class="err">{{ $message }}</span>@enderror
         </div>
 
-        <div class="tbl-wrap relative">
+        <div class="tbl-wrap tbl-listado relative">
             <x-skeleton-tabla target="buscar,estado,tipo,nivel,usuario,desde,hasta,limpiarFiltros" :filas="6" />
             <table class="tbl">
-                <thead><tr><th>Código</th><th>Nivel</th><th>Tipo</th><th>Mensaje</th><th>Componente / ruta</th><th class="num">Veces</th><th>Última vez</th><th>Usuario</th><th></th></tr></thead>
+                <thead><tr><th>Código</th><th>Nivel</th><th>Tipo</th><th>Mensaje</th><th>Componente / ruta</th><th class="num">Veces</th><th>Última vez</th><th>Usuario</th><th class="acciones">Acciones</th></tr></thead>
                 <tbody>
                 @forelse ($registros as $r)
                     <tr wire:key="err-{{ $r->id }}" @class(['muted' => $r->resuelto_at])>
@@ -69,25 +69,21 @@
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="9" class="text-center muted py-6">Sin errores {{ $estado === 'abiertos' ? 'sin resolver' : '' }} con estos filtros.</td></tr>
+                    <tr class="fila-vacia"><td colspan="9">Sin errores {{ $estado === 'abiertos' ? 'sin resolver' : '' }} con estos filtros.</td></tr>
                 @endforelse
                 </tbody>
             </table>
         </div>
         @if ($registros->hasPages())
-            <div class="px-3 py-2 border-t border-[var(--c-border)]">{{ $registros->links() }}</div>
+            <div class="panel-paginas">{{ $registros->links() }}</div>
         @endif
     </div>
 
     {{-- ── Detalle del error ── --}}
-    @if ($d)
-        <div class="modal-back" wire:transition wire:keydown.escape.window="cerrarDetalle" wire:key="det-{{ $d->id }}">
-            <div class="modal" style="max-width: 900px" x-data="{ copiado: false }">
-                <div class="modal-head">
-                    <span><span class="codigo-err">{{ $d->codigo }}</span> · <span class="badge nivel-{{ $d->nivel }}">{{ RegistroError::NIVELES[$d->nivel] ?? $d->nivel }}</span> {{ RegistroError::TIPOS[$d->tipo] ?? $d->tipo }}</span>
-                    <button type="button" wire:click="cerrarDetalle" aria-label="Cerrar">✕</button>
-                </div>
-                <div class="p-4 space-y-3 text-[13px]">
+    <x-modal model="detalleId" tamano="lg" titulo="Detalle del error" :fuera="true">
+        <x-slot:cabecera>@if ($d)<span class="codigo-err">{{ $d->codigo }}</span> · <span class="badge nivel-{{ $d->nivel }}">{{ RegistroError::NIVELES[$d->nivel] ?? $d->nivel }}</span> {{ RegistroError::TIPOS[$d->tipo] ?? $d->tipo }}@endif</x-slot:cabecera>
+        @if ($d)
+                <div class="space-y-3 text-[13px]" wire:key="det-{{ $d->id }}">
                     <div class="break-all"><strong>{{ $d->mensaje }}</strong></div>
                     <table class="w-full text-[12.5px]">
                         <tr><td class="muted pr-3 w-36 align-top">Excepción</td><td class="break-all">{{ $d->clase_excepcion ?? '—' }}</td></tr>
@@ -107,11 +103,13 @@
                             <div class="traza">@foreach (Errores::bloquesDeTraza($d->traza) as $i => $b)@if ($b['tipo'] === 'vendor')<details wire:key="tr-{{ $i }}"><summary>{{ count($b['lineas']) }} {{ count($b['lineas']) === 1 ? 'línea' : 'líneas' }} de vendor</summary><div class="traza-vendor">{{ implode("\n", $b['lineas']) }}</div></details>@else<div wire:key="tr-{{ $i }}" @class(['traza-propia' => $b['tipo'] === 'propia'])>{{ implode("\n", $b['lineas']) }}</div>@endif @endforeach</div>
                         </div>
                     @endif
-                    <textarea class="hidden" x-ref="texto" readonly>{{ Errores::textoDe($d) }}</textarea>
+                    <textarea class="hidden" data-detalle-texto readonly>{{ Errores::textoDe($d) }}</textarea>
                 </div>
-                <div class="modal-foot">
-                    <span class="muted text-[12px] mr-auto" x-show="copiado" x-cloak x-transition:enter="anim-enter" x-transition:enter-start="anim-oculto">Detalle copiado al portapapeles</span>
-                    <button type="button" class="btn" @click="navigator.clipboard.writeText($refs.texto.value).then(() => { copiado = true; setTimeout(() => copiado = false, 2500) })">Copiar detalle</button>
+        @endif
+        <x-slot:pie>
+            @if ($d)
+                    <span class="muted text-[12px] mr-auto" x-show="datos.copiado" x-cloak x-transition:enter="anim-enter" x-transition:enter-start="anim-oculto">Detalle copiado al portapapeles</span>
+                    <button type="button" class="btn" @click="navigator.clipboard.writeText($refs.cuerpo.querySelector('[data-detalle-texto]').value).then(() => { datos.copiado = true; setTimeout(() => datos.copiado = false, 2500) })">Copiar detalle</button>
                     @if ($d->resuelto_at)
                         <button type="button" class="btn" wire:click="reabrir({{ $d->id }})" wire:loading.attr="disabled" wire:target="reabrir">Reabrir</button>
                     @else
@@ -119,8 +117,7 @@
                             <span wire:loading.remove wire:target="resolver">Marcar resuelto</span><span wire:loading wire:target="resolver">Guardando…</span>
                         </button>
                     @endif
-                </div>
-            </div>
-        </div>
-    @endif
+            @endif
+        </x-slot:pie>
+    </x-modal>
 </div>

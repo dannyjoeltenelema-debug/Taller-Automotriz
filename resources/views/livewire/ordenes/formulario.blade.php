@@ -7,7 +7,7 @@
     $veh = $this->vehiculo;
 @endphp
 <div>
-    <div class="flex flex-wrap items-end justify-between gap-2 mb-3">
+    <div class="pagina-cab">
         <div>
             <div class="page-sub"><a href="{{ route('ordenes.index') }}" wire:navigate class="link">Órdenes de trabajo</a> /</div>
             <h1 class="page-title">
@@ -433,14 +433,9 @@
     </div>
 
     {{-- ── Modal: Registro rápido de cliente y vehículo ── --}}
-    @if ($modalAlta)
-        <div class="modal-back" wire:transition wire:keydown.escape="$set('modalAlta', false)">
-            <form class="modal" wire:submit="guardarAlta">
-                <div class="modal-head">
-                    <span>{{ $altaSoloVehiculo ? 'Agregar vehículo a '.$cli?->nombres : 'Registro Rápido de Cliente y Vehículo' }}</span>
-                    <button type="button" wire:click="$set('modalAlta', false)" aria-label="Cerrar">✕</button>
-                </div>
-                <div class="p-4 space-y-4">
+    <x-modal model="modalAlta" tamano="lg" submit="guardarAlta" titulo="Formulario">
+        <x-slot:cabecera>{{ $altaSoloVehiculo ? 'Agregar vehículo a '.$cli?->nombres : 'Registro Rápido de Cliente y Vehículo' }}</x-slot:cabecera>
+        <div class="space-y-4">
                     @if ($altaSoloVehiculo)
                         @if ($cli)
                             <div class="grid sm:grid-cols-2 gap-3">
@@ -511,12 +506,10 @@
                         <p class="muted text-[12px] mt-2">VIN/chasis, motor y transmisión se completan luego en la ficha del vehículo.</p>
                     </fieldset>
                 </div>
-                <div class="modal-foot">
+        <x-slot:pie>
                     <span class="muted text-[12px] mr-auto" wire:dirty>Cambios sin guardar</span>
-                    <button type="button" class="btn" wire:click="$set('modalAlta', false)">Cancelar</button>
-                    <button type="submit" class="btn btn-primary" wire:loading.attr="disabled" wire:target="guardarAlta"><span wire:loading.remove wire:target="guardarAlta">Registrar y seleccionar</span><span wire:loading wire:target="guardarAlta">Guardando…</span></button>
-                </div>
-            </form>
-        </div>
-    @endif
+                    <button type="button" class="btn" x-on:click="cerrar()">Cancelar</button>
+                    <x-boton-guardar accion="guardarAlta" texto="Registrar y seleccionar" cargando="Guardando…" />
+                </x-slot:pie>
+    </x-modal>
 </div>
