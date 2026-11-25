@@ -7,6 +7,7 @@ use App\Models\VehiculoFoto;
 use GdImage;
 use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -56,6 +57,30 @@ class FotosVehiculo
     public function borrarArchivos(VehiculoFoto $foto): void
     {
         $this->disco()->delete([$foto->ruta, $foto->ruta_miniatura]);
+    }
+
+    /**
+     * Borra archivos ya sin registro (después del commit de un borrado definitivo). Si el disco falla, no lanza:
+     * los registros ya no existen y lo único que queda es basura en el disco, que se anota en el log.
+     *
+     * @param  list<string|null>  $rutas
+     */
+    public function borrarRutas(array $rutas): void
+    {
+        $rutas = array_values(array_filter($rutas));
+        if ($rutas === []) {
+            return;
+        }
+        $error = null;
+        try {
+            $ok = $this->disco()->delete($rutas);
+        } catch (Throwable $e) {
+            $ok = false;
+            $error = $e->getMessage();
+        }
+        if (! $ok) {
+            Log::error('No se pudieron borrar archivos de fotos de vehículo.', ['rutas' => $rutas, 'error' => $error]);
+        }
     }
 
     /** Ruta absoluta del archivo a servir; null si no existe en el disco. */

@@ -31,7 +31,7 @@
                 <tr><td class="muted w-44">Km actual</td><td class="font-semibold">{{ $v->kilometraje_actual ? number_format($v->kilometraje_actual, 0, ',', '.').' km' : '—' }}</td></tr>
                 <tr><td class="muted">Próximo mantenimiento</td><td class="font-semibold">{{ $proximoKm ? number_format($proximoKm, 0, ',', '.').' km' : '—' }}</td></tr>
                 <tr><td class="muted">Intervalo</td><td>{{ number_format($v->intervaloKm(), 0, ',', '.') }} km</td></tr>
-                <tr><td class="muted">Propietario</td><td>{{ $v->cliente->nombres }}</td></tr>
+                <tr><td class="muted">Propietario</td><td>@can('clientes.ver')<a href="{{ route('clientes.index', ['ver' => $v->cliente_id]) }}" wire:navigate class="link">{{ $v->cliente->nombres }}</a>@else{{ $v->cliente->nombres }}@endcan</td></tr>
                 <tr><td class="muted">Cédula / RUC</td><td>{{ $v->cliente->numero_documento }}</td></tr>
                 <tr><td class="muted">Teléfono</td><td>{{ $v->cliente->telefono }}</td></tr>
                 <tr><td class="muted">{{ __('convenios.etiqueta') }}</td><td>{{ $v->cliente->empresaColaboradora?->nombre ?? 'No aplica' }}</td></tr>

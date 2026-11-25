@@ -27,8 +27,10 @@
                         <td>{{ $v->cliente->nombres }} <span class="muted text-[12px]">{{ $v->cliente->numero_documento }}</span></td>
                         <td class="num">{{ $v->kilometraje_actual ? number_format($v->kilometraje_actual, 0, ',', '.') : '—' }}</td>
                         <td class="acciones">
-                            <a href="{{ route('vehiculos.show', $v) }}" wire:navigate class="btn btn-sm">Ficha</a>
+                            <a href="{{ route('vehiculos.show', $v) }}" wire:navigate class="btn btn-sm">{{ __('vehiculos.acciones.ver') }}</a>
+                            @can('vehiculos.editar')<a href="{{ route('vehiculos.edit', $v) }}" wire:navigate class="btn btn-sm">{{ __('vehiculos.acciones.editar') }}</a>@endcan
                             <x-boton-etiqueta :vehiculo="$v" class="btn-sm" />
+                            @can('delete', \App\Models\Vehiculo::class)<button class="btn btn-sm btn-texto-peligro" wire:click="confirmarEliminar({{ $v->id }})">{{ __('vehiculos.acciones.eliminar') }}</button>@endcan
                         </td>
                     </tr>
                 @empty
@@ -39,4 +41,16 @@
         </div>
         @if ($vehiculos->hasPages())<div class="panel-paginas">{{ $vehiculos->links() }}</div>@endif
     </div>
+
+    <x-modal model="eliminandoId" tamano="sm" :titulo="__('vehiculos.eliminar.titulo')">
+        @if ($pe = $this->porEliminar)
+            <p>{{ __('vehiculos.eliminar.confirmar', ['placa' => $pe->placa_formateada, 'descripcion' => trim($pe->marca_modelo.' '.$pe->anio)]) }}</p>
+            <p class="mt-2">{{ trans_choice('vehiculos.eliminar.fotos', $pe->fotos_count, ['count' => $pe->fotos_count]) }}</p>
+            <p class="muted text-[12.5px] mt-2">{{ __('vehiculos.eliminar.irreversible') }}</p>
+        @endif
+        <x-slot:pie>
+            <button type="button" class="btn" x-on:click="cerrar()">{{ __('panel.cancelar') }}</button>
+            <x-boton-guardar tipo="button" wire:click="eliminar" accion="eliminar" texto="Eliminar" cargando="Eliminando…" />
+        </x-slot:pie>
+    </x-modal>
 </div>

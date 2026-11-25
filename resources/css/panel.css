@@ -142,6 +142,9 @@ html.modal-abierto .topbar { padding-right: calc(12px + var(--ancho-scroll, 0px)
     .btn-primary { background: var(--c-accent); border-color: var(--c-accent); color: #fff; }
     .btn-primary:hover { background: var(--c-accent-hover); }
     .btn-danger { color: var(--c-danger); }
+    /* Acción destructiva en una fila: texto rojo sobrio, sin relleno ni borde. */
+    .btn-texto-peligro { border-color: transparent; background: transparent; color: var(--c-danger); }
+    .btn-texto-peligro:hover { background: transparent; text-decoration: underline; }
     .btn-whatsapp { border-color: var(--c-whatsapp); color: var(--c-whatsapp); }
     .btn-sm { height: 25px; padding: 2px 8px; font-size: 12px; }
     .btn:disabled { opacity: .55; cursor: not-allowed; }

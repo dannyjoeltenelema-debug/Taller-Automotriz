@@ -62,6 +62,11 @@ return [
     ],
 
     // Tamaño de página de cada listado del panel.
+    // Detalle de un cliente (Clientes > Ver): cuántas de sus últimas OT se muestran.
+    'clientes' => [
+        'ultimas_ordenes' => 10,
+    ],
+
     'paginacion' => [
         'ordenes' => 20,
         'clientes' => 20,

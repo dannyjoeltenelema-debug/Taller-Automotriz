@@ -47,4 +47,14 @@ return [
         'imprimir' => 'Imprimir',
         'seleccione' => 'Seleccione un vehículo',
     ],
+    'acciones' => ['ver' => 'Ver', 'editar' => 'Editar', 'eliminar' => 'Eliminar'],
+    'eliminar' => [
+        'titulo' => 'Eliminar vehículo',
+        'confirmar' => 'Se eliminará definitivamente el vehículo :placa (:descripcion).',
+        'fotos' => '{0} No tiene fotos.|{1} También se eliminará su foto.|[2,*] También se eliminarán sus :count fotos.',
+        'irreversible' => 'Esta acción no se puede deshacer.',
+        'bloqueo_ordenes' => '{1} No se puede eliminar: el vehículo tiene 1 orden de trabajo.|[2,*] No se puede eliminar: el vehículo tiene :count órdenes de trabajo.',
+        'bloqueo_citas' => '{1} No se puede eliminar: el vehículo tiene 1 cita.|[2,*] No se puede eliminar: el vehículo tiene :count citas.',
+        'hecho' => 'Vehículo :placa eliminado.',
+    ],
 ];

@@ -37,6 +37,15 @@ final class Permisos
         'sistema' => [],
     ];
 
+    /**
+     * Acciones de un módulo reservadas a algunos de sus roles (además del superadmin): borrar un cliente o un vehículo
+     * es definitivo, así que el asesor ve, crea y edita, pero no elimina.
+     */
+    public const RESTRINGIDOS = [
+        'clientes.eliminar' => [self::ADMINISTRADOR],
+        'vehiculos.eliminar' => [self::ADMINISTRADOR],
+    ];
+
     /** @return list<string> */
     public static function todos(): array
     {
@@ -50,7 +59,9 @@ final class Permisos
             return self::todos();
         }
 
-        return self::deModulos(array_keys(array_filter(self::MODULOS, fn (array $roles) => in_array($rol, $roles, true))));
+        $permisos = self::deModulos(array_keys(array_filter(self::MODULOS, fn (array $roles) => in_array($rol, $roles, true))));
+
+        return array_values(array_filter($permisos, fn (string $p) => in_array($rol, self::RESTRINGIDOS[$p] ?? [$rol], true)));
     }
 
     /** Middleware de las rutas que solo exigen tener un rol del panel (ajustes de cuenta). */

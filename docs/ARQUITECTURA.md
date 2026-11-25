@@ -62,8 +62,8 @@ flowchart LR
 | Actor | Rol de acceso (Spatie) | Qué puede hacer | Cómo entra |
 |---|---|---|---|
 | Programador | `superadmin` | Todo, incluida **Sistema** (auditoría, sesiones, registros eliminados, estado, errores y logs) + reabrir OT + crear, editar y desactivar superadmins | Login por cédula |
-| Administrador | `administrador` | Lo del asesor + empresas colaboradoras, empleados (con su acceso), catálogos y datos del taller. **403** en Sistema | Login por cédula |
-| Asesor | `asesor` | OT, citas, vehículos y clientes. **403** en Administración y Sistema aunque escriba la URL | Login por cédula |
+| Administrador | `administrador` | Lo del asesor + eliminar clientes y vehículos (definitivo) + empresas colaboradoras, empleados (con su acceso), catálogos y datos del taller. **403** en Sistema | Login por cédula |
+| Asesor | `asesor` | OT, citas, vehículos y clientes (ver, crear y editar; **no elimina** clientes ni vehículos). **403** en Administración y Sistema aunque escriba la URL | Login por cédula |
 | Técnico | ninguno | Nada en el sistema. Es un registro en `empleados` (cargo `tecnico`, `user_id = null`) que se asigna a las OT | No entra |
 | Cliente | ninguno | Consultar su vehículo y pedir cita en el portal público | Sin login: placa, cédula/RUC o QR |
 | Usuario sin rol | ninguno | Nada: **403** en el panel y en `settings/*` | — |
@@ -73,7 +73,7 @@ Distinción importante:
 - **Cargo** (`empleados.cargo`: `admin` (Administrador), `asesor`, `tecnico`, constantes en `Empleado::CARGOS`): qué hace la persona en el taller. Qué cargos pueden ser técnico o asesor de una OT se define en `config/taller.php → ordenes.cargos_tecnico / cargos_asesor`.
 - **Rol de acceso** (Spatie): qué puede hacer en el sistema. Son datos en BD.
 
-Todo usuario tiene su empleado (lo garantizan los seeders y la migración `2026_11_28_000008`); un técnico es un empleado sin usuario. Permisos por módulo (`{modulo}.{ver|crear|editar|eliminar}`) definidos en `App\Support\Permisos`: los exigen las rutas (`permission:`), los componentes (trait `ExigePermiso`, policies) y el menú.
+Todo usuario tiene su empleado (lo garantizan los seeders y la migración `2026_11_28_000008`); un técnico es un empleado sin usuario. Permisos por módulo (`{modulo}.{ver|crear|editar|eliminar}`) definidos en `App\Support\Permisos` (`Permisos::RESTRINGIDOS` reserva `clientes.eliminar` y `vehiculos.eliminar` al administrador): los exigen las rutas (`permission:`), los componentes (trait `ExigePermiso`, policies) y el menú.
 
 Un usuario puede estar **bloqueado** (`users.bloqueado_at`): no puede iniciar sesión y pierde la sesión abierta en su siguiente petición.
 
@@ -353,6 +353,7 @@ erDiagram
 - **Estados de OT**: columna `enum` + constantes `OrdenTrabajo::ESTADOS`; las transiciones permitidas en `config/taller.php`. `ot_estados` **no es un catálogo**: es el historial (quién cambió qué y cuándo).
 - **IVA histórico**: cada OT guarda `iva_porcentaje`.
 - **Eliminar = soft delete** (`deleted_at`) en vez de `activo`: hoy en `empresas_colaboradoras`.
+- **Excepción: clientes y vehículos se eliminan DEFINITIVAMENTE** (sin `SoftDeletes`, no aparecen en Registros eliminados) y solo si no tienen historial: con órdenes de trabajo o citas el borrado se bloquea con un aviso. `App\Services\BorradoDefinitivo` revisa el historial otra vez dentro de la transacción (fila bloqueada), borra filas de fotos, vehículos y cliente, y después del commit borra los archivos de fotos (si el disco falla, solo queda un error en el log).
 - **Inventario no se vincula a clientes.** Salidas llevan `orden_id`; entradas `proveedor_id`; siempre `empleado_id`, `producto_id`, `sede_id`.
 - **Facturación** tiene tablas con campos SRI nullable, sin UI en v1.
 
@@ -397,6 +398,9 @@ No hay índice compuesto `(sede_id, estado)` en OT: el listado no filtra por sed
 | `2026_11_28_000007_sedes_es_principal` | Sede principal |
 | `2026_11_28_000008_cargos_y_roles_finales` | Cargos finales, rol `admin` → `administrador`, permisos por módulo, empleado para cada usuario |
 | `2026_11_28_000009_indices_de_busqueda` | `vehiculos.modelo`, `empleados(activo, apellidos, nombres)` |
+| `2026_11_29_000001_vacia_catalogo_checklist` | Datos: borra los 8 ítems de checklist precargados (por nombre normalizado; los agregados por usuarios se quedan). Las OT guardan su checklist en JSON por nombre: no cambian |
+| `2026_11_29_000002_reduce_catalogo_servicios` | Datos: deja solo 3 servicios destacados (Cambio de aceite de motor, Lavado exterior, Limpieza interior completa) y **borra** el resto. Conserva el precio si ya existía; si no, 0.00. Pone `ot_items.servicio_id = null` antes de borrar (la FK ya es `nullOnDelete`): las líneas conservan descripción, cantidad y precio |
+| `2026_11_29_000003_eliminar_clientes_y_vehiculos_solo_administrador` | Re-sincroniza permisos: el asesor pierde `clientes.eliminar` y `vehiculos.eliminar` |
 
 ### 7.6 Datos iniciales que vienen de migraciones (no de seeders)
 
@@ -648,11 +652,13 @@ Medición (`MedicionFormularioOtTest`, `docs/REPORTE_2026-11-22_formulario_ot.md
 
 **Registro rápido** (`Ordenes\RegistroRapido`): componente hijo; se abre con `abrir-registro-rapido` y al guardar emite `cliente-registrado` (ids). Así no re-renderiza la OT.
 
-**Checklist**: el catálogo lo construyen los usuarios (`crearItemChecklist`, `#[Renderless]`). Un ítem marcado en alguna orden no se elimina, se desactiva.
+**Checklist**: arranca vacío; el catálogo lo construyen los usuarios (`crearItemChecklist`, `#[Renderless]`). Un ítem marcado en alguna orden no se elimina, se desactiva.
+
+**Observaciones con viñetas**: el textarea lleva la directiva Alpine `x-vinetas` (`resources/js/app.js`, reutilizable): antepone `- ` al escribir, Enter abre una viñeta nueva (sobre una viñeta vacía la quita), pegar pone `- ` a cada línea y Backspace tras `- ` borra el guion. 0 peticiones por tecla. Al guardar el servidor normaliza con `App\Support\TextoVinetas` (sin líneas vacías ni viñetas sueltas). Una línea de un servicio ya borrado (`servicio_fijo` con `servicio_id = null`) se edita como ítem libre.
 
 **Descuento por orden**: `descuento_tipo` (`ninguno | rol | porcentaje`, `App\Enums\TipoDescuento`) y `descuento_porcentaje`. Sin empresa colaboradora el servidor lo fuerza a ninguno; una OT que ya lo tenía lo conserva.
 
-**Servicios**: por categoría; hasta `taller.ordenes.destacados_max` (4) destacados = botones fijos de la OT; el resto en el buscador agrupado.
+**Servicios**: por categoría; hasta `taller.ordenes.destacados_max` (4) destacados = botones fijos de la OT. El buscador "Agregar otro servicio" lista todos los activos (también los destacados), agrupados por categoría. El catálogo de fábrica trae 3 (ver migración `2026_11_29_000002`).
 
 **Marcas**: `<x-combobox-marca>`; la marca nueva se crea al guardar (`Marca::resolver`, sin duplicar por mayúsculas o tildes). El modelo es texto libre.
 
@@ -673,6 +679,7 @@ Medición (`MedicionFormularioOtTest`, `docs/REPORTE_2026-11-22_formulario_ot.md
 | `GeneradorCodigoOT` | `app/Services/` | Código atómico por año (formato en config); excepción clara sin fila `empresa` |
 | `CalculadorDescuento` | `app/Services/` | Totales de OT con `Dinero` (exacto) según el **tipo y % de la orden** y el interruptor de IVA |
 | `GestorConvenios` | `app/Services/` | Eliminar (soft delete; no si tiene clientes) y restaurar |
+| `BorradoDefinitivo` | `app/Services/` | Eliminar cliente (con sus vehículos y fotos) o vehículo, definitivo; bloqueado si hay OT o citas. Policies `ClientePolicy` / `VehiculoPolicy` (`delete`) |
 | `GestorEmpleados` | `app/Services/` | Empleado + usuario + rol en una transacción; desactivar bloquea y cierra sesiones |
 | `FotosVehiculo` | `app/Services/` | Recodifica con GD a WebP (sin EXIF), miniatura y guardado en disco privado |
 | `ReglasCliente` / `ReglasVehiculo` | `app/Support/` | Normalización y validación únicas (pantallas y registro rápido) |

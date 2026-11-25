@@ -76,6 +76,14 @@ class HumoAccionesLivewireTest extends TestCase
         $cita = fn () => Cita::value('id');
         $checklist = fn () => ChecklistItem::firstOrCreate(['nombre' => 'Luces'])->id;
         $X = 999999; // id inexistente
+        // Cliente con un vehículo y sin historial: se puede eliminar definitivamente.
+        $sinHistorial = function () {
+            $c = Cliente::create(['tipo_documento' => 'pasaporte', 'numero_documento' => 'HUMO123', 'nombres' => 'Cliente Humo', 'telefono' => '0990000001']);
+            Vehiculo::create(['cliente_id' => $c->id, 'placa' => 'HUM1234', 'marca_id' => Vehiculo::value('marca_id'), 'modelo' => 'Humo', 'anio' => 2020, 'color' => 'Gris', 'tipo_combustible' => 'gasolina']);
+
+            return $c->id;
+        };
+        $vehiculoSinHistorial = fn () => Vehiculo::create(['cliente_id' => Cliente::value('id'), 'placa' => 'HUM5678', 'marca_id' => Vehiculo::value('marca_id'), 'modelo' => 'Humo', 'anio' => 2020, 'color' => 'Gris', 'tipo_combustible' => 'gasolina'])->id;
 
         return [
             'ordenes.listado' => [Livewire\Ordenes\Listado::class, [], $this->admin, [
@@ -107,7 +115,11 @@ class HumoAccionesLivewireTest extends TestCase
             'ordenes.formulario (editar)' => [Livewire\Ordenes\Formulario::class, ['orden' => fn () => OrdenTrabajo::first()], $this->admin, [
                 ['set', 'observaciones_recepcion', 'Revisión'], ['call', 'agregarLibre'], ['set', 'items.0.descripcion', 'Mano de obra'], ['call', 'guardar'],
             ]],
-            'vehiculos.listado' => [Livewire\Vehiculos\Listado::class, [], $this->admin, [['set', 'buscar', 'PBA'], ['set', 'buscar', '']]],
+            'vehiculos.listado' => [Livewire\Vehiculos\Listado::class, [], $this->admin, [
+                ['set', 'buscar', 'PBA'], ['set', 'buscar', ''],
+                ['call', 'confirmarEliminar', $vehiculo], ['call', 'confirmarEliminar', $X], ['call', 'eliminar'],  // con historial / inexistente
+                ['call', 'confirmarEliminar', $vehiculoSinHistorial], ['call', 'eliminar'], ['call', 'eliminar'],  // definitivo; repetir no da 404
+            ]],
             'vehiculos.formulario' => [Livewire\Vehiculos\Formulario::class, [], $this->admin, [
                 ['set', 'buscarCliente', 'Juan'], ['call', 'seleccionarCliente', $cliente], ['set', 'placa', 'PZZ-1234'],
                 ['set', 'marca', 'Toyota'], ['set', 'modelo', 'Yaris'], ['set', 'anio', '2021'], ['set', 'color', 'Rojo'], ['call', 'guardar'],
@@ -119,6 +131,9 @@ class HumoAccionesLivewireTest extends TestCase
             'clientes.listado' => [Livewire\Clientes\Listado::class, [], $this->admin, [
                 ['set', 'buscar', 'Ana'], ['call', 'nuevo'], ['set', 'modal', false], ['call', 'editar', $cliente],
                 ['set', 'empresa_colaboradora_id', $convenio], ['call', 'guardar'], ['call', 'editar', $X],
+                ['call', 'ver', $cliente], ['set', 'verId', null], ['call', 'ver', $X],
+                ['call', 'confirmarEliminar', $cliente], ['call', 'confirmarEliminar', $X], ['call', 'eliminar'],  // con historial / inexistente
+                ['call', 'confirmarEliminar', $sinHistorial], ['call', 'eliminar'], ['call', 'eliminar'],          // definitivo; repetir no da 404
             ]],
             'convenios.listado (eliminado y desconocido)' => [Livewire\Convenios\Listado::class, [], $this->admin, [
                 ['call', 'nuevo'], ['set', 'nombre', 'Convenio humo'], ['set', 'contacto', 'Ana'], ['call', 'guardar'],
