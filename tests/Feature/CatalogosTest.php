@@ -31,7 +31,9 @@ class CatalogosTest extends TestCase
 
     public function test_no_deja_marcar_un_quinto_destacado(): void
     {
-        $otro = Servicio::where('destacado', false)->where('activo', true)->firstOrFail();
+        // El catálogo trae 3 destacados: se completa el cuarto y se prueba con un quinto.
+        Servicio::create(['nombre' => 'Revisión de frenos', 'categoria' => 'Seguridad vehicular', 'activo' => true, 'destacado' => true, 'orden' => 4]);
+        $otro = Servicio::create(['nombre' => 'Revisión de luces', 'categoria' => 'Seguridad vehicular', 'activo' => true, 'destacado' => false, 'orden' => 5]);
 
         Livewire::test(Catalogos::class)->call('editarServicio', $otro->id)->set('servicio.destacado', true)
             ->call('guardarServicio')->assertHasErrors('servicio.destacado');
@@ -62,7 +64,7 @@ class CatalogosTest extends TestCase
     public function test_un_servicio_usado_en_ordenes_no_se_elimina(): void
     {
         $usado = Servicio::has('items')->firstOrFail();
-        $libre = Servicio::doesntHave('items')->firstOrFail();
+        $libre = Servicio::create(['nombre' => 'Servicio sin uso', 'categoria' => 'Limpieza y estética', 'activo' => true]);
 
         Livewire::test(Catalogos::class)->call('eliminarServicio', $usado->id)->assertDispatched('toast', tipo: 'error')->call('eliminarServicio', $libre->id);
         $this->assertModelExists($usado);
@@ -71,7 +73,7 @@ class CatalogosTest extends TestCase
 
     public function test_los_inactivos_no_llegan_a_la_ot_hasta_activarlos(): void
     {
-        $futuro = Servicio::where('nombre', 'Mecánica general')->firstOrFail();
+        $futuro = Servicio::create(['nombre' => 'Mecánica general', 'categoria' => 'Mecánica', 'activo' => false]);
         $this->assertFalse(CacheCatalogos::servicios()->contains('id', $futuro->id));
 
         Livewire::test(Catalogos::class)->call('toggleServicio', $futuro->id);

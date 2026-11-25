@@ -63,8 +63,10 @@ class DemoOperacionSeeder extends Seeder
         $ot = function (Vehiculo $veh, string $fecha, int $km, array $fijos, array $libres, array $estados, ?Empleado $tec, ?string $cobro = null, TipoDescuento $tipo = TipoDescuento::Ninguno, int $porcentaje = 0) use ($asesor, $servicios, $sede) {
             DB::transaction(function () use ($veh, $fecha, $km, $fijos, $libres, $estados, $tec, $cobro, $tipo, $porcentaje, $asesor, $servicios, $sede) {
                 $items = [];
+                // El catálogo tiene solo 3 servicios: el resto de trabajos de ejemplo va como ítem libre.
                 foreach ($fijos as [$nombre, $precio]) {
-                    $items[] = ['tipo' => 'servicio_fijo', 'servicio_id' => $servicios[$nombre]->id, 'descripcion' => $nombre, 'cantidad' => 1, 'precio_unitario' => $precio];
+                    $servicio = $servicios[$nombre] ?? null;
+                    $items[] = ['tipo' => $servicio ? 'servicio_fijo' : 'libre', 'servicio_id' => $servicio?->id, 'descripcion' => $nombre, 'cantidad' => 1, 'precio_unitario' => $precio];
                 }
                 foreach ($libres as [$desc, $cant, $precio]) {
                     $items[] = ['tipo' => 'libre', 'servicio_id' => null, 'descripcion' => $desc, 'cantidad' => $cant, 'precio_unitario' => $precio];

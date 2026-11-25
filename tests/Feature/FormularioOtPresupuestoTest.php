@@ -62,11 +62,11 @@ class FormularioOtPresupuestoTest extends TestCase
         $this->assertStringNotContainsString('wire:click="agregarServicio', $html, 'Un clic en un chip no debe hacer una petición.');
         $this->assertStringNotContainsString('wire:click="quitarItem', $html);
         $this->assertStringContainsString('presupuestoOt(', $html);
-        // El catálogo activo viaja una vez con la página; los 4 destacados, primero y en su orden.
+        // El catálogo activo viaja una vez con la página; los 3 servicios (todos destacados), en su orden.
         preg_match_all('/presupuestoOt\(/', $html, $m);
         $this->assertCount(1, $m[0]);
-        $this->assertSame(4, Catalogos::servicios()->where('destacado', true)->count());
-        $this->assertSame(21, Catalogos::servicios()->count(), 'Los de "Futura implementación" no llegan a la OT.');
+        $this->assertSame(3, Catalogos::servicios()->where('destacado', true)->count());
+        $this->assertSame(3, Catalogos::servicios()->count());
         $this->assertStringContainsString(e(__('ordenes.presupuesto.otro_servicio')), $html);
     }
 

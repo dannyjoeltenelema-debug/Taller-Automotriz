@@ -618,10 +618,11 @@ document.addEventListener('alpine:init', () => {
         get destacados() {
             return this.servicios.filter((s) => s.destacado)
         },
-        // Buscador "Agregar otro servicio": todos los activos que no son botón, filtrados en el navegador y por categoría.
+        // Buscador "Agregar otro servicio": todos los activos (también los que tienen botón), filtrados en el navegador
+        // y agrupados por su categoría.
         get encontrados() {
             const f = sinTildes(espaciosLimpios(this.filtro))
-            return this.servicios.filter((s) => ! s.destacado && (f === '' || sinTildes(s.nombre + ' ' + (s.categoria ?? '')).includes(f)))
+            return this.servicios.filter((s) => (f === '' || sinTildes(s.nombre + ' ' + (s.categoria ?? '')).includes(f)))
         },
         get grupos() {
             const grupos = []

@@ -127,8 +127,11 @@ class Formulario extends Component
             $this->items = $orden->items()
                 ->whereIn('tipo', ['servicio_fijo', 'libre'])
                 ->get()
+                // Una línea de un servicio que ya no existe (servicio_id = null por la FK nullOnDelete) se edita como
+                // ítem libre: conserva su descripción, cantidad y precio, y la OT se puede volver a guardar.
                 ->map(fn ($i) => [
-                    'tipo' => $i->tipo, 'servicio_id' => $i->servicio_id, 'descripcion' => $i->descripcion,
+                    'tipo' => $i->tipo === 'servicio_fijo' && $i->servicio_id === null ? 'libre' : $i->tipo,
+                    'servicio_id' => $i->servicio_id, 'descripcion' => $i->descripcion,
                     'cantidad' => (string) $i->cantidad, 'precio_unitario' => (string) $i->precio_unitario,
                 ])->all();
             $this->sincronizarPresupuesto();
