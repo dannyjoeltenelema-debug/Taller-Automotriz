@@ -139,7 +139,7 @@
                  })">
                 <div class="flex flex-col">
                     <label class="lbl" for="ot-observaciones">{{ __('ordenes.recepcion.observaciones') }}</label>
-                    <textarea id="ot-observaciones" class="inp chk-obs" x-model="obs" maxlength="2000" placeholder="{{ __('ordenes.recepcion.observaciones_placeholder') }}"></textarea>
+                    <textarea id="ot-observaciones" class="inp chk-obs" x-model="obs" x-vinetas maxlength="2000" placeholder="{{ __('ordenes.recepcion.observaciones_placeholder') }}"></textarea>
                 </div>
                 <div class="flex flex-col min-w-0">
                     <span class="lbl" id="ot-checklist-titulo">{{ __('ordenes.recepcion.checklist') }}</span>

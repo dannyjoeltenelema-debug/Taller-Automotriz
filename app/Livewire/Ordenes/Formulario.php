@@ -18,6 +18,7 @@ use App\Services\CalculadorDescuento;
 use App\Support\Catalogos;
 use App\Support\Dinero;
 use App\Support\Placa;
+use App\Support\TextoVinetas;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\Rule;
@@ -202,7 +203,7 @@ class Formulario extends Component
     {
         $this->cita_id = $cita->id;
         $this->sede_id = Catalogos::sedesActivas()->contains('id', $cita->sede_id) ? $cita->sede_id : $this->sede_id;
-        $this->observaciones_recepcion = trim('Cita: '.$cita->motivo.'. '.($cita->observacion ?? ''));
+        $this->observaciones_recepcion = TextoVinetas::normalizar('Cita: '.$cita->motivo."\n".($cita->observacion ?? ''));
 
         $vehiculo = $cita->vehiculo ?? Vehiculo::porPlaca($cita->placa);
         if ($vehiculo) {
@@ -565,6 +566,9 @@ class Formulario extends Component
             'forma_cobro.required_if' => __('ordenes.cobro.forma_requerida'),
             'forma_cobro.in' => __('ordenes.cobro.forma_invalida'),
         ]);
+
+        // Observaciones como lista "- …": el navegador pone las viñetas, pero aquí se normaliza siempre.
+        $this->observaciones_recepcion = TextoVinetas::normalizar($this->observaciones_recepcion);
 
         // Asesor: el de la OT si ya existe; si no, el empleado del usuario; si no tiene, el elegido en el selector.
         $asesorId = $this->orden?->asesor_id ?? auth()->user()->empleado?->id ?? $this->asesor_id;

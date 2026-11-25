@@ -124,7 +124,8 @@ class FormularioOtChecklistTest extends TestCase
             ->assertRedirect();
 
         $ot = OrdenTrabajo::latest('id')->firstOrFail();
-        $this->assertSame($obs, $ot->observaciones_recepcion);
+        $this->assertSame("- Cliente reporta ruido al frenar.
+- Luces", $ot->observaciones_recepcion, 'Se guarda como lista con viñetas.');
         $this->assertSame([true, false], array_column($ot->checklist, 'ok'));
     }
 

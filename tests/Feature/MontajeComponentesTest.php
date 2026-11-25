@@ -136,7 +136,7 @@ class MontajeComponentesTest extends TestCase
         LW::actingAs($this->admin)->test(Livewire\Ordenes\Listado::class)->call('cambiarEstado', $ot->id, 'en_proceso')->assertDispatched('toast');
         LW::actingAs($this->admin)->test(Livewire\Ordenes\Formulario::class, ['orden' => $ot->fresh()])
             ->set('observaciones_recepcion', 'Pastillas gastadas')->call('guardar')->assertHasNoErrors()->assertRedirect();
-        $this->assertSame('Pastillas gastadas', $ot->fresh()->observaciones_recepcion);
+        $this->assertSame('- Pastillas gastadas', $ot->fresh()->observaciones_recepcion);
     }
 
     public function test_portal_agenda_cita(): void

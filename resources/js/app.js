@@ -133,8 +133,114 @@ const FILTROS = {
 const sinTildes = (t) => String(t ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
 const espaciosLimpios = (t) => String(t ?? '').replace(/\s+/g, ' ').trim()
 
+/*
+ | Lista con viñetas "- " en un <textarea> (x-vinetas). Todo en el navegador, sin peticiones: cada cambio dispara
+ | "input" para que x-model / wire:model (diferido) lo recojan. El servidor normaliza igual al guardar
+ | (App\Support\TextoVinetas). Reutilizable en cualquier textarea.
+ */
+const VINETA = '- '
+const Vinetas = {
+    // Línea donde está el cursor: [inicio, fin] en el texto.
+    linea(v, pos) {
+        const ini = v.lastIndexOf('\n', pos - 1) + 1
+        const fin = v.indexOf('\n', pos)
+        return [ini, fin === -1 ? v.length : fin]
+    },
+    // "texto" → "- texto"; respeta la viñeta si ya la tiene ("-texto" → "- texto").
+    conVineta(l) {
+        const c = l.replace(/^\s*(?:[-•*]\s*)+/u, '').trim()
+        return c === '' ? '' : VINETA + c
+    },
+    // Reemplaza [desde, hasta] por texto, deja el cursor en "cursor" (absoluto) y avisa a x-model/wire:model.
+    poner(el, desde, hasta, texto, cursor) {
+        const max = el.maxLength > 0 ? el.maxLength : Infinity
+        let v = el.value.slice(0, desde) + texto + el.value.slice(hasta)
+        if (v.length > max) v = v.slice(0, max)
+        el.value = v
+        const c = Math.min(cursor ?? desde + texto.length, v.length)
+        el.setSelectionRange(c, c)
+        el.dispatchEvent(new Event('input', { bubbles: true }))
+    },
+    // Primer carácter de una línea sin viñeta (escribir en un textarea vacío o en una línea nueva): antepone "- ".
+    alEscribir(el, e) {
+        if (! e.inputType?.startsWith('insert') || e.inputType === 'insertFromPaste' || e.inputType === 'insertLineBreak') return
+        const v = el.value
+        const pos = el.selectionStart
+        const [ini, fin] = Vinetas.linea(v, pos)
+        const l = v.slice(ini, fin)
+        if (l.trim() === '' || l.startsWith('-')) return // el usuario está escribiendo su propio guion
+        Vinetas.poner(el, ini, ini, VINETA, pos + VINETA.length)
+    },
+    alTeclear(el, e) {
+        if (e.isComposing || el.selectionStart !== el.selectionEnd) return
+        const v = el.value
+        const pos = el.selectionStart
+        const [ini, fin] = Vinetas.linea(v, pos)
+        const l = v.slice(ini, fin)
+
+        if (e.key === 'Enter' && ! e.shiftKey && ! e.ctrlKey && ! e.metaKey && ! e.altKey) {
+            e.preventDefault()
+            if (l.replace(/^\s*-\s*/, '') === '') {
+                // Viñeta vacía: se quita la línea entera (y su salto), sin acumular "- " sueltos.
+                const desde = ini > 0 ? ini - 1 : ini
+                Vinetas.poner(el, desde, fin, '', desde)
+                return
+            }
+            Vinetas.poner(el, pos, pos, '\n' + VINETA)
+            return
+        }
+        // Backspace justo después del "- " del inicio de la línea: borra el guion completo.
+        if (e.key === 'Backspace' && pos - ini === VINETA.length && v.slice(ini, pos) === VINETA) {
+            e.preventDefault()
+            Vinetas.poner(el, ini, pos, '', ini)
+        }
+    },
+    // Pegar varias líneas: cada línea no vacía con su "- " (sin duplicarlo).
+    alPegar(el, e) {
+        const texto = e.clipboardData?.getData('text/plain')
+        if (texto == null) return
+        e.preventDefault()
+        const lineas = texto.split(/\r\n|\r|\n/).map(Vinetas.conVineta).filter((l) => l !== '')
+        if (lineas.length === 0) return
+        const v = el.value
+        let desde = el.selectionStart
+        const hasta = el.selectionEnd
+        const [ini] = Vinetas.linea(v, desde)
+        const contenidoAntes = v.slice(ini, desde).replace(/^\s*-\s*/, '')
+        if (lineas.length === 1 && contenidoAntes !== '') { // una frase en medio de una línea: se pega tal cual
+            Vinetas.poner(el, desde, hasta, lineas[0].slice(VINETA.length))
+            return
+        }
+        let bloque = lineas.join('\n')
+        if (contenidoAntes === '') desde = ini // línea vacía (o solo "- "): el bloque ocupa su lugar
+        else bloque = '\n' + bloque
+        // Lo que quedaba a la derecha del cursor pasa a su propia línea, con su viñeta.
+        const resto = v.slice(hasta, Vinetas.linea(v, hasta)[1])
+        if (resto.trim() !== '') {
+            Vinetas.poner(el, desde, hasta + resto.length, bloque + '\n' + Vinetas.conVineta(resto), desde + bloque.length)
+            return
+        }
+        Vinetas.poner(el, desde, hasta, bloque)
+    },
+}
+
 document.addEventListener('alpine:init', () => {
     const Alpine = window.Alpine
+
+    // <textarea x-vinetas x-model="obs"> → lista con viñetas "- " (ver Vinetas arriba).
+    Alpine.directive('vinetas', (el, _d, { cleanup }) => {
+        const escribir = (e) => Vinetas.alEscribir(el, e)
+        const teclear = (e) => Vinetas.alTeclear(el, e)
+        const pegar = (e) => Vinetas.alPegar(el, e)
+        el.addEventListener('input', escribir)
+        el.addEventListener('keydown', teclear)
+        el.addEventListener('paste', pegar)
+        cleanup(() => {
+            el.removeEventListener('input', escribir)
+            el.removeEventListener('keydown', teclear)
+            el.removeEventListener('paste', pegar)
+        })
+    })
 
     // Modal del panel (<x-modal>): abierto = propiedad de Livewire (bool o id) o estado propio abierto por un evento.
     Alpine.data('modal', ({ modelo = null, evento = null, accionCerrar = null, envio = null, fuera = false }) => ({
@@ -745,7 +851,8 @@ document.addEventListener('alpine:init', () => {
         },
         anotar(texto) {
             if (this.lineas().some((l) => l.trimEnd() === texto)) return // sin duplicados
-            const o = this.obs ?? ''
+            // Una viñeta vacía al final (Enter recién pulsado) se reutiliza: no quedan "- " sueltos.
+            const o = (this.obs ?? '').replace(/(^|\n)\s*-\s*$/, '$1')
             this.obs = o === '' ? texto : (o.endsWith('\n') ? o + texto : o + '\n' + texto)
         },
         desanotar(texto) {
