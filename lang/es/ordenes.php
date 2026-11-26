@@ -8,17 +8,16 @@ return [
         'recepcion' => ['titulo' => 'Recepción', 'ayuda' => 'Kilometraje, estado del vehículo y lo que pide el cliente.'],
         'presupuesto' => ['titulo' => 'Presupuesto', 'ayuda' => 'Servicios del taller con un clic o ítems libres para trabajos puntuales.'],
         'descuento' => ['titulo' => 'Descuento', 'titulo_empresa' => 'Descuento — :empresa', 'ayuda' => 'Solo para clientes de una empresa colaboradora.'],
-        'tecnico' => ['titulo' => 'Técnico y estado', 'ayuda' => 'Quién trabaja el vehículo, quién lo recibe, en qué estado está la orden y su cobro.'],
-        'resumen' => ['titulo' => 'Resumen'],
+        'resumen' => ['titulo' => 'Resumen', 'ayuda' => 'Técnico asignado, cobro y totales de la orden.'],
         'historial' => ['titulo' => 'Historial de estados'],
     ],
 
     'campos' => [
         'tecnico' => 'Técnico asignado',
         'sin_asignar' => '— Sin asignar —',
-        'asesor' => 'Quién recibe (asesor)',
+        // Solo para un usuario sin empleado vinculado (p. ej. superadmin): a nombre de qué asesor queda la OT.
+        'asesor' => 'Registrar a nombre de',
         'seleccione' => '— Seleccione —',
-        'estado' => 'Estado de la orden',
         'kilometraje' => 'Kilometraje de ingreso (km)',
         'kilometraje_placeholder' => 'Ej. 85400',
         'ultimo_km' => 'Último registrado: :km km',
@@ -41,7 +40,8 @@ return [
         'estado' => 'Estado de cobro',
         'forma' => 'Forma de cobro',
         'estados' => ['pendiente' => 'Pendiente', 'pagado' => 'Pagado'],
-        'forma_requerida' => 'Elija la forma de cobro (Efectivo o Transferencia) cuando la orden está pagada.',
+        'forma_requerida' => 'Seleccione la forma de cobro.',
+        'forma_prohibida' => 'Una orden con cobro pendiente no lleva forma de cobro.',
         'forma_invalida' => 'La forma de cobro debe ser Efectivo o Transferencia.',
     ],
 

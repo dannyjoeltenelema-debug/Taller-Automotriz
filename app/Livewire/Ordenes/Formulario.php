@@ -5,7 +5,6 @@ namespace App\Livewire\Ordenes;
 use App\Enums\TipoDescuento;
 use App\Livewire\Concerns\AvisaRegistroInexistente;
 use App\Livewire\Concerns\ExigePermiso;
-use App\Models\Auditoria;
 use App\Models\ChecklistItem;
 use App\Models\Cita;
 use App\Models\Cliente;
@@ -72,7 +71,10 @@ class Formulario extends Component
 
     public ?int $tecnico_id = null;
 
-    /** Solo si el usuario no tiene empleado vinculado (p. ej. un superadmin): quién figura como asesor. */
+    /**
+     * Quién recibe (asesor) ya no se elige: es el empleado del usuario que crea la OT y no cambia al editar. Solo un
+     * usuario sin empleado vinculado (p. ej. un superadmin) elige a nombre de quién la registra: asesor_id es NOT NULL.
+     */
     public ?int $asesor_id = null;
 
     // Presupuesto: ítems servicio_fijo | libre. Se editan en el navegador ($wire.items, sin petición por clic);
@@ -92,9 +94,7 @@ class Formulario extends Component
     #[Locked]
     public array $presupuesto = ['aplica' => false, 'iva' => '0.00', 'productos' => '0.00', 'convenio' => null];
 
-    // Estado y cobro
-    public string $estado = 'recibido';
-
+    // Cobro. El estado de la OT no se edita aquí: nace en OrdenTrabajo::estadoInicial() y cambia desde el listado.
     public string $estado_cobro = 'pendiente';
 
     public ?string $forma_cobro = null;
@@ -117,8 +117,9 @@ class Formulario extends Component
             $this->ordenId = $orden->id;
             $this->fill($orden->only([
                 'cliente_id', 'vehiculo_id', 'sede_id', 'kilometraje_ingreso', 'proximo_kilometraje',
-                'tecnico_id', 'estado', 'estado_cobro', 'forma_cobro', 'incluye_iva',
+                'tecnico_id', 'estado_cobro', 'forma_cobro', 'incluye_iva',
             ]));
+            $this->normalizarCobro();
             $this->descuento_tipo = $orden->descuento_tipo->value;
             $this->descuento_porcentaje = (string) $orden->descuento_porcentaje;
             $this->observaciones_recepcion = (string) $orden->observaciones_recepcion;
@@ -445,7 +446,7 @@ class Formulario extends Component
         );
     }
 
-    // ───────────── Asesor y estado ─────────────
+    // ───────────── Asesor y cobro ─────────────
 
     /** El usuario no tiene empleado vinculado y la OT es nueva: debe elegir el asesor. */
     #[Computed]
@@ -462,11 +463,12 @@ class Formulario extends Component
             : collect();
     }
 
-    /** Estados que se pueden elegir: el actual y las transiciones permitidas (config/taller.php). */
-    #[Computed]
-    public function estadosElegibles(): array
+    /** Pendiente (o cualquier estado que no sea pagado) no lleva forma de cobro: se limpia a null. */
+    private function normalizarCobro(): void
     {
-        return ($this->orden ?? new OrdenTrabajo)->estadosElegibles(auth()->user());
+        if ($this->estado_cobro !== OrdenTrabajo::COBRO_PAGADO) {
+            $this->forma_cobro = null;
+        }
     }
 
     // ───────────── Guardar ─────────────
@@ -503,16 +505,14 @@ class Formulario extends Component
         ] + $this->reglasLineas() + [
             'descuento_tipo' => ['required', Rule::enum(TipoDescuento::class)],
             'descuento_porcentaje' => [Rule::excludeIf($this->descuento_tipo !== TipoDescuento::Porcentaje->value), 'required', 'numeric', 'decimal:0,2', 'min:0', 'max:100'],
-            'estado' => ['required', Rule::in($this->estadosElegibles)],
-            'estado_cobro' => ['required', Rule::in(['pendiente', 'pagado'])],
-            'forma_cobro' => ['nullable', 'required_if:estado_cobro,pagado', Rule::in($this->formasCobro())],
+            'estado_cobro' => ['required', Rule::in(OrdenTrabajo::ESTADOS_COBRO)],
+            // guardar() ya la limpió si no está pagada; prohibited es la defensa por si se valida sin pasar por ahí.
+            'forma_cobro' => ['nullable', 'required_if:estado_cobro,'.OrdenTrabajo::COBRO_PAGADO,
+                Rule::prohibitedIf($this->estado_cobro !== OrdenTrabajo::COBRO_PAGADO), Rule::in($this->formasCobro())],
             'incluye_iva' => ['boolean'],
         ];
     }
 
-    /**
-     * Formas de cobro elegibles: las vigentes (OrdenTrabajo::FORMAS_COBRO) y, al editar, la que la OT ya tenía aunque
-     * hoy no se ofrezca (p. ej. 'tarjeta' en OT antiguas): no se obliga a cambiar un dato histórico para guardar.
     /**
      * Reglas de cada línea según su tipo. El ítem libre es más estricto (descripción de 3+ caracteres, cantidad entera
      * >= 1 y precio > 0 con hasta 2 decimales); servicio_fijo conserva las de antes: el catálogo hoy está en $0.00.
@@ -532,6 +532,9 @@ class Formulario extends Component
         return $reglas;
     }
 
+    /**
+     * Formas de cobro elegibles: las vigentes (OrdenTrabajo::FORMAS_COBRO) y, al editar, la que la OT ya tenía aunque
+     * hoy no se ofrezca (p. ej. 'tarjeta' en OT antiguas): no se obliga a cambiar un dato histórico para guardar.
      *
      * @return list<string>
      */
@@ -574,8 +577,12 @@ class Formulario extends Component
         }
         $this->authorize($this->ordenId ? 'ordenes.editar' : 'ordenes.crear');
 
+        // El ítem libre se recorta antes de validar (el mínimo de 3 caracteres es sin espacios a los extremos).
+        $this->items = array_map(fn ($i) => is_array($i) && ($i['tipo'] ?? null) === 'libre'
+            ? ['descripcion' => trim((string) ($i['descripcion'] ?? ''))] + $i : $i, $this->items);
+        $this->normalizarCobro();
+
         $this->validate(null, [
-            'estado.in' => 'Ese cambio de estado no está permitido desde el estado actual de la orden.',
             'checklist.*.nombre.not_regex' => __('ordenes.recepcion.error_html'),
             'checklist.*.nombre.max' => __('ordenes.recepcion.error_largo', ['max' => config('taller.ordenes.checklist.nombre_max')]),
             'checklist.max' => __('ordenes.recepcion.error_total', ['max' => config('taller.ordenes.checklist.items_max')]),
@@ -583,24 +590,24 @@ class Formulario extends Component
             'items.*.cantidad.min' => __('ordenes.presupuesto.cantidad_mayor_cero'),
             'items.*.precio_unitario.min' => __('ordenes.presupuesto.precio_no_negativo'),
             'items.*.descripcion.required' => __('ordenes.presupuesto.descripcion_requerida'),
-            'items.*.servicio_id.required_if' => __('ordenes.presupuesto.servicio_no_disponible'),
-            'forma_cobro.required_if' => __('ordenes.cobro.forma_requerida'),
-            'forma_cobro.in' => __('ordenes.cobro.forma_invalida'),
-        ]);
-
-        // Observaciones como lista "- …": el navegador pone las viñetas, pero aquí se normaliza siempre.
-        $this->observaciones_recepcion = TextoVinetas::normalizar($this->observaciones_recepcion);
             'items.*.descripcion.min' => __('ordenes.presupuesto.descripcion_corta'),
             'items.*.cantidad.integer' => __('ordenes.presupuesto.cantidad_entera'),
             'items.*.precio_unitario.required' => __('ordenes.presupuesto.precio_mayor_cero'),
             'items.*.precio_unitario.gt' => __('ordenes.presupuesto.precio_mayor_cero'),
             'items.*.precio_unitario.decimal' => __('ordenes.presupuesto.precio_decimales'),
+            'items.*.servicio_id.required_if' => __('ordenes.presupuesto.servicio_no_disponible'),
+            'forma_cobro.required_if' => __('ordenes.cobro.forma_requerida'),
+            'forma_cobro.in' => __('ordenes.cobro.forma_invalida'),
+            'forma_cobro.prohibited' => __('ordenes.cobro.forma_prohibida'),
+        ]);
+
+        // Observaciones como lista "- …": el navegador pone las viñetas, pero aquí se normaliza siempre.
+        $this->observaciones_recepcion = TextoVinetas::normalizar($this->observaciones_recepcion);
 
         // Asesor: el de la OT si ya existe; si no, el empleado del usuario; si no tiene, el elegido en el selector.
         $asesorId = $this->orden?->asesor_id ?? auth()->user()->empleado?->id ?? $this->asesor_id;
-        $estadoAnterior = $this->orden?->getRawOriginal('estado');
 
-        $orden = DB::transaction(function () use ($asesorId, $estadoAnterior) {
+        $orden = DB::transaction(function () use ($asesorId) {
             $cliente = Cliente::with('empresaColaboradora')->find($this->cliente_id)
                 ?? throw ValidationException::withMessages(['cliente_id' => __('errores.cliente_inexistente')]);
 
@@ -637,9 +644,8 @@ class Formulario extends Component
                 'checklist' => self::normalizarChecklist($this->checklist),
                 'descuento_tipo' => $tipo,
                 'descuento_porcentaje' => $porcentaje,
-                'estado' => $this->estado,
                 'estado_cobro' => $this->estado_cobro,
-                'forma_cobro' => $this->estado_cobro === 'pagado' ? $this->forma_cobro : null,
+                'forma_cobro' => $this->estado_cobro === OrdenTrabajo::COBRO_PAGADO ? $this->forma_cobro : null,
                 'incluye_iva' => $this->incluye_iva,
             ] + collect($totales)->only(['subtotal', 'descuento', 'iva', 'total'])->all();
 
@@ -650,12 +656,10 @@ class Formulario extends Component
                 if (self::mismoChecklist($orden->checklist ?? [], $datos['checklist'])) {
                     unset($datos['checklist']);
                 }
-                $orden->update($datos);
-                if ($estadoAnterior !== $orden->estado && OrdenTrabajo::esEstadoFinal($estadoAnterior)) {
-                    Auditoria::registrar('reabierto', $orden, ['estado' => $estadoAnterior], ['estado' => $orden->estado]);
-                }
+                $orden->update($datos); // el estado no se toca: cambia desde el listado (con su auditoría)
             } else {
-                $orden = OrdenTrabajo::create($datos + ['fecha_ingreso' => now()]); // el observer genera el código OT-AAAA-NNNN
+                // Nace en el estado inicial; el observer genera el código OT-AAAA-NNNN y la traza en ot_estados.
+                $orden = OrdenTrabajo::create($datos + ['fecha_ingreso' => now(), 'estado' => OrdenTrabajo::estadoInicial()]);
             }
 
             // Reemplaza solo las líneas de este formulario; las tipo=producto son del módulo Inventario.
@@ -694,7 +698,6 @@ class Formulario extends Component
             'servicios' => Catalogos::servicios(),
             'tecnicos' => $tecnicos,
             'sedes' => $this->sedesElegibles(),
-            'estados' => $this->estadosElegibles,
             'productos' => $this->productosExistentes,
             'historial' => $this->orden?->historialEstados()->with('empleado:id,nombres,apellidos')->get() ?? collect(),
             'formasCobro' => $this->formasCobro(),

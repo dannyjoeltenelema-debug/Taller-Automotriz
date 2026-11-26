@@ -284,9 +284,9 @@
             </x-seccion-ot>
         @endif
 
-        {{-- ── Técnico, estado y cobro ── --}}
-        <x-seccion-ot id="ot-seccion-tecnico" :numero="4 + $sig" :titulo="__('ordenes.secciones.tecnico.titulo')" :ayuda="__('ordenes.secciones.tecnico.ayuda')">
-            <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
+        {{-- ── Resumen: técnico, cobro y totales. El estado de la OT no se edita aquí (nace "Recibido"; cambia desde el listado). ── --}}
+        <x-seccion-ot id="ot-seccion-resumen" :numero="4 + $sig" :titulo="__('ordenes.secciones.resumen.titulo')" :ayuda="__('ordenes.secciones.resumen.ayuda')">
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-3 mb-3 items-start">
                 <x-campo :label="__('ordenes.campos.tecnico')" error="tecnico_id">
                     <select class="inp" wire:model="tecnico_id">
                         <option value="">{{ __('ordenes.campos.sin_asignar') }}</option>
@@ -295,8 +295,24 @@
                         @endforeach
                     </select>
                 </x-campo>
+                {{-- Pendiente: forma de cobro deshabilitada, en "—" y limpia a null (en $wire, diferido). Pagado: obligatoria. --}}
+                <x-campo :label="__('ordenes.cobro.estado')" error="estado_cobro">
+                    <select class="inp" wire:model="estado_cobro" x-data @change="if ($event.target.value !== @js(OrdenTrabajo::COBRO_PAGADO)) $wire.forma_cobro = null">
+                        @foreach (OrdenTrabajo::ESTADOS_COBRO as $k) <option value="{{ $k }}" wire:key="ec-{{ $k }}">{{ __('ordenes.cobro.estados.'.$k) }}</option> @endforeach
+                    </select>
+                </x-campo>
+                <div x-data>
+                    <x-campo :label="__('ordenes.cobro.forma')" error="forma_cobro">
+                        <select class="inp" wire:model="forma_cobro" data-forma-cobro @disabled($estado_cobro !== OrdenTrabajo::COBRO_PAGADO) x-bind:disabled="$wire.estado_cobro !== @js(OrdenTrabajo::COBRO_PAGADO)">
+                            <option value="">—</option>
+                            @foreach ($formasCobro as $k)
+                                <option value="{{ $k }}" wire:key="fc-{{ $k }}">{{ in_array($k, OrdenTrabajo::FORMAS_COBRO, true) ? OrdenTrabajo::etiquetaFormaCobro($k) : __('ordenes.forma_anterior', ['forma' => OrdenTrabajo::etiquetaFormaCobro($k)]) }}</option>
+                            @endforeach
+                        </select>
+                    </x-campo>
+                </div>
                 @if ($this->requiereAsesor)
-                    {{-- Usuario sin empleado vinculado: elige quién figura como asesor. --}}
+                    {{-- Solo un usuario sin empleado vinculado: asesor_id es obligatorio y él no es empleado. --}}
                     <x-campo :label="__('ordenes.campos.asesor')" :req="true" error="asesor_id">
                         <select class="inp" wire:model="asesor_id">
                             <option value="">{{ __('ordenes.campos.seleccione') }}</option>
@@ -305,36 +321,8 @@
                             @endforeach
                         </select>
                     </x-campo>
-                @else
-                    <x-campo :label="__('ordenes.campos.asesor')">
-                        <input class="inp" readonly value="{{ $orden?->asesor?->nombre_completo ?? auth()->user()->empleado?->nombre_completo ?? auth()->user()->name }}">
-                    </x-campo>
                 @endif
-                <x-campo :label="__('ordenes.campos.estado')" :req="true" error="estado">
-                    <select class="inp" wire:model="estado">
-                        @foreach ($estados as $k) <option value="{{ $k }}" wire:key="est-{{ $k }}">{{ OrdenTrabajo::ESTADOS[$k] }}</option> @endforeach
-                    </select>
-                </x-campo>
-                <x-campo :label="__('ordenes.cobro.estado')" error="estado_cobro">
-                    <select class="inp" wire:model="estado_cobro">
-                        @foreach (__('ordenes.cobro.estados') as $k => $v) <option value="{{ $k }}" wire:key="ec-{{ $k }}">{{ $v }}</option> @endforeach
-                    </select>
-                </x-campo>
-                <div x-data>
-                    <x-campo :label="__('ordenes.cobro.forma')" error="forma_cobro">
-                        <select class="inp" wire:model="forma_cobro" x-bind:disabled="$wire.estado_cobro !== 'pagado'">
-                            <option value="">—</option>
-                            @foreach ($formasCobro as $k)
-                                <option value="{{ $k }}" wire:key="fc-{{ $k }}">{{ in_array($k, OrdenTrabajo::FORMAS_COBRO, true) ? OrdenTrabajo::etiquetaFormaCobro($k) : __('ordenes.forma_anterior', ['forma' => OrdenTrabajo::etiquetaFormaCobro($k)]) }}</option>
-                            @endforeach
-                        </select>
-                    </x-campo>
-                </div>
             </div>
-        </x-seccion-ot>
-
-        {{-- ── Resumen ── --}}
-        <x-seccion-ot id="ot-seccion-resumen" :numero="5 + $sig" :titulo="__('ordenes.secciones.resumen.titulo')">
             {{-- Totales en vivo desde $wire (Alpine): solo para mostrar. El primer pintado viene del servidor. --}}
             <div wire:ignore x-data="resumenOt({
                     requiereAsesor: @js($this->requiereAsesor), nombresFaltantes: @js(__('ordenes.resumen.faltantes')),

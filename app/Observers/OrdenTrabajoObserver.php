@@ -22,7 +22,7 @@ class OrdenTrabajoObserver
 
     public function created(OrdenTrabajo $orden): void
     {
-        $this->registrarEstado($orden, null, $orden->estado ?? 'recibido');
+        $this->registrarEstado($orden, null, $orden->estado ?? OrdenTrabajo::estadoInicial());
         $this->actualizarKilometrajeVehiculo($orden);
     }
 

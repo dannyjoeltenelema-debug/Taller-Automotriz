@@ -195,9 +195,10 @@ class BugsVerificacionTest extends TestCase
         $lw->call('cambiarEstado', $ot->id, 'en_proceso');
         $this->assertSame('entregado', $ot->fresh()->estado);
 
-        // El formulario también valida.
+        // El formulario ya no cambia el estado: guardar la OT la deja como estaba.
         Livewire::actingAs($this->admin())->test(Formulario::class, ['orden' => $ot->fresh()])
-            ->set('estado', 'recibido')->call('guardar')->assertHasErrors('estado');
+            ->call('guardar')->assertHasNoErrors();
+        $this->assertSame('entregado', $ot->fresh()->estado);
 
         // El superadmin sí puede reabrir, y queda auditado.
         Livewire::actingAs($this->super())->test(Listado::class)->call('cambiarEstado', $ot->id, 'en_proceso');

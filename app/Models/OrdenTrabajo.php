@@ -28,6 +28,11 @@ class OrdenTrabajo extends Model
 
     public const ESTADOS_ACTIVOS = ['recibido', 'en_proceso', 'listo_entrega'];
 
+    /** Estados de cobro (etiquetas en lang/es/ordenes.php → cobro.estados). Solo 'pagado' lleva forma de cobro. */
+    public const ESTADOS_COBRO = ['pendiente', 'pagado'];
+
+    public const COBRO_PAGADO = 'pagado';
+
     public const NIVELES_COMBUSTIBLE = ['reserva' => 'Reserva', '1/4' => '1/4', '1/2' => '1/2', '3/4' => '3/4', 'lleno' => 'Lleno'];
 
     /**
@@ -155,6 +160,12 @@ class OrdenTrabajo extends Model
 
     // ───────────── Transiciones de estado (config/taller.php → ordenes.transiciones) ─────────────
 
+    /** Estado con el que nace toda OT: el primero del catálogo ESTADOS (hoy "Recibido"). No se elige en el formulario. */
+    public static function estadoInicial(): string
+    {
+        return array_key_first(self::ESTADOS);
+    }
+
     /** @return list<string> */
     public static function transicionesDesde(string $estado): array
     {
@@ -168,14 +179,14 @@ class OrdenTrabajo extends Model
     }
 
     /**
-     * Estados a los que $user puede pasar esta OT (sin incluir el actual). Una OT nueva parte de "recibido".
+     * Estados a los que $user puede pasar esta OT (sin incluir el actual). Una OT nueva parte del estado inicial.
      * Desde un estado final solo el superadmin puede reabrirla (al estado ordenes.reabrir_a).
      *
      * @return list<string>
      */
     public function estadosSiguientes(?User $user): array
     {
-        $actual = $this->exists ? $this->getRawOriginal('estado') : 'recibido';
+        $actual = $this->exists ? $this->getRawOriginal('estado') : self::estadoInicial();
 
         if (self::esEstadoFinal($actual)) {
             return $user?->hasRole('superadmin') ? [config('taller.ordenes.reabrir_a')] : [];
@@ -187,7 +198,7 @@ class OrdenTrabajo extends Model
     /** @return list<string> estado actual + siguientes (opciones de un selector). */
     public function estadosElegibles(?User $user): array
     {
-        $actual = $this->exists ? $this->getRawOriginal('estado') : 'recibido';
+        $actual = $this->exists ? $this->getRawOriginal('estado') : self::estadoInicial();
 
         return array_values(array_unique([$actual, ...$this->estadosSiguientes($user)]));
     }

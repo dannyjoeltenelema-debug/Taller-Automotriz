@@ -12,9 +12,9 @@ class FormularioOtDisenoTest extends TestCase
 {
     use RefreshDatabase;
 
-    private const SECCIONES = ['cliente', 'recepcion', 'presupuesto', 'tecnico', 'resumen'];
+    private const SECCIONES = ['cliente', 'recepcion', 'presupuesto', 'resumen'];
 
-    private const TARJETAS = 5; // el Descuento solo aparece con empresa colaboradora
+    private const TARJETAS = 4; // el Descuento solo aparece con empresa colaboradora
 
     protected function setUp(): void
     {
