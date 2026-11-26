@@ -67,18 +67,13 @@ class ConveniosEliminarTest extends TestCase
         $this->assertFalse(Catalogos::convenios()->contains('id', $convenio->id));
     }
 
-    public function test_la_tabla_cuenta_clientes_y_vehiculos_y_no_muestra_porcentaje_ni_telefono(): void
+    public function test_la_tabla_cuenta_clientes_y_no_muestra_porcentaje_ni_telefono(): void
     {
         $this->actingAs($this->admin())->get('/panel/empresas-colaboradoras')->assertOk()
             ->assertSee('Empresas con las que el taller tiene convenio.')->assertDontSee('descuento')->assertDontSee('<th>Teléfono</th>', false);
 
         $fila = fn () => Livewire::actingAs($this->admin())->test(Listado::class)->viewData('empresas')->firstWhere('nombre', 'Avianca');
-        $this->assertSame([2, 2], [$fila()->clientes_count, $fila()->vehiculos_count]);
-
-        // Se actualizan solos al registrar un vehículo de un cliente de la empresa.
-        $cliente = EmpresaColaboradora::where('nombre', 'Avianca')->firstOrFail()->clientes()->firstOrFail();
-        Vehiculo::create(['placa' => 'PZZ-9988', 'cliente_id' => $cliente->id, 'marca_id' => Marca::value('id'), 'modelo' => 'Rio', 'anio' => 2020, 'color' => 'Rojo']);
-        $this->assertSame([2, 3], [$fila()->clientes_count, $fila()->vehiculos_count]);
+        $this->assertSame(2, $fila()->clientes_count);
     }
 
     public function test_ruc_opcional_pero_valido_si_se_llena(): void

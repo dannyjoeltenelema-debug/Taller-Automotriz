@@ -173,7 +173,7 @@ class ClientesVehiculosEliminarTest extends TestCase
         $lw = Livewire::actingAs($this->admin())->test(ClientesListado::class)->assertSee($antes.' registros');
         $lw->call('confirmarEliminar', $c->id)->call('eliminar')->assertSee(($antes - 1).' registros')->assertDontSee('AB12345');
 
-        $empresa = \App\Models\EmpresaColaboradora::withCount(['clientes', 'vehiculos'])->firstOrFail();
+        $empresa = \App\Models\EmpresaColaboradora::withCount('clientes')->firstOrFail();
         $this->assertSame(Cliente::where('empresa_colaboradora_id', $empresa->id)->count(), $empresa->clientes_count);
     }
 

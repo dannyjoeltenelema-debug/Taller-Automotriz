@@ -33,12 +33,12 @@ class NombreNormalizadoMigracionTest extends TestCase
         return DB::table('empresas_colaboradoras')->orderBy('nombre_normalizado')->pluck('nombre_normalizado')->all();
     }
 
-    public function test_bd_nueva_deja_las_13_con_nombre_normalizado_y_el_rollback_funciona(): void
+    public function test_bd_nueva_deja_avianca_con_nombre_normalizado_y_el_rollback_funciona(): void
     {
-        $esperados = ['AGRIPAC', 'ALAMBREC', 'AMABLE ARAUZ', 'AVIANCA', 'CANADA SCHOOL LIEDNEL', 'CFN',
-            'COLEGIO FERNANDEZ MADRID', 'DEPRATI', 'FOOT PRINT LIEDNEL', 'HAUWEI', 'LEVAPAN', 'PICHINCHA', 'QUIFATEX'];
+        // Las 13 se insertan, se rellena nombre_normalizado y 2026_12_01_000001 deja solo Avianca.
+        $esperados = ['AVIANCA'];
 
-        // migrate:fresh: primero se insertan las 13 y después se rellena nombre_normalizado.
+        // migrate:fresh
         $this->assertSame($esperados, $this->normalizados());
 
         // down() de esta migración y de la de datos; y de nuevo up(): mismo resultado.
@@ -58,6 +58,7 @@ class NombreNormalizadoMigracionTest extends TestCase
         DB::table('empresas_colaboradoras')->insert([
             ['nombre' => ' avianca ', 'porcentaje_descuento' => 0, 'created_at' => $ahora, 'updated_at' => $ahora, 'deleted_at' => $ahora],
             ['nombre' => 'Colegio Fernández Madrid', 'porcentaje_descuento' => 0, 'created_at' => $ahora, 'updated_at' => $ahora, 'deleted_at' => null],
+            ['nombre' => 'COLEGIO FERNANDEZ  MADRID', 'porcentaje_descuento' => 0, 'created_at' => $ahora, 'updated_at' => $ahora, 'deleted_at' => null],
         ]);
 
         try {
@@ -76,6 +77,6 @@ class NombreNormalizadoMigracionTest extends TestCase
         // Por id: MySQL compara nombres sin tildes ni mayúsculas y borraría también las reales.
         DB::table('empresas_colaboradoras')->where('id', '>', $antes)->delete();
         $this->artisan('migrate')->assertSuccessful();
-        $this->assertCount(13, $this->normalizados());
+        $this->assertSame(['AVIANCA'], $this->normalizados());
     }
 }

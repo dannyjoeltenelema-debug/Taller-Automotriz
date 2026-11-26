@@ -65,8 +65,8 @@ class HumoAccionesLivewireTest extends TestCase
         $vehiculo = fn () => Vehiculo::value('id');
         $convenio = fn () => EmpresaColaboradora::value('id');
         $eliminado = function () {
-            $e = EmpresaColaboradora::create(['nombre' => 'CFN']);
-            $e->delete();
+            $e = EmpresaColaboradora::withTrashed()->firstOrCreate(['nombre' => 'CFN']);
+            $e->trashed() || $e->delete();
 
             return $e->id;
         };
@@ -139,6 +139,9 @@ class HumoAccionesLivewireTest extends TestCase
                 ['call', 'nuevo'], ['set', 'nombre', 'Convenio humo'], ['set', 'contacto', 'Ana'], ['call', 'guardar'],
                 ['call', 'editar', $convenio], ['call', 'guardar'], ['call', 'editar', $X], ['call', 'editar', $eliminado],
                 ['call', 'confirmarEliminar', $X], ['call', 'eliminar'],
+                ['call', 'abrirAgregar', $convenio], ['set', 'buscarCliente', 'Ana'], ['set', 'buscarCliente', 'PBA'], ['set', 'buscarCliente', '17'],
+                ['call', 'agregarCliente', $cliente], ['call', 'quitarCliente', $cliente], ['call', 'agregarCliente', $X], ['call', 'quitarCliente', $X],
+                ['call', 'abrirAgregar', $X], ['call', 'abrirAgregar', $eliminado], ['set', 'agregandoId', null],
             ]],
             'citas.listado' => [Livewire\Citas\Listado::class, [], $this->admin, [
                 ['set', 'estado', 'pendiente'], ['set', 'fecha', now()->toDateString()], ['call', 'nueva'], ['set', 'modal', false],

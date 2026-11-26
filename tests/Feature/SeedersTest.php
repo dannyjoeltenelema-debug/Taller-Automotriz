@@ -38,7 +38,6 @@ class SeedersTest extends TestCase
         $empresa = EmpresaColaboradora::withTrashed()->sole();
         $this->assertSame('Avianca', $empresa->nombre);
         $this->assertGreaterThan(0, $empresa->clientes()->count());
-        $this->assertGreaterThan(0, $empresa->vehiculos()->count());
     }
 
     public function test_el_checklist_arranca_vacio(): void

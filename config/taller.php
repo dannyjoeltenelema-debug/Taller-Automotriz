@@ -67,6 +67,12 @@ return [
         'ultimas_ordenes' => 10,
     ],
 
+    // Empresas colaboradoras > Agregar clientes: resultados del buscador y clientes listados en el modal.
+    'convenios' => [
+        'buscador_max' => 10,
+        'clientes_modal_max' => 100,
+    ],
+
     'paginacion' => [
         'ordenes' => 20,
         'clientes' => 20,

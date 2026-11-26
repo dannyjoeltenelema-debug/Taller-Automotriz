@@ -7,7 +7,6 @@ use App\Models\Concerns\InvalidaCatalogos;
 use App\Support\NombreNormalizado;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 /**
@@ -39,11 +38,5 @@ class EmpresaColaboradora extends Model
     public function clientes(): HasMany
     {
         return $this->hasMany(Cliente::class);
-    }
-
-    /** Vehículos de sus clientes. */
-    public function vehiculos(): HasManyThrough
-    {
-        return $this->hasManyThrough(Vehiculo::class, Cliente::class);
     }
 }

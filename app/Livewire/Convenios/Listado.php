@@ -4,13 +4,17 @@ namespace App\Livewire\Convenios;
 
 use App\Livewire\Concerns\AvisaRegistroInexistente;
 use App\Livewire\Concerns\ExigePermiso;
+use App\Models\Cliente;
 use App\Models\EmpresaColaboradora;
+use App\Support\Catalogos;
 use App\Rules\CedulaRucEcuador;
 use App\Services\GestorConvenios;
 use App\Support\NombreNormalizado;
 use Illuminate\Database\QueryException;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
+use Illuminate\Support\Collection;
+use Livewire\Attributes\Computed;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\Title;
@@ -36,6 +40,12 @@ class Listado extends Component
 
     /** Empresa a eliminar (abre el modal de confirmación). */
     public ?int $eliminandoId = null;
+
+    /** Empresa a la que se agregan clientes (abre el modal "Agregar clientes a …"). */
+    public ?int $agregandoId = null;
+
+    /** Buscador del modal "Agregar": cédula/RUC, nombre o placa. */
+    public string $buscarCliente = '';
 
     protected function permisoRequerido(): string
     {
@@ -164,11 +174,98 @@ class Listado extends Component
         $this->dispatch('toast', mensaje: "Empresa «{$convenio->nombre}» eliminada.");
     }
 
+    // ───────────── Agregar / quitar clientes ─────────────
+
+    public function abrirAgregar(int $id): void
+    {
+        $this->authorize('empresas.editar');
+        if (! Catalogos::convenios()->contains('id', $id)) {
+            $this->avisarInexistente();
+
+            return;
+        }
+        $this->reset('buscarCliente');
+        $this->agregandoId = $id;
+    }
+
+    /** Asigna el cliente a la empresa abierta (aunque hoy sea de otra). Queda auditado por el trait Auditable de Cliente. */
+    public function agregarCliente(int $clienteId): void
+    {
+        $this->authorize('empresas.editar');
+        $empresa = $this->empresaAgregando();
+        $cliente = $empresa ? Cliente::find($clienteId, ['id', 'nombres', 'empresa_colaboradora_id']) : null;
+        if (! $cliente) {
+            $this->avisarInexistente();
+
+            return;
+        }
+        if ($cliente->empresa_colaboradora_id !== $empresa->id) {
+            $cliente->update(['empresa_colaboradora_id' => $empresa->id]);
+        }
+        $this->dispatch('toast', mensaje: __('convenios.agregar.agregado', ['cliente' => $cliente->nombres, 'empresa' => $empresa->nombre]));
+    }
+
+    /** Deja al cliente en "No aplica" (solo si es de la empresa abierta). */
+    public function quitarCliente(int $clienteId): void
+    {
+        $this->authorize('empresas.editar');
+        $empresa = $this->empresaAgregando();
+        $cliente = $empresa ? Cliente::where('empresa_colaboradora_id', $empresa->id)->find($clienteId, ['id', 'nombres', 'empresa_colaboradora_id']) : null;
+        if (! $cliente) {
+            $this->avisarInexistente();
+
+            return;
+        }
+        $cliente->update(['empresa_colaboradora_id' => null]);
+        $this->dispatch('toast', mensaje: __('convenios.agregar.quitado', ['cliente' => $cliente->nombres]));
+    }
+
+    /** Empresa del modal "Agregar" (de la caché de catálogos: 0 consultas). Null si ya no existe. */
+    private function empresaAgregando(): ?EmpresaColaboradora
+    {
+        return $this->agregandoId ? Catalogos::convenios()->firstWhere('id', $this->agregandoId) : null;
+    }
+
+    /** Hasta N clientes que NO son de esta empresa y coinciden con la búsqueda. Una sola consulta. */
+    #[Computed]
+    public function resultados(): Collection
+    {
+        $t = trim($this->buscarCliente);
+        if (! $this->agregandoId || $t === '') {
+            return collect();
+        }
+        $clientes = Cliente::query()
+            ->select(['id', 'nombres', 'numero_documento', 'empresa_colaboradora_id'])
+            ->where(fn ($q) => $q->whereNull('empresa_colaboradora_id')->orWhere('empresa_colaboradora_id', '!=', $this->agregandoId))
+            ->buscar($t)
+            ->orderBy('nombres')
+            ->limit(config('taller.convenios.buscador_max'))
+            ->get();
+        Catalogos::asignarConvenios($clientes); // nombre de la otra empresa, desde la caché
+
+        return $clientes;
+    }
+
+    /** Clientes de la empresa abierta (los primeros N por nombre). */
+    #[Computed]
+    public function clientesEmpresa(): Collection
+    {
+        return $this->agregandoId
+            ? Cliente::where('empresa_colaboradora_id', $this->agregandoId)->orderBy('nombres')
+                ->limit(config('taller.convenios.clientes_modal_max'))->get(['id', 'nombres', 'numero_documento'])
+            : collect();
+    }
+
     public function render()
     {
+        $empresas = EmpresaColaboradora::withCount('clientes')->orderBy('nombre')->paginate(config('taller.paginacion.convenios'));
+        $agregando = $this->agregandoId ? $empresas->firstWhere('id', $this->agregandoId) : null;
+
         return view('livewire.convenios.listado', [
-            'empresas' => EmpresaColaboradora::withCount(['clientes', 'vehiculos'])->orderBy('nombre')->paginate(config('taller.paginacion.convenios')),
+            'empresas' => $empresas,
             'porEliminar' => $this->eliminandoId ? EmpresaColaboradora::find($this->eliminandoId, ['id', 'nombre']) : null,
+            // Normalmente está en la página visible (0 consultas); si no, se busca.
+            'agregando' => $this->agregandoId ? ($agregando ?? EmpresaColaboradora::withCount('clientes')->find($this->agregandoId, ['id', 'nombre'])) : null,
         ]);
     }
 }

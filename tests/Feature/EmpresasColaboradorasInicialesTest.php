@@ -13,8 +13,10 @@ use Tests\TestCase;
 /**
  * Migración de datos 2026_11_24_000001_insertar_empresas_colaboradoras_iniciales:
  * las 13 empresas reales existen tras migrar, nunca se duplican y nunca pisan lo que el admin cambió.
- * Volver a correr la migración exige las columnas que tenía la tabla en su momento (% y teléfono): se recrean con DDL,
- * así que esas pruebas solo corren en SQLite (en MySQL el DDL hace commit implícito y rompe RefreshDatabase).
+ * Volver a correr la migración exige el esquema que tenía la tabla en su momento (% y teléfono, sin nombre_normalizado):
+ * se recrea con DDL, así que esas pruebas solo corren en SQLite (en MySQL el DDL hace commit implícito y rompe
+ * RefreshDatabase). Desde 2026_12_01_000001 la BD migrada deja SOLO Avianca: estas pruebas vuelven a correr la
+ * migración de entonces para tener las 13.
  */
 class EmpresasColaboradorasInicialesTest extends TestCase
 {
@@ -33,6 +35,9 @@ class EmpresasColaboradorasInicialesTest extends TestCase
         if (! Schema::hasColumn('empresas_colaboradoras', 'porcentaje_descuento')) {
             (require database_path('migrations/2026_11_28_000004_quita_descuento_y_telefono_de_empresas_colaboradoras.php'))->down();
         }
+        if (Schema::hasColumn('empresas_colaboradoras', 'nombre_normalizado')) {
+            (require database_path('migrations/2026_11_25_000001_add_nombre_normalizado_to_empresas_colaboradoras.php'))->down();
+        }
 
         return require database_path('migrations/2026_11_24_000001_insertar_empresas_colaboradoras_iniciales.php');
     }
@@ -42,14 +47,23 @@ class EmpresasColaboradorasInicialesTest extends TestCase
         return DB::table('empresas_colaboradoras')->whereRaw('LOWER(TRIM(nombre)) = ?', [mb_strtolower($nombre)])->count();
     }
 
-    public function test_tras_migrar_en_limpio_existen_las_13_en_cero_sin_duplicados(): void
+    public function test_tras_migrar_en_limpio_queda_solo_avianca(): void
     {
+        // 2026_11_24_000001 inserta las 13 y 2026_12_01_000001 borra las que no tienen clientes.
         $filas = DB::table('empresas_colaboradoras')->get(['nombre', 'deleted_at']);
 
-        $this->assertCount(13, $filas);
-        $this->assertEqualsCanonicalizing(self::NOMBRES, $filas->pluck('nombre')->all()); // ortografía exacta
+        $this->assertSame(['Avianca'], $filas->pluck('nombre')->all());
+        $this->assertNull($filas->first()->deleted_at);
+        $this->assertCount(1, Catalogos::convenios());
+    }
+
+    public function test_la_migracion_de_entonces_crea_las_13_con_la_ortografia_exacta(): void
+    {
+        $this->migracion()->up();
+
+        $filas = DB::table('empresas_colaboradoras')->get(['nombre', 'deleted_at']);
+        $this->assertEqualsCanonicalizing(self::NOMBRES, $filas->pluck('nombre')->all());
         $this->assertTrue($filas->every(fn ($f) => $f->deleted_at === null));
-        $this->assertCount(13, Catalogos::convenios());
     }
 
     public function test_ejecutar_up_dos_veces_no_duplica(): void
@@ -83,9 +97,12 @@ class EmpresasColaboradorasInicialesTest extends TestCase
 
     public function test_si_estaba_eliminada_sigue_eliminada_y_no_se_crea_otra(): void
     {
-        EmpresaColaboradora::where('nombre', 'Hauwei')->firstOrFail()->delete();
+        $migracion = $this->migracion();
+        $migracion->up();
+        DB::table('empresas_colaboradoras')->where('nombre', 'Hauwei')->update(['deleted_at' => now()]);
+        Catalogos::olvidar();
 
-        $this->migracion()->up();
+        $migracion->up();
 
         $this->assertSame(1, $this->contar('Hauwei'));
         $this->assertNotNull(DB::table('empresas_colaboradoras')->where('nombre', 'Hauwei')->value('deleted_at'));
@@ -95,10 +112,11 @@ class EmpresasColaboradorasInicialesTest extends TestCase
     public function test_down_no_borra_las_que_tienen_clientes_porcentaje_o_cambios(): void
     {
         $migracion = $this->migracion();
+        $migracion->up();
         Cliente::create(['tipo_documento' => 'pasaporte', 'numero_documento' => 'INI1', 'nombres' => 'Cliente', 'telefono' => '0990000000',
             'empresa_colaboradora_id' => EmpresaColaboradora::where('nombre', 'Avianca')->value('id')]);
         DB::table('empresas_colaboradoras')->where('nombre', 'CFN')->update(['porcentaje_descuento' => 5]);
-        EmpresaColaboradora::where('nombre', 'LEVAPAN')->firstOrFail()->update(['contacto' => 'Recursos Humanos']);
+        DB::table('empresas_colaboradoras')->where('nombre', 'LEVAPAN')->update(['contacto' => 'Recursos Humanos']);
 
         $migracion->down();
 
