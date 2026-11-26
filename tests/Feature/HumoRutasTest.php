@@ -36,6 +36,9 @@ class HumoRutasTest extends TestCase
     /** Rutas de paquetes (assets) y las que requieren una URL firmada o un token de correo. */
     private const OMITIR = ['_debugbar', 'flux/', 'livewire-', 'storage/', 'verify-email/{id}/{hash}'];
 
+    /** Rutas quitadas que redirigen con un closure (no con RedirectController): 302 para todos los perfiles. */
+    private const REDIRECCIONES = ['forgot-password', 'reset-password/{token}'];
+
     public function test_todas_las_rutas_get_responden_lo_esperado_por_perfil(): void
     {
         $this->seed();
@@ -120,6 +123,9 @@ class HumoRutasTest extends TestCase
             || str_starts_with($m, 'role:') && $clase === RoleMiddleware::class);
         $esRedirect = $ruta->getActionName() === '\Illuminate\Routing\RedirectController' || str_contains($ruta->getActionName(), 'RedirectController')
             || $ruta->uri() === 'dashboard';
+        if (in_array($ruta->uri(), self::REDIRECCIONES, true)) {
+            return 302;
+        }
 
         if ($tiene(RedirectIfAuthenticated::class)) {
             return $user ? 302 : 200;

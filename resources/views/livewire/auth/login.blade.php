@@ -10,7 +10,8 @@ use Livewire\Attributes\Layout;
 use Livewire\Volt\Component;
 
 /**
- * Acceso del personal. El identificador ("Usuario") es la cédula, no el correo.
+ * Acceso del personal. El identificador es la cédula (campo "cedula"), no el correo. No hay "¿Olvidó su contraseña?":
+ * la contraseña la restablece un administrador o superadmin desde Empleados (vuelve a ser la cédula).
  */
 new #[Layout('components.layouts.auth')] class extends Component {
     public string $cedula = '';
@@ -94,14 +95,14 @@ new #[Layout('components.layouts.auth')] class extends Component {
 }; ?>
 
 <div class="flex flex-col gap-4">
-    <x-auth-header title="Acceso personal" description="Ingrese su usuario y contraseña para acceder al panel del taller" />
+    <x-auth-header title="Acceso personal" description="Ingrese su cédula y contraseña para acceder al panel del taller" />
 
     <x-auth-session-status :status="session('status')" />
 
     <form wire:submit="login" class="flex flex-col gap-3" novalidate>
-        <x-campo label="Usuario" for="cedula" error="cedula">
-            <input id="cedula" type="text" class="inp" wire:model="cedula" name="cedula"
-                   inputmode="numeric" autocomplete="username" autofocus required placeholder="Número de cédula">
+        <x-campo label="Cédula" for="cedula" error="cedula">
+            <input id="cedula" type="text" class="inp" wire:model="cedula" name="cedula" x-filtro="'digitos'" maxlength="10"
+                   inputmode="numeric" autocomplete="username" autofocus required placeholder="10 dígitos">
         </x-campo>
 
         <x-campo label="Contraseña" for="password" error="password">
@@ -109,13 +110,10 @@ new #[Layout('components.layouts.auth')] class extends Component {
                    autocomplete="current-password" required>
         </x-campo>
 
-        <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
             <label class="flex items-center gap-2 cursor-pointer">
                 <input type="checkbox" wire:model="remember"> Recordarme
             </label>
-            @if (Route::has('password.request'))
-                <a href="{{ route('password.request') }}" class="link text-[12.5px]" wire:navigate>¿Olvidó su contraseña?</a>
-            @endif
         </div>
 
         <button type="submit" class="btn btn-primary mt-1" wire:loading.attr="disabled" wire:target="login">

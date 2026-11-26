@@ -9,14 +9,11 @@ Route::middleware('guest')->group(function () {
         ->name('login');
 
     // Registro público deshabilitado: las cuentas las crea el administrador.
-
-    Volt::route('forgot-password', 'auth.forgot-password')
-        ->name('password.request');
-
-    Volt::route('reset-password/{token}', 'auth.reset-password')
-        ->name('password.reset');
-
 });
+
+// Sin "¿Olvidó su contraseña?": un administrador o superadmin la restablece desde Empleados. Las URL viejas llevan al login.
+Route::redirect('forgot-password', '/login');
+Route::get('reset-password/{token}', fn () => redirect()->route('login'));
 
 Route::middleware('auth')->group(function () {
     Volt::route('verify-email', 'auth.verify-email')
