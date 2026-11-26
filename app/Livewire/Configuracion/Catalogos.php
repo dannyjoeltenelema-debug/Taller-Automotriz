@@ -6,6 +6,7 @@ use App\Livewire\Concerns\AvisaRegistroInexistente;
 use App\Livewire\Concerns\ExigePermiso;
 use App\Models\ChecklistItem;
 use App\Models\Servicio;
+use App\Services\ServiciosDestacados;
 use App\Support\NombreNormalizado;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Locked;
@@ -13,7 +14,7 @@ use Livewire\Attributes\Title;
 use Livewire\Attributes\Url;
 use Livewire\Component;
 
-/** Servicios (por categoría, con destacados) y checklist de recepción. Las marcas se alimentan solas. */
+/** Servicios (una tabla, ordenada por uso; destacados calculados) y checklist de recepción. Las marcas se alimentan solas. */
 #[Layout('components.layouts.panel')]
 #[Title('Catálogos')]
 class Catalogos extends Component
@@ -29,7 +30,7 @@ class Catalogos extends Component
     #[Locked]
     public ?int $servicioId = null;
 
-    public array $servicio = ['nombre' => '', 'descripcion' => '', 'categoria' => '', 'precio_referencial' => '', 'orden' => '', 'activo' => true, 'destacado' => false];
+    public array $servicio = ['nombre' => '', 'descripcion' => '', 'precio_referencial' => ''];
 
     // Checklist
     public string $c_nombre = '';
@@ -50,7 +51,6 @@ class Catalogos extends Component
     {
         $this->resetValidation();
         $this->reset(['servicioId', 'servicio']);
-        $this->servicio['orden'] = (string) ((int) Servicio::max('orden') + 1);
         $this->modalServicio = true;
     }
 
@@ -65,9 +65,7 @@ class Catalogos extends Component
         $this->resetValidation();
         $this->servicioId = $s->id;
         $this->servicio = [
-            'nombre' => $s->nombre, 'descripcion' => (string) $s->descripcion, 'categoria' => (string) $s->categoria,
-            'precio_referencial' => (string) $s->precio_referencial, 'orden' => (string) $s->orden,
-            'activo' => $s->activo, 'destacado' => $s->destacado,
+            'nombre' => $s->nombre, 'descripcion' => (string) $s->descripcion, 'precio_referencial' => (string) $s->precio_referencial,
         ];
         $this->modalServicio = true;
     }
@@ -75,7 +73,7 @@ class Catalogos extends Component
     public function guardarServicio(): void
     {
         $this->authorize($this->servicioId ? 'catalogos.editar' : 'catalogos.crear');
-        foreach (['nombre', 'descripcion', 'categoria'] as $campo) {
+        foreach (['nombre', 'descripcion'] as $campo) {
             $this->servicio[$campo] = NombreNormalizado::limpio((string) ($this->servicio[$campo] ?? ''));
         }
 
@@ -87,19 +85,10 @@ class Catalogos extends Component
                 }
             }],
             'servicio.descripcion' => ['nullable', 'string', 'max:255'],
-            'servicio.categoria' => ['nullable', 'string', 'max:60'],
-            'servicio.precio_referencial' => ['required', 'numeric', 'min:0', 'max:99999'],
-            'servicio.orden' => ['required', 'integer', 'min:0', 'max:9999'],
-            'servicio.activo' => ['boolean'],
-            'servicio.destacado' => ['boolean', function (string $a, $valor, \Closure $falla) {
-                if ($valor && $this->destacadosLlenos()) {
-                    $falla(__('catalogos.errores.destacados', ['max' => config('taller.ordenes.destacados_max')]));
-                }
-            }],
+            'servicio.precio_referencial' => ['required', 'numeric', 'min:0', 'max:99999', 'regex:/^\d+(\.\d{1,2})?$/'],
         ], [], __('catalogos.atributos'))['servicio'];
 
         $datos['descripcion'] = $datos['descripcion'] ?: null;
-        $datos['categoria'] = $datos['categoria'] ?: null;
 
         $servicio = $this->servicioId ? Servicio::find($this->servicioId) : new Servicio;
         if (! $servicio) {
@@ -114,35 +103,16 @@ class Catalogos extends Component
         $this->dispatch('fila-nueva', id: 'srv-'.$servicio->id);
     }
 
-    private function destacadosLlenos(): bool
-    {
-        return Servicio::where('destacado', true)->whereKeyNot($this->servicioId ?? 0)->count() >= config('taller.ordenes.destacados_max');
-    }
-
-    public function toggleServicio(int $id): void
-    {
-        $this->authorize('catalogos.editar');
-        $s = Servicio::find($id);
-        if (! $s) {
-            $this->avisarInexistente();
-
-            return;
-        }
-        $s->update(['activo' => ! $s->activo]);
-    }
-
-    /** Un servicio usado en órdenes no se borra (se perdería el vínculo): se desactiva. */
+    /**
+     * Eliminar es definitivo. Las líneas de OT que lo usaban conservan su descripción y precio: la FK
+     * ot_items.servicio_id es nullOnDelete (y al editar esa OT la línea se trata como ítem libre).
+     */
     public function eliminarServicio(int $id): void
     {
         $this->authorize('catalogos.eliminar');
-        $s = Servicio::withExists('items')->find($id);
+        $s = Servicio::find($id);
         if (! $s) {
             $this->avisarInexistente();
-
-            return;
-        }
-        if ($s->items_exists) {
-            $this->dispatch('toast', tipo: 'error', mensaje: __('catalogos.errores.servicio_usado', ['nombre' => $s->nombre]));
 
             return;
         }
@@ -248,17 +218,12 @@ class Catalogos extends Component
         $items->each->save();
     }
 
-    public function render()
+    public function render(ServiciosDestacados $destacados)
     {
-        // Solo se consulta la pestaña visible (la otra no se dibuja).
-        $servicios = $this->tab === 'servicios'
-            ? Servicio::orderBy('categoria')->orderBy('orden')->orderBy('nombre')->get()
-            : collect();
-
+        // Solo se consulta la pestaña visible (la otra no se dibuja). Los servicios salen de la caché de catálogos,
+        // ordenados por uso (más usados primero, luego por nombre): "Orden" es el número de fila.
         return view('livewire.configuracion.catalogos', [
-            'grupos' => $servicios->groupBy(fn ($s) => $s->categoria ?? __('ordenes.presupuesto.sin_categoria')),
-            'categorias' => $servicios->pluck('categoria')->filter()->unique()->sort()->values(),
-            'destacados' => $servicios->where('destacado', true)->count(),
+            'servicios' => $this->tab === 'servicios' ? $destacados->ordenar(\App\Support\Catalogos::servicios()) : collect(),
             'checklist' => $this->tab === 'checklist' ? ChecklistItem::orderBy('orden')->orderBy('id')->get() : collect(),
         ]);
     }

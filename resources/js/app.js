@@ -631,9 +631,6 @@ document.addEventListener('alpine:init', () => {
         get totales() {
             return totalesOt(this.$wire)
         },
-        get destacados() {
-            return this.servicios.filter((s) => s.destacado)
-        },
         // Hay un ítem libre a medio llenar: el botón "+ Agregar ítem libre" queda deshabilitado.
         get libreIncompleta() {
             return this.items.some((it) => it.tipo === 'libre' && faltaLineaLibre(it).length > 0)

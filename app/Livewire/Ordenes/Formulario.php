@@ -12,6 +12,7 @@ use App\Models\Empleado;
 use App\Models\Empresa;
 use App\Models\OrdenTrabajo;
 use App\Models\Servicio;
+use App\Services\ServiciosDestacados;
 use App\Models\Vehiculo;
 use App\Services\CalculadorDescuento;
 use App\Support\Catalogos;
@@ -395,7 +396,7 @@ class Formulario extends Component
 
     public function agregarServicio(int $id): void
     {
-        $s = Servicio::where('activo', true)->find($id);
+        $s = Servicio::find($id);
         if (! $s) {
             $this->addError('items', __('errores.servicio_inexistente'));
 
@@ -494,7 +495,7 @@ class Formulario extends Component
             'items' => ['array', 'max:'.config('taller.ordenes.items_max')],
             'items.*' => ['array'],
             'items.*.tipo' => ['required', Rule::in(['servicio_fijo', 'libre'])],
-            // Servicio fijo: del catálogo activo (caché, 0 consultas) o uno que esta OT ya tenía (aunque hoy esté inactivo).
+            // Servicio fijo: del catálogo (caché, 0 consultas) o uno que esta OT ya tenía.
             'items.*.servicio_id' => ['nullable', 'required_if:items.*.tipo,servicio_fijo',
                 function (string $atributo, mixed $valor, \Closure $falla) {
                     $tipo = data_get($this->items, str_replace(['items.', '.servicio_id'], '', $atributo).'.tipo');
@@ -695,7 +696,7 @@ class Formulario extends Component
 
         return view('livewire.ordenes.formulario', [
             'orden' => $this->orden,
-            'servicios' => Catalogos::servicios(),
+            'servicios' => app(ServiciosDestacados::class)->ordenar(Catalogos::servicios()),
             'tecnicos' => $tecnicos,
             'sedes' => $this->sedesElegibles(),
             'productos' => $this->productosExistentes,

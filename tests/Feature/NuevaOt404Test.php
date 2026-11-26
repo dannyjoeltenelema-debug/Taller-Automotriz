@@ -39,7 +39,7 @@ class NuevaOt404Test extends TestCase
     {
         $this->super->empleado->update(['user_id' => null]); // superadmin sin empleado: elige el asesor
         $convenio = EmpresaColaboradora::firstOrFail();
-        $servicio = Servicio::where('activo', true)->firstOrFail();
+        $servicio = Servicio::firstOrFail();
 
         LW::actingAs($this->super)->test(Livewire\Ordenes\RegistroRapido::class)
             ->call('abrir')
@@ -78,7 +78,7 @@ class NuevaOt404Test extends TestCase
             [['buscarCliente' => 'PBA'], []],
             [[], [['seleccionarCliente', [$cliente->id]]]],
             [['kilometraje_ingreso' => '45000'], []],
-            [[], [['agregarServicio', [Servicio::where('activo', true)->value('id')]]]],
+            [[], [['agregarServicio', [Servicio::value('id')]]]],
             [['buscarCliente' => '', 'descuento_tipo' => 'ninguno'], [['crearItemChecklist', ['Antena']]]],
         ];
         foreach ($pasos as $i => [$updates, $calls]) {
@@ -91,7 +91,8 @@ class NuevaOt404Test extends TestCase
 
     public function test_cliente_o_servicio_que_ya_no_existe_da_error_en_el_campo_no_404(): void
     {
-        $inactivo = Servicio::create(['nombre' => 'Servicio retirado', 'precio_referencial' => 10, 'activo' => false]);
+        $inactivo = Servicio::create(['nombre' => 'Servicio retirado', 'precio_referencial' => 10]);
+        $inactivo->delete();
 
         LW::actingAs($this->super)->test(Livewire\Ordenes\Formulario::class)
             ->call('seleccionarCliente', 999999)->assertOk()->assertHasErrors('cliente_id')->assertSet('cliente_id', null)
@@ -146,7 +147,7 @@ class NuevaOt404Test extends TestCase
             [Livewire\Empleados\Listado::class, 'editar', [999999]],
             [Livewire\Citas\Listado::class, 'convertir', [999999]],
             [Livewire\Configuracion\Catalogos::class, 'editarServicio', [999999]],
-            [Livewire\Configuracion\Catalogos::class, 'toggleServicio', [999999]],
+            [Livewire\Configuracion\Catalogos::class, 'editarServicio', [999999]],
             [Livewire\Configuracion\Catalogos::class, 'toggleChecklist', [999999]],
             [Livewire\Configuracion\Catalogos::class, 'renombrarChecklist', [999999]],
             [Livewire\Configuracion\Catalogos::class, 'eliminarChecklist', [999999]],

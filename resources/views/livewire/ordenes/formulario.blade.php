@@ -180,7 +180,7 @@
                  "+ Agregar ítem libre" se deshabilita (en el navegador) mientras haya un ítem libre incompleto. --}}
             <div class="space-y-3" wire:ignore
                  x-data="presupuestoOt({
-                    servicios: @js($servicios->map(fn ($s) => ['id' => $s->id, 'nombre' => $s->nombre, 'destacado' => $s->destacado, 'orden' => $s->orden, 'precio' => Dinero::r($s->precio_referencial)])->sortBy(fn ($s) => $s['destacado'] ? $s['orden'] : 100000)->values()),
+                    servicios: @js($servicios->map(fn ($s) => ['id' => $s->id, 'nombre' => $s->nombre, 'destacado' => $s->destacado, 'precio' => Dinero::r($s->precio_referencial)])->values()),
                     componente: @js($this->getId()),
                     textos: @js([
                         'descripcion' => __('ordenes.presupuesto.descripcion_requerida'),
@@ -190,12 +190,14 @@
                     ]),
                  })"
                  x-on:ot-intento-guardar.window="intento = true">
-                <div x-show="destacados.length">
-                    <span class="lbl">{{ __('ordenes.presupuesto.destacados') }} <span class="muted font-normal">· {{ __('ordenes.presupuesto.servicios_ayuda') }}</span></span>
+                {{-- Todos los servicios del catálogo, más usados primero (un servicio nuevo, con 0 usos, también se agrega). --}}
+                <div x-show="servicios.length">
+                    <span class="lbl">{{ __('ordenes.presupuesto.servicios') }} <span class="muted font-normal">· {{ __('ordenes.presupuesto.servicios_ayuda') }}</span></span>
                     <div class="grid sm:grid-cols-2 xl:grid-cols-4 gap-2">
-                        <template x-for="s in destacados" :key="s.id">
+                        <template x-for="s in servicios" :key="s.id">
                             <button type="button" class="btn-destacado" :class="agregado(s) && 'btn-destacado-activo'" @click="agregar(s)" :aria-pressed="agregado(s) ? 'true' : 'false'">
                                 <span class="min-w-0 truncate" x-text="s.nombre" :title="s.nombre"></span>
+                                <span class="tag-destacado" x-show="s.destacado">{{ __('catalogos.destacado') }}</span>
                                 <span class="chip-precio" x-text="precio(s)"></span>
                             </button>
                         </template>

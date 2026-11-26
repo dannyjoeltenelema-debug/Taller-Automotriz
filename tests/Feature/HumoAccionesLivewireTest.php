@@ -72,7 +72,7 @@ class HumoAccionesLivewireTest extends TestCase
         };
         $tecnicoOtraSede = fn () => Empleado::where('cargo', 'tecnico')->value('id');
         $asesor = fn () => Empleado::where('cedula', '1712345675')->value('id'); // administrador sin historial propio de demo
-        $servicio = fn () => Servicio::where('activo', true)->value('id');
+        $servicio = fn () => Servicio::value('id');
         $cita = fn () => Cita::value('id');
         $checklist = fn () => ChecklistItem::firstOrCreate(['nombre' => 'Luces'])->id;
         $X = 999999; // id inexistente
@@ -156,7 +156,7 @@ class HumoAccionesLivewireTest extends TestCase
                 ['call', 'confirmarEliminar', $asesor], ['call', 'eliminar'], ['call', 'eliminar'], ['call', 'editar', $asesor], // oculto: aviso, no 404
             ]],
             'catalogos' => [Livewire\Configuracion\Catalogos::class, [], $this->admin, [
-                ['call', 'editarServicio', $servicio], ['call', 'editarServicio', $X], ['call', 'toggleServicio', $X],
+                ['call', 'editarServicio', $servicio], ['call', 'editarServicio', $X], ['call', 'guardarServicio'],
                 ['set', 'tab', 'checklist'], ['call', 'toggleChecklist', $checklist], ['call', 'toggleChecklist', $X], ['call', 'moverChecklist', $checklist, 1],
                 ['call', 'renombrarChecklist', $checklist], ['set', 'c_renombrar', 'Luces altas'], ['call', 'guardarNombreChecklist'], ['call', 'renombrarChecklist', $X],
                 ['call', 'eliminarChecklist', $checklist], ['call', 'eliminarChecklist', $X], ['set', 'tab', 'otra'],

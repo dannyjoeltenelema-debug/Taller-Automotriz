@@ -37,7 +37,7 @@ class FormularioOtIvaCobroTest extends TestCase
     private function nuevaOt(): Testable
     {
         $v = Vehiculo::whereHas('cliente', fn ($q) => $q->whereNull('empresa_colaboradora_id'))->firstOrFail();
-        $s = Servicio::where('activo', true)->firstOrFail();
+        $s = Servicio::firstOrFail();
 
         return Livewire::actingAs($this->admin())->test(Formulario::class)
             ->set('cliente_id', $v->cliente_id)->set('vehiculo_id', $v->id)->set('kilometraje_ingreso', 70000)

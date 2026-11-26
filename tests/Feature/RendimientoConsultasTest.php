@@ -217,7 +217,7 @@ class RendimientoConsultasTest extends TestCase
 
     // ───────────── Caché de catálogos: nunca desactualizada ─────────────
 
-    public function test_la_cache_de_catalogos_se_invalida_al_crear_editar_y_desactivar(): void
+    public function test_la_cache_de_catalogos_se_invalida_al_crear_editar_y_eliminar(): void
     {
         Catalogos::servicios(); // caliente
 
@@ -227,7 +227,7 @@ class RendimientoConsultasTest extends TestCase
         $s->update(['nombre' => 'Servicio renombrado']);
         $this->assertTrue(Catalogos::servicios()->contains('nombre', 'Servicio renombrado'));
 
-        $s->update(['activo' => false]);
+        $s->delete();
         $this->assertFalse(Catalogos::servicios()->contains('id', $s->id));
 
         Marca::resolver('Marca Nueva');

@@ -83,7 +83,7 @@ class OtResumenTest extends TestCase
 
     public function test_las_lineas_de_servicio_fijo_a_cero_siguen_guardando(): void
     {
-        $s = Servicio::where('activo', true)->firstOrFail();
+        $s = Servicio::firstOrFail();
         $this->nuevaOt([['tipo' => 'servicio_fijo', 'servicio_id' => $s->id, 'descripcion' => $s->nombre, 'cantidad' => '1', 'precio_unitario' => '0.00']])
             ->call('guardar')->assertHasNoErrors();
 

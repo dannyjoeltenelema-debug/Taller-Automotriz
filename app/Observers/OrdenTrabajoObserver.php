@@ -6,6 +6,7 @@ use App\Models\Empresa;
 use App\Models\OrdenTrabajo;
 use App\Models\OtEstado;
 use App\Services\GeneradorCodigoOT;
+use App\Services\ServiciosDestacados;
 use Illuminate\Support\Facades\Auth;
 
 class OrdenTrabajoObserver
@@ -18,6 +19,17 @@ class OrdenTrabajoObserver
         $orden->codigo ??= $this->generador->siguiente();
         // IVA histórico: la OT guarda el % vigente al crearse (no cambia si luego cambia el de empresa).
         $orden->iva_porcentaje ??= Empresa::ivaPorcentaje();
+    }
+
+    /** Los servicios destacados se calculan por uso en las OT: crear, editar o eliminar una OT invalida esa caché. */
+    public function saved(OrdenTrabajo $orden): void
+    {
+        ServiciosDestacados::olvidar();
+    }
+
+    public function deleted(OrdenTrabajo $orden): void
+    {
+        ServiciosDestacados::olvidar();
     }
 
     public function created(OrdenTrabajo $orden): void

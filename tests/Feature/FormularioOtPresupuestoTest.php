@@ -62,10 +62,9 @@ class FormularioOtPresupuestoTest extends TestCase
         $this->assertStringNotContainsString('wire:click="agregarServicio', $html, 'Un clic en un chip no debe hacer una petición.');
         $this->assertStringNotContainsString('wire:click="quitarItem', $html);
         $this->assertStringContainsString('presupuestoOt(', $html);
-        // El catálogo activo viaja una vez con la página; los 3 servicios (todos destacados), en su orden.
+        // El catálogo viaja una vez con la página: los 3 servicios como botones.
         preg_match_all('/presupuestoOt\(/', $html, $m);
         $this->assertCount(1, $m[0]);
-        $this->assertSame(3, Catalogos::servicios()->where('destacado', true)->count());
         $this->assertSame(3, Catalogos::servicios()->count());
         $this->assertStringNotContainsString('Agregar otro servicio', $html, 'El buscador de servicios se quitó.');
     }
@@ -93,7 +92,7 @@ class FormularioOtPresupuestoTest extends TestCase
     public function test_total_o_subtotal_manipulados_se_recalculan_y_queda_advertencia(): void
     {
         Log::spy();
-        $s = Servicio::where('activo', true)->firstOrFail();
+        $s = Servicio::firstOrFail();
         $linea = $this->fijo($s, '1', '100.00') + ['subtotal' => '0.01', 'total' => '0.01']; // claves ajenas: se ignoran
 
         $this->nuevaOt()->set('items', [$linea])->call('guardar', '1.00')->assertHasNoErrors();
@@ -108,21 +107,22 @@ class FormularioOtPresupuestoTest extends TestCase
     public function test_total_del_navegador_correcto_no_deja_advertencia(): void
     {
         Log::spy();
-        $s = Servicio::where('activo', true)->firstOrFail();
+        $s = Servicio::firstOrFail();
 
         $this->nuevaOt()->set('items', [$this->fijo($s, '1', '100.00')])->call('guardar', '103.50')->assertHasNoErrors();
 
         Log::shouldNotHaveReceived('warning');
     }
 
-    public function test_servicio_inactivo_o_inexistente_da_error_de_validacion_sin_404(): void
+    public function test_servicio_eliminado_o_inexistente_da_error_de_validacion_sin_404(): void
     {
-        $inactivo = Servicio::where('activo', true)->firstOrFail();
-        $inactivo->update(['activo' => false]);
+        $eliminado = Servicio::firstOrFail();
+        $linea = $this->fijo($eliminado);
+        $eliminado->delete();
         $antes = OrdenTrabajo::count();
 
         $this->nuevaOt()
-            ->set('items', [$this->fijo($inactivo), ['tipo' => 'servicio_fijo', 'servicio_id' => 999999, 'descripcion' => 'Fantasma', 'cantidad' => '1', 'precio_unitario' => '5']])
+            ->set('items', [$linea, ['tipo' => 'servicio_fijo', 'servicio_id' => 999999, 'descripcion' => 'Fantasma', 'cantidad' => '1', 'precio_unitario' => '5']])
             ->call('guardar')
             ->assertOk()
             ->assertHasErrors(['items.0.servicio_id', 'items.1.servicio_id']);
@@ -132,7 +132,7 @@ class FormularioOtPresupuestoTest extends TestCase
 
     public function test_cantidad_cero_o_negativa_y_libre_sin_descripcion_dan_error_en_la_fila(): void
     {
-        $s = Servicio::where('activo', true)->firstOrFail();
+        $s = Servicio::firstOrFail();
 
         $this->nuevaOt()
             ->set('items', [$this->fijo($s, '0'), $this->fijo($s, '-2'), $this->libre('  ', '1', '10'), $this->libre('Lavado', '1', '-1')])
@@ -141,11 +141,11 @@ class FormularioOtPresupuestoTest extends TestCase
             ->assertHasNoErrors(['items.0.servicio_id']);
     }
 
-    public function test_editar_ot_con_un_servicio_que_hoy_esta_inactivo_sigue_guardando(): void
+    public function test_editar_ot_con_un_servicio_que_hoy_esta_eliminado_sigue_guardando(): void
     {
         $ot = OrdenTrabajo::whereHas('items', fn ($q) => $q->where('tipo', 'servicio_fijo'))->firstOrFail();
-        Servicio::whereIn('id', $ot->items()->pluck('servicio_id'))->update(['activo' => false]);
-        Catalogos::olvidar();
+        Servicio::whereIn('id', $ot->items()->pluck('servicio_id'))->get()->each->delete();
+        $ot = $ot->fresh();
 
         Livewire::actingAs($this->admin())->test(Formulario::class, ['orden' => $ot])
             ->set('observaciones_recepcion', 'Sin cambios en las líneas')

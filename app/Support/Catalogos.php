@@ -29,7 +29,7 @@ use Illuminate\Support\Facades\DB;
  */
 class Catalogos
 {
-    public const CLAVE = 'taller:catalogos:v3'; // v3: sin modelos, servicios por categoría, sede principal
+    public const CLAVE = 'taller:catalogos:v4'; // v4: servicios sin categoría, estado, destacado ni orden
 
     private ?array $datos = null;
 
@@ -42,7 +42,7 @@ class Catalogos
         return $a ? (new Empresa)->newFromBuilder($a) : null;
     }
 
-    /** Servicios activos: por categoría, en su orden. */
+    /** Servicios del catálogo, por nombre (el orden por uso y los destacados: App\Services\ServiciosDestacados). */
     public static function servicios(): Collection
     {
         return Servicio::hydrate(self::get('servicios'));
@@ -137,8 +137,7 @@ class Catalogos
 
         return [
             'empresa' => $empresa ? (array) $empresa : null,
-            'servicios' => self::filas(Servicio::where('activo', true)->orderBy('categoria')->orderBy('orden')->orderBy('nombre')
-                ->select(['id', 'nombre', 'descripcion', 'categoria', 'precio_referencial', 'activo', 'destacado', 'orden'])),
+            'servicios' => self::filas(Servicio::orderBy('nombre')->select(['id', 'nombre', 'descripcion', 'precio_referencial'])),
             'sedes' => self::filas(Sede::orderByDesc('es_principal')->orderBy('nombre')
                 ->select(['id', 'nombre', 'codigo', 'direccion', 'telefono', 'horario', 'activa', 'es_principal'])),
             'convenios' => self::filas(EmpresaColaboradora::orderBy('nombre')

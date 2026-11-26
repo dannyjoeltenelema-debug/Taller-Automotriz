@@ -45,15 +45,9 @@ class SeedersTest extends TestCase
         $this->assertSame(0, ChecklistItem::count());
     }
 
-    public function test_catalogo_de_servicios_con_solo_tres_destacados(): void
+    public function test_catalogo_de_servicios_con_tres_servicios_en_cero(): void
     {
-        $this->assertSame([
-            'Cambio de aceite de motor' => 'Mantenimiento preventivo',
-            'Lavado exterior' => 'Limpieza y estética',
-            'Limpieza interior completa' => 'Limpieza y estética',
-        ], Servicio::orderBy('orden')->pluck('categoria', 'nombre')->all());
-
-        $this->assertSame(3, Servicio::where('activo', true)->where('destacado', true)->count());
+        $this->assertEqualsCanonicalizing(['Cambio de aceite de motor', 'Lavado exterior', 'Limpieza interior completa'], Servicio::pluck('nombre')->all());
         $this->assertSame(0, Servicio::where('precio_referencial', '>', 0)->count(), 'Los precios los completa el administrador.');
     }
 

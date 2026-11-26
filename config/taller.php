@@ -22,6 +22,10 @@ return [
     // "km + intervalo" con el que se sugiere el próximo mantenimiento, si el vehículo no tiene uno propio.
     'intervalo_mantenimiento_km' => (int) env('TALLER_INTERVALO_KM', 5000),
 
+    // Servicios "Destacado": los N más usados (OT distintas) en los últimos D días. Calculado, no se marca a mano.
+    'servicios_destacados_cantidad' => (int) env('TALLER_SERVICIOS_DESTACADOS', 3),
+    'servicios_destacados_dias' => (int) env('TALLER_SERVICIOS_DESTACADOS_DIAS', 90),
+
     'vehiculos' => [
         // Año admitido: desde anio_min hasta el actual + anio_extra.
         'anio_min' => 1950,
@@ -113,8 +117,6 @@ return [
 
         // Presupuesto de la OT: tope de líneas por orden.
         'items_max' => 100,
-        // Botones fijos de la OT: cuántos servicios del catálogo pueden marcarse como destacados.
-        'destacados_max' => 4,
 
         // Checklist de recepción de la OT (JSON en ordenes_trabajo.checklist). Los ítems que agregan los usuarios se
         // guardan en el catálogo checklist_items.

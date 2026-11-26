@@ -13,6 +13,7 @@ use App\Support\Catalogos;
 use App\Support\TextoVinetas;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -108,15 +109,24 @@ class CorreccionesChecklistServiciosTest extends TestCase
 
     // ───────────── Servicios ─────────────
 
+    /**
+     * Esa migración escribe columnas que 2026_12_01_000003 quitó: se vuelven a poner con su down() (DDL), así que
+     * esta prueba solo corre en SQLite (en MySQL el DDL hace commit implícito y rompe RefreshDatabase).
+     */
     public function test_la_migracion_deja_exactamente_los_3_servicios_con_su_categoria(): void
     {
+        if (DB::connection()->getDriverName() !== 'sqlite') {
+            $this->markTestSkipped('Requiere DDL dentro de la transacción del test.');
+        }
+        if (! Schema::hasColumn('servicios', 'categoria')) {
+            (require database_path('migrations/2026_12_01_000003_servicios_sin_categoria_estado_destacado_ni_orden.php'))->down();
+        }
         // Como la BD del dueño: servicios antiguos sin categoría, uno de los 3 con precio y otro escrito distinto.
         DB::table('ot_items')->update(['servicio_id' => null]);
-        Servicio::query()->delete();
+        DB::table('servicios')->delete();
         foreach ([['ABC de motor', 85], ['Alineación y balanceo', 28], ['cambio de aceite DE MOTOR', 35], ['Diagnóstico por escáner', 20]] as [$n, $p]) {
-            Servicio::create(['nombre' => $n, 'precio_referencial' => $p, 'activo' => true]);
+            DB::table('servicios')->insert(['nombre' => $n, 'precio_referencial' => $p, 'activo' => true]);
         }
-        Catalogos::servicios();
 
         $this->migrar('2026_11_29_000002_reduce_catalogo_servicios.php');
 
@@ -124,24 +134,24 @@ class CorreccionesChecklistServiciosTest extends TestCase
             'Cambio de aceite de motor' => 'Mantenimiento preventivo',
             'Lavado exterior' => 'Limpieza y estética',
             'Limpieza interior completa' => 'Limpieza y estética',
-        ], Servicio::orderBy('orden')->pluck('categoria', 'nombre')->all());
-        $this->assertSame(3, Servicio::where('activo', true)->where('destacado', true)->count());
-        $this->assertSame('35.00', Servicio::where('nombre', 'Cambio de aceite de motor')->value('precio_referencial'), 'Conserva el precio que tenía.');
-        $this->assertSame('0.00', Servicio::where('nombre', 'Lavado exterior')->value('precio_referencial'), 'Nuevo: 0.00, sin inventar precios.');
-        $this->assertEqualsCanonicalizing(['Mantenimiento preventivo', 'Limpieza y estética'], Catalogos::servicios()->pluck('categoria')->unique()->values()->all());
+        ], DB::table('servicios')->orderBy('orden')->pluck('categoria', 'nombre')->all());
+        $this->assertSame(3, DB::table('servicios')->where('activo', true)->where('destacado', true)->count());
+        $this->assertEquals(35, DB::table('servicios')->where('nombre', 'Cambio de aceite de motor')->value('precio_referencial'), 'Conserva el precio que tenía.');
+        $this->assertEquals(0, DB::table('servicios')->where('nombre', 'Lavado exterior')->value('precio_referencial'), 'Nuevo: 0.00, sin inventar precios.');
 
         // Idempotente: correrla otra vez no duplica nada.
         $this->migrar('2026_11_29_000002_reduce_catalogo_servicios.php');
-        $this->assertSame(3, Servicio::count());
+        $this->assertSame(3, DB::table('servicios')->count());
     }
 
+    /** Eliminar un servicio en Catálogos es definitivo: las OT conservan su línea (FK nullOnDelete). */
     public function test_una_ot_antigua_conserva_la_linea_de_un_servicio_borrado(): void
     {
-        $viejo = Servicio::create(['nombre' => 'ABC de motor', 'precio_referencial' => 85, 'activo' => true]);
+        $viejo = Servicio::create(['nombre' => 'ABC de motor', 'precio_referencial' => 85]);
         $ot = OrdenTrabajo::where('estado', 'entregado')->firstOrFail();
         $linea = $ot->items()->create(['tipo' => 'servicio_fijo', 'servicio_id' => $viejo->id, 'descripcion' => 'ABC de motor', 'cantidad' => 1, 'precio_unitario' => 85, 'subtotal' => 85]);
 
-        $this->migrar('2026_11_29_000002_reduce_catalogo_servicios.php');
+        Livewire::actingAs($this->admin())->test(\App\Livewire\Configuracion\Catalogos::class)->call('eliminarServicio', $viejo->id);
 
         $this->assertModelMissing($viejo);
         $linea = OtItem::findOrFail($linea->id);
@@ -157,10 +167,10 @@ class CorreccionesChecklistServiciosTest extends TestCase
 
     public function test_una_ot_antigua_con_servicio_borrado_se_puede_volver_a_guardar(): void
     {
-        $viejo = Servicio::create(['nombre' => 'ABC de motor', 'precio_referencial' => 85, 'activo' => true]);
+        $viejo = Servicio::create(['nombre' => 'ABC de motor', 'precio_referencial' => 85]);
         $ot = OrdenTrabajo::where('estado', 'recibido')->firstOrFail();
         $ot->items()->create(['tipo' => 'servicio_fijo', 'servicio_id' => $viejo->id, 'descripcion' => 'ABC de motor', 'cantidad' => 1, 'precio_unitario' => 85, 'subtotal' => 85]);
-        $this->migrar('2026_11_29_000002_reduce_catalogo_servicios.php');
+        Livewire::actingAs($this->admin())->test(\App\Livewire\Configuracion\Catalogos::class)->call('eliminarServicio', $viejo->id);
 
         Livewire::actingAs($this->admin())->test(Formulario::class, ['orden' => $ot->fresh()])
             ->call('guardar')->assertHasNoErrors();
@@ -169,12 +179,12 @@ class CorreccionesChecklistServiciosTest extends TestCase
         $this->assertSame(['libre', null, '85.00'], [$linea->tipo, $linea->servicio_id, (string) $linea->precio_unitario]);
     }
 
-    public function test_la_ot_recibe_los_3_servicios_como_destacados(): void
+    public function test_la_ot_recibe_los_3_servicios_como_botones(): void
     {
         $html = $this->actingAs($this->admin())->get('/panel/ordenes/nueva')->assertOk()->getContent();
         foreach (['Cambio de aceite de motor', 'Lavado exterior', 'Limpieza interior completa'] as $texto) {
             $this->assertStringContainsString($texto, $html);
         }
-        $this->assertSame(0, Catalogos::servicios()->whereNull('categoria')->count(), 'Sin grupo "Otros".');
+        $this->assertSame(3, Catalogos::servicios()->count());
     }
 }

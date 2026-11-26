@@ -107,8 +107,13 @@ class MontajeComponentesTest extends TestCase
             ->call('guardar')->assertHasNoErrors()->assertDispatched('fila-nueva');
         $e = Empleado::where('cedula', '0102030400')->firstOrFail();
 
-        $lw->call('editar', $e->id)->set('form.especialidad', 'Frenos')->call('guardar')->assertHasNoErrors();
-        $this->assertSame('Frenos', $e->fresh()->especialidad);
+        $lw->call('editar', $e->id)->set('form.telefono', '0991234567')->call('guardar')->assertHasNoErrors();
+        $this->assertSame('0991234567', $e->fresh()->telefono);
+
+        // Una clave que no es del formulario (manipulada en el navegador) no llega al modelo.
+        $lw->call('editar', $e->id)->set('form.activo', false)->set('form.especialidad', 'Frenos')->call('guardar')->assertHasNoErrors();
+        $this->assertTrue($e->fresh()->activo);
+        $this->assertNull($e->fresh()->especialidad);
     }
 
     public function test_catalogos_y_datos_del_taller(): void
@@ -116,8 +121,8 @@ class MontajeComponentesTest extends TestCase
         $lw = LW::actingAs($this->admin)->test(Livewire\Configuracion\Catalogos::class)
             ->call('nuevoServicio')->set('servicio.nombre', 'Servicio montaje')->set('servicio.precio_referencial', '12.5')->call('guardarServicio')->assertHasNoErrors();
         $s = Servicio::where('nombre', 'Servicio montaje')->firstOrFail();
-        $lw->call('toggleServicio', $s->id);
-        $this->assertFalse($s->fresh()->activo);
+        $lw->call('eliminarServicio', $s->id);
+        $this->assertModelMissing($s);
         $lw->set('c_nombre', 'Luces de freno')->call('agregarChecklist')->assertHasNoErrors();
 
         LW::actingAs($this->admin)->test(Livewire\Configuracion\DatosEmpresa::class)

@@ -93,9 +93,8 @@ return [
     ],
 
     'presupuesto' => [
-        'destacados' => 'Servicios destacados',
+        'servicios' => 'Servicios',
         'servicios_ayuda' => 'Clic para agregar; si ya está, suma 1 a la cantidad.',
-        'sin_categoria' => 'Otros', // grupo de Configuración > Catálogos para un servicio sin categoría
         'sin_precio' => 'Sin precio',
         'agregar_libre' => '+ Agregar ítem libre',
         'libre_incompleto' => 'Complete la descripción y el precio del ítem anterior',

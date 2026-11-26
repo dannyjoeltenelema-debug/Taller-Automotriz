@@ -46,55 +46,38 @@
         </div>
     @else
         <div class="panel" wire:key="panel-servicios">
-            <div class="filtros"><span class="muted text-[12.5px]">Destacados (botones fijos de la OT): {{ $destacados }} de {{ config('taller.ordenes.destacados_max') }}</span></div>
             <div class="tbl-wrap tbl-listado">
                 <table class="tbl">
-                    <thead><tr><th class="num">Orden</th><th>Servicio</th><th>Descripción</th><th class="num">Precio ref.</th><th>Destacado</th><th>Estado</th><th class="acciones">Acciones</th></tr></thead>
-                    @forelse ($grupos as $categoria => $lista)
-                        <tbody wire:key="cat-{{ Str::slug($categoria) }}">
-                            <tr class="fila-grupo"><td colspan="7">{{ $categoria }}</td></tr>
-                            @foreach ($lista as $s)
-                                <tr wire:key="s-{{ $s->id }}" data-fila="srv-{{ $s->id }}" @class(['muted' => ! $s->activo])>
-                                    <td class="num">{{ $s->orden }}</td>
-                                    <td class="font-medium">{{ $s->nombre }}</td>
-                                    <td class="text-[12px]">{{ $s->descripcion ?? '—' }}</td>
-                                    <td class="num">{{ \App\Support\Dinero::mostrar($s->precio_referencial) }}</td>
-                                    <td>@if ($s->destacado)<span class="badge st-confirmada">Destacado</span>@else<span class="muted">—</span>@endif</td>
-                                    <td><span @class(['badge', 'st-listo_entrega' => $s->activo, 'st-entregado' => ! $s->activo])>{{ $s->activo ? 'Activo' : 'Inactivo' }}</span></td>
-                                    <td class="acciones">
-                                        <button class="btn btn-sm" wire:click="editarServicio({{ $s->id }})">Editar</button>
-                                        <button class="btn btn-sm" wire:click="toggleServicio({{ $s->id }})">{{ $s->activo ? 'Desactivar' : 'Activar' }}</button>
-                                        <button class="btn btn-sm btn-danger" wire:click="eliminarServicio({{ $s->id }})" wire:confirm="¿Eliminar «{{ $s->nombre }}»?">Eliminar</button>
-                                    </td>
-                                </tr>
-                            @endforeach
-                        </tbody>
+                    <thead><tr><th class="num">Orden</th><th>Servicio</th><th>Descripción</th><th class="num">Precio ref.</th><th>Destacado</th><th class="acciones">Acciones</th></tr></thead>
+                    <tbody>
+                    @forelse ($servicios as $s)
+                        <tr wire:key="s-{{ $s->id }}" data-fila="srv-{{ $s->id }}">
+                            <td class="num w-14">{{ $loop->iteration }}</td>
+                            <td class="font-medium">{{ $s->nombre }}</td>
+                            <td class="text-[12px]">{{ $s->descripcion ?? '—' }}</td>
+                            <td class="num">{{ \App\Support\Dinero::mostrar($s->precio_referencial) }}</td>
+                            <td>@if ($s->destacado)<span class="tag-destacado">{{ __('catalogos.destacado') }}</span>@endif</td>
+                            <td class="acciones">
+                                <button class="btn btn-sm" wire:click="editarServicio({{ $s->id }})">Editar</button>
+                                <button class="btn btn-sm btn-texto-peligro" wire:click="eliminarServicio({{ $s->id }})" wire:confirm="{{ __('catalogos.confirmar_eliminar_servicio', ['nombre' => $s->nombre]) }}">Eliminar</button>
+                            </td>
+                        </tr>
                     @empty
-                        <tbody><x-tabla-vacia :cols="7" /></tbody>
+                        <x-tabla-vacia :cols="6" />
                     @endforelse
+                    </tbody>
                 </table>
             </div>
+            <p class="muted text-[12px] px-3 py-2 border-t border-[var(--c-border)]">{{ __('catalogos.destacados_nota', ['dias' => config('taller.servicios_destacados_dias'), 'cantidad' => config('taller.servicios_destacados_cantidad')]) }}</p>
         </div>
     @endif
 
     <x-modal model="modalServicio" tamano="md" submit="guardarServicio" titulo="Servicio">
         <x-slot:cabecera>{{ $servicioId ? 'Editar servicio' : 'Nuevo servicio' }}</x-slot:cabecera>
-        <div class="grid sm:grid-cols-2 gap-3">
-            <x-campo label="Nombre" :req="true" error="servicio.nombre" class="sm:col-span-2"><input class="inp" wire:model="servicio.nombre" maxlength="120" autocomplete="off"></x-campo>
-            <x-campo label="Descripción" error="servicio.descripcion" class="sm:col-span-2"><input class="inp" wire:model="servicio.descripcion" maxlength="255" autocomplete="off"></x-campo>
-            <x-campo label="Categoría" error="servicio.categoria" class="sm:col-span-2">
-                <input class="inp" list="dl-categorias" wire:model="servicio.categoria" maxlength="60" autocomplete="off">
-                <datalist id="dl-categorias">@foreach ($categorias as $cat)<option value="{{ $cat }}" wire:key="dl-{{ Str::slug($cat) }}">@endforeach</datalist>
-            </x-campo>
-            <x-campo label="Precio referencial (USD, sin IVA)" :req="true" error="servicio.precio_referencial"><input class="inp" inputmode="decimal" x-filtro="'decimal'" wire:model="servicio.precio_referencial" autocomplete="off"></x-campo>
-            <x-campo label="Orden" :req="true" error="servicio.orden"><input class="inp" inputmode="numeric" x-filtro="'digitos'" maxlength="4" wire:model="servicio.orden" autocomplete="off"></x-campo>
-            <div>
-                <label class="inline-flex items-center gap-2"><input type="checkbox" class="chk-casilla" wire:model="servicio.activo"> Activo</label>
-            </div>
-            <div>
-                <label class="inline-flex items-center gap-2"><input type="checkbox" class="chk-casilla" wire:model="servicio.destacado"> Destacado (botón fijo en la OT)</label>
-                @error('servicio.destacado') <div class="err">{{ $message }}</div> @enderror
-            </div>
+        <div class="grid gap-3">
+            <x-campo label="Servicio" :req="true" error="servicio.nombre"><input class="inp" wire:model="servicio.nombre" maxlength="120" autocomplete="off"></x-campo>
+            <x-campo label="Descripción (opcional)" error="servicio.descripcion"><input class="inp" wire:model="servicio.descripcion" maxlength="255" autocomplete="off"></x-campo>
+            <x-campo label="Precio ref. (USD, sin IVA)" :req="true" error="servicio.precio_referencial" class="sm:max-w-[240px]"><input class="inp" inputmode="decimal" x-filtro="'decimal'" wire:model="servicio.precio_referencial" placeholder="0.00" autocomplete="off"></x-campo>
         </div>
         <x-slot:pie>
             <button type="button" class="btn" x-on:click="cerrar()">{{ __('panel.cancelar') }}</button>
