@@ -33,6 +33,8 @@ class Listado extends Component
 
     private const LETRAS = '/^[\p{Latin}\p{M}]+(?: [\p{Latin}\p{M}]+)*$/u';
 
+    private const CAMPOS = ['nombres', 'apellidos', 'cedula', 'telefono', 'cargo', 'sede_id'];
+
     #[Url(as: 'q', except: '')]
     public string $buscar = '';
 
@@ -89,7 +91,7 @@ class Listado extends Component
         $this->resetValidation();
         $this->reset('form');
         $this->editandoId = $e->id;
-        foreach (array_keys($this->form) as $campo) {
+        foreach (self::CAMPOS as $campo) {
             $this->form[$campo] = (string) $e->{$campo};
         }
         $this->modal = true;
@@ -136,7 +138,8 @@ class Listado extends Component
             return;
         }
 
-        $datos = $this->form;
+        // Solo los campos del formulario: una clave extra enviada desde el navegador (user_id, activo…) no llega al modelo.
+        $datos = array_intersect_key($this->form, array_flip(self::CAMPOS));
         $datos['telefono'] = $datos['telefono'] ?: null;
         $nuevo = ! $empleado;
         $empleado = $gestor->guardar($empleado, $datos);
