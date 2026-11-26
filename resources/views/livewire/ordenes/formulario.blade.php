@@ -175,14 +175,21 @@
 
         {{-- ── Presupuesto ── --}}
         <x-seccion-ot id="ot-seccion-presupuesto" :numero="3" :titulo="__('ordenes.secciones.presupuesto.titulo')" :ayuda="__('ordenes.secciones.presupuesto.ayuda')">
-            {{-- Botones + buscador + tabla en Alpine sobre $wire.items: agregar, editar, quitar y recalcular sin ir al servidor.
-                 El catálogo (caché de Catalogos, invalidada al guardar un servicio) llega una vez con la página. --}}
+            {{-- Botones + tabla en Alpine sobre $wire.items: agregar, editar, quitar y recalcular sin ir al servidor.
+                 El catálogo (caché de Catalogos, invalidada al guardar un servicio) llega una vez con la página.
+                 "+ Agregar ítem libre" se deshabilita (en el navegador) mientras haya un ítem libre incompleto. --}}
             <div class="space-y-3" wire:ignore
                  x-data="presupuestoOt({
-                    servicios: @js($servicios->map(fn ($s) => ['id' => $s->id, 'nombre' => $s->nombre, 'categoria' => $s->categoria, 'destacado' => $s->destacado, 'orden' => $s->orden, 'precio' => Dinero::r($s->precio_referencial)])->sortBy(fn ($s) => $s['destacado'] ? $s['orden'] : 100000)->values()),
+                    servicios: @js($servicios->map(fn ($s) => ['id' => $s->id, 'nombre' => $s->nombre, 'destacado' => $s->destacado, 'orden' => $s->orden, 'precio' => Dinero::r($s->precio_referencial)])->sortBy(fn ($s) => $s['destacado'] ? $s['orden'] : 100000)->values()),
                     componente: @js($this->getId()),
-                    sinCategoria: @js(__('ordenes.presupuesto.sin_categoria')),
-                 })">
+                    textos: @js([
+                        'descripcion' => __('ordenes.presupuesto.descripcion_requerida'),
+                        'descripcion_corta' => __('ordenes.presupuesto.descripcion_corta'),
+                        'cantidad' => __('ordenes.presupuesto.cantidad_entera'),
+                        'precio' => __('ordenes.presupuesto.precio_mayor_cero'),
+                    ]),
+                 })"
+                 x-on:ot-intento-guardar.window="intento = true">
                 <div x-show="destacados.length">
                     <span class="lbl">{{ __('ordenes.presupuesto.destacados') }} <span class="muted font-normal">· {{ __('ordenes.presupuesto.servicios_ayuda') }}</span></span>
                     <div class="grid sm:grid-cols-2 xl:grid-cols-4 gap-2">
@@ -194,27 +201,11 @@
                         </template>
                     </div>
                 </div>
-                <div class="flex flex-wrap items-end gap-2">
-                    <div class="combo flex-1 min-w-[240px] max-w-[520px]" @click.outside="cerrarBuscador()">
-                        <label class="lbl" for="ot-otro-servicio">{{ __('ordenes.presupuesto.otro_servicio') }}</label>
-                        <input type="text" id="ot-otro-servicio" class="inp" role="combobox" aria-autocomplete="list" aria-controls="ot-lista-servicios" :aria-expanded="abierto ? 'true' : 'false'"
-                               autocomplete="off" placeholder="{{ __('ordenes.presupuesto.otro_placeholder') }}" x-model="filtro"
-                               @focus="abrirBuscador()" @click="abrirBuscador()" @input="abierto = true; activo = -1" @keydown="teclaBuscador($event)">
-                        <div class="combo-lista" id="ot-lista-servicios" role="listbox" tabindex="-1" x-show="abierto" x-cloak x-ref="listaServicios">
-                            <template x-for="g in grupos" :key="g.nombre">
-                                <div>
-                                    <div class="combo-grupo" x-text="g.nombre"></div>
-                                    <template x-for="s in g.servicios" :key="s.id">
-                                        <div role="option" class="combo-op flex justify-between gap-3" :class="s.indice === activo && 'combo-op-activa'" :aria-selected="s.indice === activo ? 'true' : 'false'" @mousedown.prevent="elegirServicio(s)">
-                                            <span x-text="s.nombre"></span><span class="chip-precio" x-text="precio(s)"></span>
-                                        </div>
-                                    </template>
-                                </div>
-                            </template>
-                            <div class="combo-vacio" x-show="encontrados.length === 0">{{ __('ordenes.presupuesto.sin_coincidencias') }}</div>
-                        </div>
-                    </div>
-                    <button type="button" class="btn chip-libre" @click="agregarLibre()">{{ __('ordenes.presupuesto.agregar_libre') }}</button>
+                <div>
+                    {{-- El title va en el contenedor: un botón deshabilitado no muestra tooltip en todos los navegadores. --}}
+                    <span class="inline-block" :title="libreIncompleta ? @js(__('ordenes.presupuesto.libre_incompleto')) : ''">
+                        <button type="button" class="btn chip-libre" data-agregar-libre @click="agregarLibre()" :disabled="libreIncompleta" :aria-disabled="libreIncompleta ? 'true' : 'false'">{{ __('ordenes.presupuesto.agregar_libre') }}</button>
+                    </span>
                 </div>
 
                 <div class="tbl-wrap border border-[var(--c-border)]">
@@ -229,17 +220,17 @@
                             <template x-for="(it, i) in items" :key="i">
                                 <tr :data-fila="`${componente}-item-${i}`">
                                     <td>
-                                        <input type="text" class="inp h-[28px]" x-model="it.descripcion" maxlength="255" placeholder="{{ __('ordenes.presupuesto.descripcion_placeholder') }}" aria-label="{{ __('ordenes.presupuesto.descripcion') }}">
-                                        <div class="err" x-show="error(i, 'descripcion') || error(i, 'servicio_id')" x-text="error(i, 'descripcion') || error(i, 'servicio_id')"></div>
+                                        <input type="text" class="inp h-[28px]" :class="falta(i, 'descripcion') && 'inp-error'" x-model="it.descripcion" @blur="tocar(i, 'descripcion')" maxlength="255" placeholder="{{ __('ordenes.presupuesto.descripcion_placeholder') }}" aria-label="{{ __('ordenes.presupuesto.descripcion') }}">
+                                        <div class="err" x-show="mensaje(i, 'descripcion') || error(i, 'servicio_id')" x-text="mensaje(i, 'descripcion') || error(i, 'servicio_id')"></div>
                                     </td>
                                     <td><span class="tipo-linea" x-text="it.tipo === 'servicio_fijo' ? @js(__('ordenes.presupuesto.tipos.servicio_fijo')) : @js(__('ordenes.presupuesto.tipos.libre'))"></span></td>
                                     <td>
-                                        <input type="text" inputmode="decimal" class="inp h-[28px] text-right" x-model="it.cantidad" @change="it.cantidad = String(it.cantidad).trim().replace(',', '.')" aria-label="{{ __('ordenes.presupuesto.cantidad') }}">
-                                        <div class="err" x-show="error(i, 'cantidad')" x-text="error(i, 'cantidad')"></div>
+                                        <input type="text" inputmode="decimal" class="inp h-[28px] text-right" :class="falta(i, 'cantidad') && 'inp-error'" x-model="it.cantidad" @blur="tocar(i, 'cantidad')" @change="it.cantidad = String(it.cantidad).trim().replace(',', '.')" aria-label="{{ __('ordenes.presupuesto.cantidad') }}">
+                                        <div class="err" x-show="mensaje(i, 'cantidad')" x-text="mensaje(i, 'cantidad')"></div>
                                     </td>
                                     <td>
-                                        <input type="text" inputmode="decimal" class="inp h-[28px] text-right" x-model="it.precio_unitario" @change="it.precio_unitario = String(it.precio_unitario).trim().replace(',', '.')" aria-label="{{ __('ordenes.presupuesto.precio_unitario') }}">
-                                        <div class="err" x-show="error(i, 'precio_unitario')" x-text="error(i, 'precio_unitario')"></div>
+                                        <input type="text" inputmode="decimal" class="inp h-[28px] text-right" :class="falta(i, 'precio_unitario') && 'inp-error'" x-filtro="'decimal'" maxlength="10" x-model="it.precio_unitario" @blur="tocar(i, 'precio_unitario')" placeholder="0.00" aria-label="{{ __('ordenes.presupuesto.precio_unitario') }}">
+                                        <div class="err" x-show="mensaje(i, 'precio_unitario')" x-text="mensaje(i, 'precio_unitario')"></div>
                                     </td>
                                     <td class="num font-semibold" x-text="subtotal(i)"></td>
                                     <td class="text-center">

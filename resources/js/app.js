@@ -82,7 +82,22 @@ function irAlPrimerError(raiz) {
     destino?.querySelector('input, select, textarea')?.focus({ preventScroll: true })
 }
 
-window.TallerOt = { Dinero, totalesOt, faltantesOt }
+/*
+ | Ítem libre del presupuesto: qué le falta para estar completo. Mismas reglas que el servidor
+ | (Ordenes\Formulario::reglasLineas): descripción de 3+ caracteres sin espacios a los extremos, cantidad entera >= 1
+ | y precio > 0 con hasta 2 decimales.
+ */
+function faltaLineaLibre(it) {
+    const cantidad = String(it.cantidad ?? '').trim()
+    const precio = String(it.precio_unitario ?? '').trim().replace(',', '.')
+    return [
+        String(it.descripcion ?? '').trim().length < 3 && 'descripcion',
+        ! (/^\d+$/.test(cantidad) && Number(cantidad) >= 1) && 'cantidad',
+        ! (/^\d+(\.\d{1,2})?$/.test(precio) && Number(precio) > 0) && 'precio_unitario',
+    ].filter(Boolean)
+}
+
+window.TallerOt = { Dinero, totalesOt, faltantesOt, faltaLineaLibre }
 
 /*
  | Modales abiertos (pila) y bloqueo del scroll de fondo: mientras haya uno, <html> queda con overflow oculto y
@@ -595,13 +610,14 @@ document.addEventListener('alpine:init', () => {
 
     // Presupuesto de la OT (chips + tabla de líneas): 0 peticiones por clic. Las líneas son $wire.items
     // (estado local de Livewire, diferido): se envían con la siguiente acción (Guardar).
-    Alpine.data('presupuestoOt', ({ servicios, componente, sinCategoria }) => ({
+    // Ítem libre: no se agrega otro hasta completar el anterior (mismas reglas que el servidor, ver lineaLibreCompleta).
+    Alpine.data('presupuestoOt', ({ servicios, componente, textos }) => ({
         servicios,
         componente,
-        filtro: '',
-        abierto: false,
-        activo: -1,
+        textos,
         errores: {},
+        tocados: {},
+        intento: false,
         init() {
             // Los errores de validación de cada fila (items.N.campo): esta zona tiene wire:ignore, así que se
             // copian del snapshot cada vez que Livewire responde.
@@ -618,52 +634,28 @@ document.addEventListener('alpine:init', () => {
         get destacados() {
             return this.servicios.filter((s) => s.destacado)
         },
-        // Buscador "Agregar otro servicio": todos los activos (también los que tienen botón), filtrados en el navegador
-        // y agrupados por su categoría.
-        get encontrados() {
-            const f = sinTildes(espaciosLimpios(this.filtro))
-            return this.servicios.filter((s) => (f === '' || sinTildes(s.nombre + ' ' + (s.categoria ?? '')).includes(f)))
+        // Hay un ítem libre a medio llenar: el botón "+ Agregar ítem libre" queda deshabilitado.
+        get libreIncompleta() {
+            return this.items.some((it) => it.tipo === 'libre' && faltaLineaLibre(it).length > 0)
         },
-        get grupos() {
-            const grupos = []
-            this.encontrados.forEach((s, i) => {
-                const nombre = s.categoria ?? sinCategoria
-                let g = grupos.find((x) => x.nombre === nombre)
-                if (! g) grupos.push(g = { nombre, servicios: [] })
-                g.servicios.push({ ...s, indice: i })
-            })
-            return grupos
+        tocar(i, campo) {
+            this.tocados = { ...this.tocados, [`${i}.${campo}`]: true }
         },
-        abrirBuscador() {
-            this.abierto = true
-            this.activo = -1
+        // ¿Falta ese campo del ítem libre i? Solo se marca después de salir del campo o de intentar guardar.
+        falta(i, campo) {
+            const it = this.items[i]
+            if (! it || it.tipo !== 'libre' || ! (this.intento || this.tocados[`${i}.${campo}`])) return false
+            return faltaLineaLibre(it).includes(campo)
         },
-        cerrarBuscador() {
-            this.abierto = false
-            this.activo = -1
-            this.filtro = ''
-        },
-        teclaBuscador(e) {
-            if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-                e.preventDefault()
-                this.abierto = true
-                const n = this.encontrados.length
-                if (! n) return
-                this.activo = e.key === 'ArrowDown' ? (this.activo + 1) % n : (this.activo <= 0 ? n - 1 : this.activo - 1)
-                this.$nextTick(() => this.$refs.listaServicios.querySelector('.combo-op-activa')?.scrollIntoView({ block: 'nearest' }))
-            } else if (e.key === 'Enter') {
-                e.preventDefault()
-                const s = this.encontrados[this.activo >= 0 ? this.activo : 0]
-                if (this.abierto && s && (this.activo >= 0 || this.filtro.trim() !== '')) this.elegirServicio(s)
-            } else if (e.key === 'Escape') {
-                this.cerrarBuscador()
-            }
-        },
-        elegirServicio(s) {
-            this.agregar(s)
-            this.filtro = ''
-            this.activo = -1
-            this.abierto = false
+        // Mensaje bajo el campo: el del servidor si lo hay; si no, el del navegador.
+        mensaje(i, campo) {
+            const it = this.items[i]
+            // Un ítem libre ya corregido en el navegador deja de mostrar el error que trajo el último Guardar.
+            const corregido = it?.tipo === 'libre' && ! faltaLineaLibre(it).includes(campo)
+            const servidor = corregido ? '' : this.error(i, campo)
+            if (servidor || ! this.falta(i, campo)) return servidor
+            if (campo === 'descripcion') return String(this.items[i].descripcion ?? '').trim() === '' ? textos.descripcion : textos.descripcion_corta
+            return campo === 'cantidad' ? textos.cantidad : textos.precio
         },
         indiceDe(servicioId) {
             return this.items.findIndex((it) => it.tipo === 'servicio_fijo' && Number(it.servicio_id) === Number(servicioId))
@@ -684,14 +676,16 @@ document.addEventListener('alpine:init', () => {
             this.destello(i)
         },
         agregarLibre() {
-            this.items.push({ tipo: 'libre', servicio_id: null, descripcion: '', cantidad: '1', precio_unitario: '0.00' })
+            if (this.libreIncompleta) return
+            this.items.push({ tipo: 'libre', servicio_id: null, descripcion: '', cantidad: '1', precio_unitario: '' })
             const i = this.items.length - 1
             this.$nextTick(() => this.$root.querySelector(`[data-fila="${componente}-item-${i}"] input`)?.focus())
         },
         quitar(i) {
             this.items.splice(i, 1)
-            // Los errores son por posición: tras quitar una fila ya no corresponden.
+            // Los errores y los campos tocados son por posición: tras quitar una fila ya no corresponden.
             this.errores = {}
+            this.tocados = {}
         },
         destello(i) {
             window.dispatchEvent(new CustomEvent('fila-nueva', { detail: { id: `${componente}-item-${i}` } }))
@@ -729,6 +723,7 @@ document.addEventListener('alpine:init', () => {
             })))
         },
         guardar() {
+            window.dispatchEvent(new CustomEvent('ot-intento-guardar')) // el presupuesto marca los ítems libres incompletos
             this.$wire.guardar(Dinero.texto(totalesOt(this.$wire).total))
         },
     }))

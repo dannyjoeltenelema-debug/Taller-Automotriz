@@ -67,7 +67,7 @@ class FormularioOtPresupuestoTest extends TestCase
         $this->assertCount(1, $m[0]);
         $this->assertSame(3, Catalogos::servicios()->where('destacado', true)->count());
         $this->assertSame(3, Catalogos::servicios()->count());
-        $this->assertStringContainsString(e(__('ordenes.presupuesto.otro_servicio')), $html);
+        $this->assertStringNotContainsString('Agregar otro servicio', $html, 'El buscador de servicios se quitó.');
     }
 
     public function test_varias_lineas_fijas_y_libres_guardan_totales_exactos(): void
@@ -77,7 +77,7 @@ class FormularioOtPresupuestoTest extends TestCase
             ->set('items', [
                 $this->fijo($a, '2', '35.00'),             // 70.00
                 $this->fijo($b, '1', '28.50'),             // 28.50
-                $this->libre('Filtro de aire', '3', '7.335'), // 3 × 7.34 = 22.02
+                $this->libre('Filtro de aire', '3', '7.34'),  // 3 × 7.34 = 22.02 (el ítem libre admite hasta 2 decimales)
             ])
             ->assertSet('presupuesto.aplica', true)
             ->call('guardar')

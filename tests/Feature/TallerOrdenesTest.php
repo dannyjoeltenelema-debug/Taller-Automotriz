@@ -98,7 +98,7 @@ class TallerOrdenesTest extends TestCase
             ->call('agregarLibre')
             ->set('items.1.descripcion', 'Filtro de aire')
             ->set('items.1.cantidad', '2')
-            ->set('items.1.precio_unitario', '7.335')
+            ->set('items.1.precio_unitario', '7.34')
             ->set('descuento_tipo', 'porcentaje')->set('descuento_porcentaje', '10')
             ->call('guardar')
             ->assertHasNoErrors()

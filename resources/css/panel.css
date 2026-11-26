@@ -128,6 +128,11 @@ html.modal-abierto .topbar { padding-right: calc(12px + var(--ancho-scroll, 0px)
     .chip-precio { color: var(--c-muted); font-variant-numeric: tabular-nums; }
     .btn-destacado-activo .chip-precio { color: var(--c-accent); }
     .chip-libre { border-style: dashed; color: var(--c-accent); }
+    /* Deshabilitado mientras haya un ítem libre incompleto: gris, sin el acento. */
+    .chip-libre:disabled { color: var(--c-muted); border-color: var(--c-border); background: var(--c-row-hover); opacity: 1; }
+    /* Campo que falta (ítem libre incompleto): borde rojo sobrio, sin sombra. */
+    .inp-error, .inp-error:focus { border-color: var(--c-danger); }
+    .inp-error:focus { box-shadow: 0 0 0 1px var(--c-danger); }
     .tipo-linea { display: inline-block; font-size: 11px; line-height: 18px; padding: 0 6px; border: 1px solid var(--c-border); border-radius: 3px; color: var(--c-muted); background: var(--c-row-hover); white-space: nowrap; }
     .tbl-presupuesto { table-layout: fixed; width: 100%; min-width: 620px; }
     .tbl-presupuesto .c-tipo { width: 92px; } .tbl-presupuesto .c-cant { width: 68px; } .tbl-presupuesto .c-precio { width: 92px; } .tbl-presupuesto .c-sub { width: 92px; } .tbl-presupuesto .c-x { width: 32px; }

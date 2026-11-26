@@ -6,7 +6,7 @@ return [
     'secciones' => [
         'cliente' => ['titulo' => 'Cliente y vehículo', 'ayuda' => 'Busque por cédula/RUC, nombre o placa, o registre un cliente y su vehículo.'],
         'recepcion' => ['titulo' => 'Recepción', 'ayuda' => 'Kilometraje, estado del vehículo y lo que pide el cliente.'],
-        'presupuesto' => ['titulo' => 'Presupuesto', 'ayuda' => 'Servicios del taller con un clic, buscador del resto o ítems libres para trabajos puntuales.'],
+        'presupuesto' => ['titulo' => 'Presupuesto', 'ayuda' => 'Servicios del taller con un clic o ítems libres para trabajos puntuales.'],
         'descuento' => ['titulo' => 'Descuento', 'titulo_empresa' => 'Descuento — :empresa', 'ayuda' => 'Solo para clientes de una empresa colaboradora.'],
         'tecnico' => ['titulo' => 'Técnico y estado', 'ayuda' => 'Quién trabaja el vehículo, quién lo recibe, en qué estado está la orden y su cobro.'],
         'resumen' => ['titulo' => 'Resumen'],
@@ -95,12 +95,10 @@ return [
     'presupuesto' => [
         'destacados' => 'Servicios destacados',
         'servicios_ayuda' => 'Clic para agregar; si ya está, suma 1 a la cantidad.',
-        'otro_servicio' => 'Agregar otro servicio',
-        'otro_placeholder' => 'Escriba o elija de la lista',
-        'sin_categoria' => 'Otros',
-        'sin_coincidencias' => 'Ningún servicio coincide.',
+        'sin_categoria' => 'Otros', // grupo de Configuración > Catálogos para un servicio sin categoría
         'sin_precio' => 'Sin precio',
         'agregar_libre' => '+ Agregar ítem libre',
+        'libre_incompleto' => 'Complete la descripción y el precio del ítem anterior',
         'edicion_ayuda' => 'Descripción, cantidad y precio unitario se editan en la tabla.',
         'descripcion' => 'Descripción',
         'descripcion_placeholder' => 'Trabajo o diagnóstico puntual',
@@ -115,7 +113,11 @@ return [
         'servicio_no_disponible' => 'Ese servicio ya no está disponible en el catálogo. Quite la línea o elija otro.',
         'cantidad_mayor_cero' => 'La cantidad debe ser mayor que 0.',
         'precio_no_negativo' => 'El precio unitario no puede ser negativo.',
-        'descripcion_requerida' => 'Escriba la descripción del ítem.',
+        'descripcion_requerida' => 'Ingrese la descripción',
+        'descripcion_corta' => 'Ingrese la descripción (mínimo 3 caracteres)',
+        'cantidad_entera' => 'La cantidad debe ser un número entero mayor o igual a 1.',
+        'precio_mayor_cero' => 'Ingrese un precio mayor a 0',
+        'precio_decimales' => 'El precio admite hasta 2 decimales.',
         'max_lineas' => 'La orden admite hasta :max líneas.',
     ],
 

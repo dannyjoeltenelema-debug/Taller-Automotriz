@@ -169,10 +169,10 @@ class CorreccionesChecklistServiciosTest extends TestCase
         $this->assertSame(['libre', null, '85.00'], [$linea->tipo, $linea->servicio_id, (string) $linea->precio_unitario]);
     }
 
-    public function test_el_buscador_recibe_los_3_servicios_agrupados_por_categoria(): void
+    public function test_la_ot_recibe_los_3_servicios_como_destacados(): void
     {
         $html = $this->actingAs($this->admin())->get('/panel/ordenes/nueva')->assertOk()->getContent();
-        foreach (['Cambio de aceite de motor', 'Lavado exterior', 'Limpieza interior completa', 'Mantenimiento preventivo', 'Limpieza y est'] as $texto) {
+        foreach (['Cambio de aceite de motor', 'Lavado exterior', 'Limpieza interior completa'] as $texto) {
             $this->assertStringContainsString($texto, $html);
         }
         $this->assertSame(0, Catalogos::servicios()->whereNull('categoria')->count(), 'Sin grupo "Otros".');

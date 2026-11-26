@@ -132,7 +132,8 @@ class Formulario extends Component
                 ->map(fn ($i) => [
                     'tipo' => $i->tipo === 'servicio_fijo' && $i->servicio_id === null ? 'libre' : $i->tipo,
                     'servicio_id' => $i->servicio_id, 'descripcion' => $i->descripcion,
-                    'cantidad' => (string) $i->cantidad, 'precio_unitario' => (string) $i->precio_unitario,
+                    // "2.00" → "2": la cantidad entera se edita como entera (el ítem libre la exige así).
+                    'cantidad' => preg_replace('/\.0+$/', '', (string) $i->cantidad), 'precio_unitario' => (string) $i->precio_unitario,
                 ])->all();
             $this->sincronizarPresupuesto();
 
@@ -408,7 +409,7 @@ class Formulario extends Component
 
     public function agregarLibre(): void
     {
-        $this->items[] = ['tipo' => 'libre', 'servicio_id' => null, 'descripcion' => '', 'cantidad' => '1', 'precio_unitario' => '0.00'];
+        $this->items[] = ['tipo' => 'libre', 'servicio_id' => null, 'descripcion' => '', 'cantidad' => '1', 'precio_unitario' => ''];
     }
 
     // TODO INVENTARIO: aquí el otro dev agrega líneas tipo=producto que descuentan stock.
@@ -499,9 +500,7 @@ class Formulario extends Component
                         $falla(__('ordenes.presupuesto.servicio_no_disponible'));
                     }
                 }],
-            'items.*.descripcion' => ['required', 'string', 'max:255'],
-            'items.*.cantidad' => ['required', 'numeric', 'min:0.01', 'max:9999'],
-            'items.*.precio_unitario' => ['required', 'numeric', 'min:0', 'max:999999'],
+        ] + $this->reglasLineas() + [
             'descuento_tipo' => ['required', Rule::enum(TipoDescuento::class)],
             'descuento_porcentaje' => [Rule::excludeIf($this->descuento_tipo !== TipoDescuento::Porcentaje->value), 'required', 'numeric', 'decimal:0,2', 'min:0', 'max:100'],
             'estado' => ['required', Rule::in($this->estadosElegibles)],
@@ -514,6 +513,25 @@ class Formulario extends Component
     /**
      * Formas de cobro elegibles: las vigentes (OrdenTrabajo::FORMAS_COBRO) y, al editar, la que la OT ya tenía aunque
      * hoy no se ofrezca (p. ej. 'tarjeta' en OT antiguas): no se obliga a cambiar un dato histórico para guardar.
+    /**
+     * Reglas de cada línea según su tipo. El ítem libre es más estricto (descripción de 3+ caracteres, cantidad entera
+     * >= 1 y precio > 0 con hasta 2 decimales); servicio_fijo conserva las de antes: el catálogo hoy está en $0.00.
+     *
+     * @return array<string, list<string>>
+     */
+    private function reglasLineas(): array
+    {
+        $reglas = [];
+        foreach (array_keys($this->items) as $i) {
+            $libre = data_get($this->items, "{$i}.tipo") === 'libre';
+            $reglas["items.{$i}.descripcion"] = $libre ? ['required', 'string', 'min:3', 'max:255'] : ['required', 'string', 'max:255'];
+            $reglas["items.{$i}.cantidad"] = $libre ? ['required', 'integer', 'min:1', 'max:9999'] : ['required', 'numeric', 'min:0.01', 'max:9999'];
+            $reglas["items.{$i}.precio_unitario"] = $libre ? ['required', 'numeric', 'decimal:0,2', 'gt:0', 'max:999999'] : ['required', 'numeric', 'min:0', 'max:999999'];
+        }
+
+        return $reglas;
+    }
+
      *
      * @return list<string>
      */
@@ -572,6 +590,11 @@ class Formulario extends Component
 
         // Observaciones como lista "- …": el navegador pone las viñetas, pero aquí se normaliza siempre.
         $this->observaciones_recepcion = TextoVinetas::normalizar($this->observaciones_recepcion);
+            'items.*.descripcion.min' => __('ordenes.presupuesto.descripcion_corta'),
+            'items.*.cantidad.integer' => __('ordenes.presupuesto.cantidad_entera'),
+            'items.*.precio_unitario.required' => __('ordenes.presupuesto.precio_mayor_cero'),
+            'items.*.precio_unitario.gt' => __('ordenes.presupuesto.precio_mayor_cero'),
+            'items.*.precio_unitario.decimal' => __('ordenes.presupuesto.precio_decimales'),
 
         // Asesor: el de la OT si ya existe; si no, el empleado del usuario; si no tiene, el elegido en el selector.
         $asesorId = $this->orden?->asesor_id ?? auth()->user()->empleado?->id ?? $this->asesor_id;
