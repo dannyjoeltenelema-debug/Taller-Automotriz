@@ -8,7 +8,7 @@
 return [
     'registro_inexistente' => 'Ese registro ya no existe (lo eliminaron o cambió). Actualice el listado.',
     'cliente_inexistente' => 'Ese cliente ya no existe. Búsquelo de nuevo.',
-    'servicio_inexistente' => 'Ese servicio ya no está disponible (lo desactivaron en Catálogos).',
+    'servicio_inexistente' => 'Ese servicio ya no está disponible (lo eliminaron en Catálogos).',
     'orden_inexistente' => 'Esta orden de trabajo ya no existe.',
     'vehiculo_inexistente' => 'Este vehículo ya no existe.',
     'sesiones_no_disponibles' => 'La gestión de sesiones no está disponible con el driver de sesión actual.',

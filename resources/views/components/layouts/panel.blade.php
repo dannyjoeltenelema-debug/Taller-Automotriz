@@ -34,6 +34,7 @@
     {{-- Livewire toma el token de aquí en cada petición: tras navegar (p. ej. al cerrar sesión) usa el nuevo. --}}
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>{{ $title ?? 'Panel' }} · {{ $empresa?->razon_social ?? config('app.name') }}</title>
+    @include('partials.iconos', ['empresa' => $empresa])
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 <body class="ui min-h-dvh">
@@ -46,8 +47,8 @@
         <header class="topbar no-print fixed inset-x-0 top-0 z-20 flex items-center justify-between gap-3 px-3">
             <div class="flex items-center gap-3 min-w-0">
                 <button class="btn btn-sm md:hidden" @click="menu = !menu" aria-label="Menú">☰</button>
-                <a href="{{ route('ordenes.index') }}" wire:navigate class="font-semibold text-[15px] truncate">
-                    {{ $empresa?->razon_social ?? config('app.name') }}
+                <a href="{{ route('ordenes.index') }}" wire:navigate class="min-w-0">
+                    <x-marca-empresa :empresa="$empresa" />
                 </a>
                 <span class="muted hidden lg:inline whitespace-nowrap">| Sistema de gestión de taller</span>
             </div>
@@ -62,7 +63,7 @@
                          x-transition:enter="anim-enter" x-transition:enter-start="anim-from-up"
                          x-transition:leave="anim-leave" x-transition:leave-end="anim-from-up"
                          class="panel absolute right-0 mt-1 w-48 z-30">
-                        <a href="{{ route('settings.profile') }}" wire:navigate class="nav-link">Mi perfil / contraseña</a>
+                        <a href="{{ route('settings.profile') }}" wire:navigate class="nav-link">Mi cuenta</a>
                         <button type="button" class="nav-link w-full text-left" x-data="cerrarSesion(@js(route('logout')), @js(route('home')))" @click="salir" :disabled="cerrando">
                             <span x-text="cerrando ? 'Cerrando…' : 'Cerrar sesión'">Cerrar sesión</span>
                         </button>

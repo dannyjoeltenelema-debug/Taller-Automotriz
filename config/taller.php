@@ -33,6 +33,17 @@ return [
         'modelo_max' => 80,
     ],
 
+    // Logo del taller (Datos del taller): disco público (se ve en el portal), PNG re-codificados con GD.
+    'logo' => [
+        'disco' => 'public',
+        'max_kb' => 2048,
+        'alto_barra' => 64,        // logo de la barra (se muestra a 28–32 px: 2× para pantallas densas)
+        'ancho_max' => 512,
+        'favicon' => 32,
+        'apple' => 180,
+        'entrada_max_px' => 4000,  // defensa: lado máximo que se acepta abrir con GD
+    ],
+
     // Fotos de vehículos (disco privado; se recodifican a WebP en el servidor).
     'fotos_max_por_vehiculo' => (int) env('TALLER_FOTOS_MAX', 8),
     'fotos' => [

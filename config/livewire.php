@@ -9,7 +9,8 @@ return [
     // App\Services\FotosVehiculo las recodifica al guardar.
     'temporary_file_upload' => [
         'disk' => 'local',
-        'rules' => ['required', 'file', 'mimes:jpeg,jpg,png,webp', 'max:'.(int) env('TALLER_FOTOS_MAX_KB', 5120)],
+        // Fotos de vehículos (cada pantalla vuelve a validar las suyas) y logo del taller (también ICO).
+        'rules' => ['required', 'file', 'mimes:jpeg,jpg,png,webp,ico', 'max:'.(int) env('TALLER_FOTOS_MAX_KB', 5120)],
         'directory' => null,
         'middleware' => ['auth', 'throttle:120,1'],
         'preview_mimes' => [],

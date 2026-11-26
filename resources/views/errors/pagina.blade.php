@@ -18,6 +18,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="robots" content="noindex">
+    @include('partials.iconos', ['empresa' => $empresa])
     <title>{{ $textos['titulo'] }} · {{ $empresa?->razon_social ?? config('app.name') }}</title>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
