@@ -2,7 +2,7 @@
 
 > Documento de referencia para personas y agentes (Claude Code) que trabajan en el proyecto.
 > Explica **qué hace cada parte**, cómo se conectan y qué reglas no se rompen.
-> Actualizado: **2026-11-24** · Verificado contra la rama `feature/ajustes-panel-v2` (ajustes del panel v2: §8.11).
+> Actualizado: **2026-11-26** · Verificado contra la rama `feature/ajustes-panel-v2` (ajustes del panel v2: §8.11; ajustes de administración: §8.12).
 > Entrega comprometida: **11 de diciembre de 2026**.
 > Fuente original: documento de traspaso del 2026-11-20. Lo que se verificó contra el código ya no es supuesto; lo que sigue abierto está en §15.
 
@@ -46,13 +46,13 @@ flowchart LR
     subgraph Panel["Panel interno (login por cédula)"]
         SA[Superadmin<br/>programador] --> P[Módulos del panel]
         SA --> SIS[Sistema<br/>auditoría, usuarios, logs]
-        AD[Admin empresarial<br/>= asesor] --> P
+        AD[Administrador] --> P
     end
     PP --> APP[(Laravel 13 + Livewire 4)]
     P --> APP
     SIS --> APP
     APP --> DB[(MySQL 8.4 :3307)]
-    T[Técnicos / mecánicos<br/>sin cuenta en v1] -.asignados en OT por el asesor.-> P
+    T[Técnicos / mecánicos<br/>sin cuenta en v1] -.asignados en OT.-> P
 ```
 
 ---
@@ -61,19 +61,18 @@ flowchart LR
 
 | Actor | Rol de acceso (Spatie) | Qué puede hacer | Cómo entra |
 |---|---|---|---|
-| Programador | `superadmin` | Todo, incluida **Sistema** (auditoría, sesiones, registros eliminados, estado, errores y logs) + reabrir OT + crear, editar y desactivar superadmins | Login por cédula |
-| Administrador | `administrador` | Lo del asesor + eliminar clientes y vehículos (definitivo) + empresas colaboradoras, empleados (con su acceso), catálogos y datos del taller. **403** en Sistema | Login por cédula |
-| Asesor | `asesor` | OT, citas, vehículos y clientes (ver, crear y editar; **no elimina** clientes ni vehículos). **403** en Administración y Sistema aunque escriba la URL | Login por cédula |
-| Técnico | ninguno | Nada en el sistema. Es un registro en `empleados` (cargo `tecnico`, `user_id = null`) que se asigna a las OT | No entra |
+| Programador | `superadmin` (cargo Superadmin) | Todo, incluida **Sistema** (auditoría, sesiones, registros eliminados, estado, errores y logs) + reabrir OT + crear, editar, eliminar y restablecer la contraseña de superadmins | Login por cédula |
+| Administrador | `administrador` (cargo Administrador) | OT, citas, vehículos y clientes (incluido eliminar, definitivo) + empresas colaboradoras, empleados técnicos y administradores (con su acceso), catálogos y datos del taller. **403** en Sistema; no ve ni gestiona superadmins | Login por cédula |
+| Técnico | ninguno (cargo Técnico) | Nada en el sistema. Es un registro en `empleados` (cargo `tecnico`, `user_id = null`) que se asigna a las OT | No entra |
 | Cliente | ninguno | Consultar su vehículo y pedir cita en el portal público | Sin login: placa, cédula/RUC o QR |
 | Usuario sin rol | ninguno | Nada: **403** en el panel y en `settings/*` | — |
 
 Distinción importante:
 
-- **Cargo** (`empleados.cargo`: `admin` (Administrador), `asesor`, `tecnico`, constantes en `Empleado::CARGOS`): qué hace la persona en el taller. Qué cargos pueden ser técnico o asesor de una OT se define en `config/taller.php → ordenes.cargos_tecnico / cargos_asesor`.
-- **Rol de acceso** (Spatie): qué puede hacer en el sistema. Son datos en BD.
+- **Cargo** (`empleados.cargo`: `tecnico`, `admin` (Administrador), `superadmin`, constantes en `Empleado::CARGOS`): qué hace la persona y **de él sale el acceso** (`Empleado::ROL_POR_CARGO`): Administrador → rol `administrador`, Superadmin → rol `superadmin`, Técnico → sin usuario. Ya no hay cargo ni rol "asesor" (migración `2026_12_01_000002`). Qué cargos pueden ser técnico o "quién recibe" (`asesor_id`) de una OT se define en `config/taller.php → ordenes.cargos_tecnico / cargos_asesor`.
+- **Rol de acceso** (Spatie): qué puede hacer en el sistema. Son datos en BD; no se elige en el formulario, lo pone `GestorEmpleados` según el cargo.
 
-Todo usuario tiene su empleado (lo garantizan los seeders y la migración `2026_11_28_000008`); un técnico es un empleado sin usuario. Permisos por módulo (`{modulo}.{ver|crear|editar|eliminar}`) definidos en `App\Support\Permisos` (`Permisos::RESTRINGIDOS` reserva `clientes.eliminar` y `vehiculos.eliminar` al administrador): los exigen las rutas (`permission:`), los componentes (trait `ExigePermiso`, policies) y el menú.
+Todo usuario tiene su empleado (lo garantizan los seeders y la migración `2026_11_28_000008`); un técnico es un empleado sin usuario. Permisos por módulo (`{modulo}.{ver|crear|editar|eliminar}`) definidos en `App\Support\Permisos` (`Permisos::RESTRINGIDOS` queda vacío: con dos roles el administrador usa sus módulos completos): los exigen las rutas (`permission:`), los componentes (trait `ExigePermiso`, policies) y el menú.
 
 Un usuario puede estar **bloqueado** (`users.bloqueado_at`): no puede iniciar sesión y pierde la sesión abierta en su siguiente petición.
 
@@ -88,8 +87,8 @@ Un usuario puede estar **bloqueado** (`users.bloqueado_at`): no puede iniciar se
 | PHP | 8.3.x (`^8.3`; Laragon 8.3.36) |
 | Laravel | 13.43.0 |
 | Livewire | 4.4.8 |
-| Volt | 1.11.2 (solo pantallas de auth y "Mi perfil") |
-| Flux | 2.21.0 (solo dentro de "Mi perfil"; **no se usa en el panel**) |
+| Volt | 1.11.2 (solo la pantalla de login) |
+| Flux | 2.21.0 (instalado; **ya no lo usa ninguna pantalla**: "Mi cuenta" es Livewire + Tailwind) |
 | spatie/laravel-permission | 8.5.0 |
 | barryvdh/laravel-dompdf | 3.1.2 (PDF de OT y de auditoría) |
 | simplesoftwareio/simple-qrcode | 4.2.0 (QR de vehículos) |
@@ -162,9 +161,10 @@ app/
     Clientes/         Listado con modal de alta/edición y convenio
     Convenios/        Empresas colaboradoras: alta/edición y "Eliminar" (soft delete con modal)
     Citas/            Agenda interna (franjas de config), confirmar, cancelar, convertir en OT
-    Empleados/        Personal, cargo, sede; opcionalmente crea su usuario de acceso
-    Configuracion/    DatosEmpresa (administrador y superadmin: razón social, RUC, IVA…), Catalogos (servicios,
-                      checklist de recepción, marcas/modelos)
+    Empleados/        Personal, cargo (de él sale el acceso), sede; restablecer contraseña y eliminar (§8.12)
+    Configuracion/    DatosEmpresa (administrador y superadmin: razón social, RUC, logo; el IVA ya no se edita),
+                      Catalogos (servicios con destacados por uso, checklist de recepción)
+    Cuenta/           MiCuenta (settings/profile y settings/password: Perfil | Contraseña)
     Sistema/          Solo superadmin: Auditoria, Sesiones, Eliminados, Estado, Errores (registro de errores), Logs
                       (+ trait SoloSuperadmin)
     Concerns/         AvisaRegistroInexistente (toast en vez de 404 cuando el registro de una acción ya no existe)
@@ -177,7 +177,8 @@ app/
     Concerns/         Auditable (auditoría automática), InvalidaCatalogos (borra la caché al guardar)
     Inventario/       ⚠ ZONA DEL SEGUNDO DEV (CategoriaProducto, Proveedor, Producto, Inventario, MovimientoInventario)
   Observers/          OrdenTrabajoObserver (código, IVA, traza de estados, km), VehiculoObserver (qr_token)
-  Services/           GeneradorCodigoOT, CalculadorDescuento, GestorConvenios
+  Services/           GeneradorCodigoOT, CalculadorDescuento, GestorConvenios, GestorEmpleados, ServiciosDestacados,
+                      LogoEmpresa, BorradoDefinitivo, FotosVehiculo
   Listeners/          AuditarAcceso (login, logout, login fallido)
   Http/Middleware/    BloquearUsuarioInhabilitado (cierra la sesión de un usuario bloqueado)
   Http/Controllers/   OrdenPdfController, EtiquetaQrController
@@ -196,18 +197,20 @@ resources/
   css/movimiento.css  Utilidades de animación (únicas, reutilizadas)
   js/app.js           Componentes Alpine: indicadorNav, toasts, cerrarSesion; resaltado de fila nueva
   views/components/selector-convenio.blade.php  Select "Empresa colaboradora" (único; Clientes y registro rápido de la OT)
+  views/components/marca-empresa.blade.php    {logo} Nombre del taller (barra del panel, portal y acceso)
+  views/partials/iconos.blade.php             favicon + apple-touch-icon (todos los layouts y la página de error)
   views/components/layouts/
     panel.blade.php   Layout del panel: marco persistente @persist('marco-panel') = cabecera + menú
-    app.blade.php     Layout por defecto (Mi perfil): envuelve el del panel
+    app.blade.php     Layout por defecto de Livewire (config/livewire.php): envuelve el del panel
     publico.blade.php Layout del portal
-    auth/simple.blade.php  Login y recuperación
+    auth/simple.blade.php  Login
   views/livewire/<modulo>/…   Vistas de cada componente (inventario/: ⚠ segundo dev)
   views/pdf/          orden.blade.php, auditoria.blade.php, errores.blade.php
   views/errors/       pagina.blade.php (403/404/419/429/500/503, 4xx, 5xx): paleta del panel, código ERR y enlace para volver
   views/partials/toasts.blade.php  Toasts (panel, portal y login); también muestran los fallos de Livewire (§8.9)
 
 routes/
-  web.php             settings/* (auth + rol del panel) y carga los demás
+  web.php             settings/* (Mi cuenta; auth + rol del panel; appearance/verify-email/confirm-password redirigen) y carga los demás
   ordenes.php         /panel, /panel/ordenes…, PDF
   clientes.php        /panel/clientes y /panel/empresas-colaboradoras
   vehiculos.php       /panel/vehiculos…, etiqueta QR
@@ -215,7 +218,7 @@ routes/
   empleados.php       /panel/empleados, /panel/catalogos, /panel/configuracion
   sistema.php         /panel/sistema/* (solo superadmin)
   publico.php         /, /q/{token} (throttle)
-  auth.php            login, recuperar contraseña, verificación, POST /logout
+  auth.php            login y POST /logout (forgot-password y reset-password/* redirigen al login)
   inventario.php      ⚠ ZONA DEL SEGUNDO DEV (hoy vacío)
 
 database/
@@ -237,12 +240,13 @@ tests/Concurrencia/   Proceso hijo del test de concurrencia del código OT
 | Autenticación | Sebastian | Login por cédula + contraseña, sin registro público, bloqueo de usuarios, auditoría de accesos | `users`, Spatie, `sessions` | Hecho |
 | Layout / navegación | Sebastian | Marco persistente, `wire:navigate`, toasts, animaciones | — | Hecho |
 | Clientes | Sebastian | Alta/edición, búsqueda, convenio asociado | `clientes` | Hecho |
-| Empresas colaboradoras | Sebastian | Convenios con % de descuento; eliminar = soft delete (clientes → "No aplica") | `empresas_colaboradoras` | Hecho |
+| Empresas colaboradoras | Sebastian | Convenios; "Agregar" asigna o quita clientes; eliminar = soft delete (no si tiene clientes) | `empresas_colaboradoras` | Hecho |
 | Vehículos / QR | Sebastian | Registro (rápido y completo), placa única normalizada, QR por `qr_token` | `vehiculos`, `marcas`, `modelos` | Hecho |
 | Órdenes de trabajo | Sebastian | Crear OT, líneas (servicio fijo, libre; producto = Inventario), técnico, asesor, estados con transiciones, checklist, totales con descuento e IVA histórico, cobro simple, PDF | `ordenes_trabajo`, `ot_items`, `ot_estados`, `servicios`, `checklist_items` | Hecho |
 | Citas | Sebastian | Agenda en franjas configurables (08–14, 60 min) | `citas` | Hecho |
-| Empleados | Sebastian | Personal, cargo, sede, vínculo opcional a usuario | `empleados` | Hecho |
-| Configuración | Sebastian | Datos del taller e IVA (administrador y superadmin); catálogos (servicios y checklist; las marcas se alimentan solas). **No hay pantalla de sedes** (se cargan por seeder) | `empresa`, catálogos | Hecho |
+| Empleados | Sebastian | Personal, tres cargos (el acceso sale del cargo), sede, restablecer contraseña, eliminar u ocultar | `empleados`, `users` | Hecho |
+| Configuración | Sebastian | Datos del taller y logo/favicon (administrador y superadmin; el IVA no se edita en pantalla); catálogos (servicios con destacados por uso y checklist; las marcas se alimentan solas). **No hay pantalla de sedes** (se cargan por seeder) | `empresa`, catálogos | Hecho |
+| Mi cuenta | Sebastian | Perfil (nombre, correo) y contraseña del usuario conectado | `users` | Hecho |
 | Sistema | Sebastian | Auditoría (filtros, diff, PDF), usuarios y roles, sesiones activas, registros eliminados, estado del sistema, registro de errores (filtros, detalle con traza, resolver, PDF) y visor de logs | `auditorias`, `registros_error`, `users`, `sessions` | Hecho |
 | Portal público | Sebastian | Consulta por placa / cédula-RUC / QR; solicitud de cita | lectura de varias | Hecho |
 | **Inventario** | **Segundo dev** | Productos, categorías, proveedores, stock por sede, kardex | 6 tablas de inventario | Por hacer |
@@ -401,6 +405,11 @@ No hay índice compuesto `(sede_id, estado)` en OT: el listado no filtra por sed
 | `2026_11_29_000001_vacia_catalogo_checklist` | Datos: borra los 8 ítems de checklist precargados (por nombre normalizado; los agregados por usuarios se quedan). Las OT guardan su checklist en JSON por nombre: no cambian |
 | `2026_11_29_000002_reduce_catalogo_servicios` | Datos: deja solo 3 servicios destacados (Cambio de aceite de motor, Lavado exterior, Limpieza interior completa) y **borra** el resto. Conserva el precio si ya existía; si no, 0.00. Pone `ot_items.servicio_id = null` antes de borrar (la FK ya es `nullOnDelete`): las líneas conservan descripción, cantidad y precio |
 | `2026_11_29_000003_eliminar_clientes_y_vehiculos_solo_administrador` | Re-sincroniza permisos: el asesor pierde `clientes.eliminar` y `vehiculos.eliminar` |
+| `2026_11_30_000001_limpia_forma_cobro_de_ot_pendientes` | Datos: forma de cobro `null` en las OT con cobro pendiente |
+| `2026_12_01_000001_deja_solo_avianca_como_empresa_colaboradora` | Datos: borra definitivamente (también las eliminadas) las empresas que no son Avianca y no tienen clientes; las que tienen clientes se conservan y quedan en el log. Sin `down()` |
+| `2026_12_01_000002_tres_cargos_sin_rol_asesor` | Datos: cargo asesor → admin; cargo `superadmin` para quien tiene ese rol; usuarios con rol asesor → administrador; borra el rol asesor y re-sincroniza permisos; crea el usuario (cédula = contraseña) a los empleados activos con cargo de acceso que no lo tenían. Sin `down()` |
+| `2026_12_01_000003_servicios_sin_categoria_estado_destacado_ni_orden` | Borra los servicios inactivos (sus líneas de OT quedan con `servicio_id = null`) y quita `categoria`, `activo`, `destacado`, `orden` y su índice. `down()` repone las columnas |
+| `2026_12_01_000004_add_iconos_to_empresa_table` | `empresa.favicon` y `empresa.apple_touch_icon` (el logo de la barra usa la columna `logo` que ya existía) |
 
 ### 7.6 Datos iniciales que vienen de migraciones (no de seeders)
 
@@ -410,7 +419,7 @@ Las 13 empresas colaboradoras reales (Avianca, Colegio Fernandez Madrid, ALAMBRE
 - Usa el query builder (no el modelo): es una foto del momento. La lista va escrita en la migración, tal cual la dio el taller.
 - `up()`: compara por nombre con TRIM y sin distinguir mayúsculas, **incluidas las eliminadas** (soft delete). Si existe, no la toca (ni porcentaje, ni restaura). Si no, la inserta. Al final invalida la caché de catálogos (el insert por query builder no dispara eventos).
 - `down()`: borra solo las que siguen intactas (0 %, sin RUC/contacto/teléfono, sin clientes, sin eliminar, nunca editadas ni auditadas). Las demás se quedan y lo anota en el log.
-- **Desde el 2026-11-24, `db:seed` deja solo Avianca**: `OrganizacionSeeder` borra las otras 12 si no tienen clientes. `DemoOperacionSeeder` vincula clientes de demo a las reales **buscándolas por nombre** y no les cambia el porcentaje.
+- **Desde el 2026-12-01 la BD migrada deja solo Avianca** (`2026_12_01_000001`, salvo empresas con clientes). **Desde el 2026-11-24, `db:seed` deja solo Avianca**: `OrganizacionSeeder` borra las otras 12 si no tienen clientes. `DemoOperacionSeeder` vincula clientes de demo a las reales **buscándolas por nombre** y no les cambia el porcentaje.
 - **Nombre único normalizado** (desde `2026_11_25_000001`): columna `nombre_normalizado` con UNIQUE. La calcula **solo** `App\Support\NombreNormalizado::de()` (trim → espacios colapsados → sin tildes con `Str::ascii` → mayúsculas: `"  Colegio   Fernández Madrid "` → `COLEGIO FERNANDEZ MADRID`) en el evento `saving` del modelo. `nombre` se guarda como lo escribió el usuario, solo con trim y espacios colapsados (`NombreNormalizado::limpio()`). No es columna generada de MySQL, para que funcione igual en SQLite. No se muestra ni se audita.
 - **La unicidad incluye las eliminadas**: un nombre eliminado no se recrea, se restaura desde *Sistema > Registros eliminados* (la pantalla lo dice). Por eso restaurar nunca choca. La validación de la pantalla hace 1 consulta (`withTrashed`), y una carrera entre dos guardados (SQLSTATE 23000 sobre `nombre_normalizado`) se convierte en el mismo error de validación, sin 500.
 - Consecuencia: la migración de datos `2026_11_24_000001` inserta sin `nombre_normalizado`, así que solo funciona en su orden natural (antes de `2026_11_25_000001`). `migrate:fresh` y `migrate:rollback --step=2` + `migrate` están probados (`NombreNormalizadoMigracionTest`).
@@ -529,10 +538,11 @@ flowchart LR
     D -->|role:superadmin| S[Sistema]
 ```
 
-- Login es una página Volt sobria; 5 intentos por cédula+IP.
-- Sin registro público. Usuarios desde *Empleados* (pantalla unificada; `/panel/sistema/usuarios` redirige 301) o seeders.
+- Login es una página Volt sobria; 5 intentos por cédula+IP. La etiqueta del campo es "Cédula" (solo dígitos, 10); el campo del backend sigue siendo `cedula`.
+- Sin registro público ni "¿Olvidó su contraseña?": la contraseña la restablece un administrador o superadmin desde *Empleados* (vuelve a ser la cédula). `/forgot-password` y `/reset-password/*` redirigen al login.
+- Usuarios desde *Empleados* (pantalla unificada; `/panel/sistema/usuarios` redirige 301) o seeders. Al crear un Administrador o Superadmin, usuario = cédula y contraseña inicial = cédula; *Mi cuenta* avisa mientras siga igual.
 - Logout: `fetch` POST `/logout` (Alpine) + `Livewire.navigate('/')`.
-- Seeders: 2 `superadmin`, 1 `administrador` y 1 `asesor`. En desarrollo usuario = contraseña = cédula. **Cambiar antes de producción.**
+- Seeders: 2 `superadmin` y 2 `administrador` (Diego, el antiguo asesor). Usuario = contraseña = cédula, como al crear un empleado. **Cambiar antes de producción.**
 
 ### 8.7 Auditoría
 
@@ -658,7 +668,7 @@ Medición (`MedicionFormularioOtTest`, `docs/REPORTE_2026-11-22_formulario_ot.md
 
 **Descuento por orden**: `descuento_tipo` (`ninguno | rol | porcentaje`, `App\Enums\TipoDescuento`) y `descuento_porcentaje`. Sin empresa colaboradora el servidor lo fuerza a ninguno; una OT que ya lo tenía lo conserva.
 
-**Servicios**: por categoría; hasta `taller.ordenes.destacados_max` (4) destacados = botones fijos de la OT. La OT ya no tiene buscador de servicios: solo los destacados y el ítem libre. El catálogo de fábrica trae 3 (ver migración `2026_11_29_000002`).
+**Servicios**: ~~por categoría, destacados a mano~~ (reemplazado el 2026-12-01, ver §8.12). La OT no tiene buscador de servicios: muestra todos los servicios como botones y el ítem libre. El catálogo de fábrica trae 3 (ver migración `2026_11_29_000002`).
 
 **Marcas**: `<x-combobox-marca>`; la marca nueva se crea al guardar (`Marca::resolver`, sin duplicar por mayúsculas o tildes). El modelo es texto libre.
 
@@ -666,9 +676,26 @@ Medición (`MedicionFormularioOtTest`, `docs/REPORTE_2026-11-22_formulario_ot.md
 
 **Etiqueta QR**: `<x-boton-etiqueta>` abre `<x-modal-etiqueta>` (en el layout): un iframe con la misma página que se imprime.
 
-**Empleados**: pantalla unificada con el acceso al sistema (`GestorEmpleados`, `EmpleadoPolicy`).
+**Empleados**: pantalla unificada con el acceso al sistema (`GestorEmpleados`, `EmpleadoPolicy`). Desde el 2026-12-01 el acceso sale del cargo (§8.12).
 
 **Filtros de teclado**: `x-filtro="'digitos'"` (`resources/js/app.js → FILTROS`). Ojo en Livewire 4: `wire:model.blur` solo sincroniza en el navegador; para ir al servidor al salir del campo es `wire:model.live.blur`.
+
+### 8.12 Ajustes de administración (2026-12-01)
+
+**Empresas colaboradoras**: tabla Empresa · RUC · Contacto · Clientes · Acciones (Editar · Agregar · Eliminar). "Agregar" abre el modal *Agregar clientes a {Empresa}*: buscador por cédula/RUC, nombre o placa (`Cliente::buscar`, debounce 300 ms, máx. `taller.convenios.buscador_max`, **1 consulta**; el nombre de la otra empresa sale de la caché de catálogos) y la lista de sus clientes (máx. `clientes_modal_max`) con "Quitar" (→ "No aplica"). Exige `empresas.editar`; cada cambio queda auditado por `Auditable` de `Cliente`.
+
+**Empleados**:
+- Cargos `tecnico`, `admin`, `superadmin`; el rol sale del cargo. Formulario: Nombres, Apellidos, Cédula (módulo 10), Teléfono (opcional, `09` + 8 dígitos), Cargo, Sede (texto si hay una sola). Sin especialidad, sin "activo", sin contraseña: el componente solo guarda esos seis campos.
+- `GestorEmpleados::guardar`: con cargo de acceso crea (contraseña = cédula) o actualiza el usuario y sincroniza el rol; al pasar a Técnico **borra** el usuario y sus sesiones. Cambiar la cédula cambia `users.cedula` (único) y no la contraseña.
+- `restablecerContrasena`: contraseña = cédula, `remember_token` nuevo, sesiones cerradas, auditoría `password_restablecida`.
+- `eliminar`: sin historial (no figura como asesor ni técnico de una OT ni en `ot_estados`) borra empleado y usuario; con historial quita el acceso (borra el usuario) y deja `activo = false`, marca **interna**: el empleado sale de la tabla y de los selectores (`scopeVisibles`, `tecnicosActivos`, `asesoresActivos`) y las OT siguen mostrando su nombre. Las citas no guardan empleado.
+- `EmpleadoPolicy`: `update`/`delete`/`restablecerContrasena` niegan a un administrador sobre un superadmin; `asignarCargo` niega el cargo Superadmin a quien no es superadmin (403 si se fuerza). Nadie se cambia su propio cargo ni se elimina.
+
+**Catálogos — servicios**: una sola tabla (Orden · Servicio · Descripción · Precio ref. · Destacado · Acciones); "Orden" es el número de fila según el uso. Formulario: servicio, descripción y precio (≥ 0, 2 decimales). Eliminar es definitivo (la FK `ot_items.servicio_id` es `nullOnDelete`: la línea conserva descripción y precio; al editar esa OT se trata como ítem libre). `App\Services\ServiciosDestacados`: uso = OT distintas con una línea `servicio_fijo` del servicio en los últimos `servicios_destacados_dias` (90); destacados = los `servicios_destacados_cantidad` (3) más usados con uso > 0, empates por nombre. Una consulta agregada en caché (`taller:servicios:usos:v1`), invalidada al guardar o eliminar una OT (`OrdenTrabajoObserver::saved/deleted`) o un servicio. La OT muestra **todos** los servicios como botones, más usados primero, con la etiqueta "Destacado".
+
+**Datos del taller — logo**: sin campo IVA (sigue `empresa.iva_porcentaje`). `App\Services\LogoEmpresa` acepta PNG, JPG, WEBP e ICO (≤ 2 MB; ICO: toma la imagen más grande, PNG o DIB), **no SVG**, re-codifica con GD y guarda en el disco `public` (`storage/app/public/empresa/`): `logo.png` (alto 64, ancho proporcional), `favicon-32.png` y `apple-touch-icon.png` (180, fondo blanco). URLs con `?v={updated_at}`. `<x-marca-empresa>` en la barra del panel, el portal y el login (escucha `marca-empresa-actualizada` para cambiar el logo sin recargar: la barra es persistente); `partials/iconos` en todos los layouts. Requiere `public/storage` (`php artisan storage:link`).
+
+**Mi cuenta** (`App\Livewire\Cuenta\MiCuenta`, layout del panel, sin Flux): `/settings/profile` (Perfil: nombre solo letras, cédula de solo lectura, correo opcional en minúsculas) y `/settings/password` (actual, nueva ≥ 8 y confirmación; cierra las demás sesiones). El aviso "Su contraseña inicial es su cédula…" se calcula con `Hash::check` al cargar. El menú de usuario dice "Mi cuenta".
 
 ---
 
@@ -680,7 +707,9 @@ Medición (`MedicionFormularioOtTest`, `docs/REPORTE_2026-11-22_formulario_ot.md
 | `CalculadorDescuento` | `app/Services/` | Totales de OT con `Dinero` (exacto) según el **tipo y % de la orden** y el interruptor de IVA |
 | `GestorConvenios` | `app/Services/` | Eliminar (soft delete; no si tiene clientes) y restaurar |
 | `BorradoDefinitivo` | `app/Services/` | Eliminar cliente (con sus vehículos y fotos) o vehículo, definitivo; bloqueado si hay OT o citas. Policies `ClientePolicy` / `VehiculoPolicy` (`delete`) |
-| `GestorEmpleados` | `app/Services/` | Empleado + usuario + rol en una transacción; desactivar bloquea y cierra sesiones |
+| `GestorEmpleados` | `app/Services/` | Empleado + usuario + rol (del cargo) en una transacción; restablecer contraseña; eliminar u ocultar con historial (§8.12) |
+| `ServiciosDestacados` | `app/Services/` | Uso de servicios en las OT de los últimos D días (1 consulta en caché) y orden por uso |
+| `LogoEmpresa` | `app/Services/` | Logo, favicon y apple-touch-icon re-codificados con GD en el disco público |
 | `FotosVehiculo` | `app/Services/` | Recodifica con GD a WebP (sin EXIF), miniatura y guardado en disco privado |
 | `ReglasCliente` / `ReglasVehiculo` | `app/Support/` | Normalización y validación únicas (pantallas y registro rápido) |
 | `Permisos` | `app/Support/` | Roles y permisos; `sincronizar()` idempotente |
@@ -733,7 +762,7 @@ Medición: `php vendor/bin/phpunit --group=medicion` (consultas, ms, HTML y payl
 
 `panel.css` usa alias `--c-*` que apuntan a `--color-erp-*`: los hex viven en un solo lugar. Los PDF (dompdf) llevan sus colores en línea porque dompdf no lee variables CSS.
 
-Reglas: sin degradados, sombras grandes, ilustraciones, emojis ni look "startup/IA"; un solo acento; estados con texto, no solo color; tablas densas; sin logo real (placeholder con el nombre de `empresa`); sin Flux en el panel (solo dentro de "Mi perfil").
+Reglas: sin degradados, sombras grandes, ilustraciones, emojis ni look "startup/IA"; un solo acento; estados con texto, no solo color; tablas densas; logo solo si el taller sube el suyo (Datos del taller), si no, el nombre de `empresa`; sin Flux.
 
 ### Movimiento (`resources/css/movimiento.css`)
 
@@ -759,9 +788,9 @@ Reglas: sin degradados, sombras grandes, ilustraciones, emojis ni look "startup/
 | Dónde | Qué va |
 |---|---|
 | `.env` | Credenciales, URL, puertos (`DB_PORT=3307`), entorno, drivers |
-| `config/taller.php` | `iva_por_defecto` (respaldo), `mantenimiento.intervalo_km`, `citas` (apertura, cierre, `duracion_franja_min`, días máx.), `portal` (throttle y límites), `paginacion` (por listado), `codigo_ot` (prefijo, relleno), `ordenes` (`cargos_tecnico`, `cargos_asesor`, `transiciones`, `reabrir_a`, `items_max`, `filtro_servicios_desde`, `checklist.manuales_max/nombre_max/items_max`), `auditoria.max_filas_pdf`, `cache.ttl_seg`, `errores` (activo, conexión, tamaños, días de purga, contador del menú, modal en local, excepciones ignoradas, claves sensibles) |
+| `config/taller.php` | `iva_por_defecto` (respaldo), `mantenimiento.intervalo_km`, `citas` (apertura, cierre, `duracion_franja_min`, días máx.), `portal` (throttle y límites), `paginacion` (por listado), `codigo_ot` (prefijo, relleno), `ordenes` (`cargos_tecnico`, `cargos_asesor`, `transiciones`, `reabrir_a`, `items_max`, `checklist.nombre_max/items_max`), `servicios_destacados_cantidad` / `servicios_destacados_dias`, `logo` (disco, tamaños), `convenios` (buscador del modal Agregar), `auditoria.max_filas_pdf`, `cache.ttl_seg`, `errores` (activo, conexión, tamaños, días de purga, contador del menú, modal en local, excepciones ignoradas, claves sensibles) |
 | `config/livewire.php` | Layout por defecto y barra de progreso |
-| Tabla `empresa` | Nombre, RUC, dirección, teléfono, `iva_porcentaje` vigente |
+| Tabla `empresa` | Nombre, RUC, dirección, teléfono, logo/favicon/apple-touch-icon, `iva_porcentaje` vigente (ya no se edita en pantalla) |
 | Tablas de catálogo | Marcas, modelos, servicios, checklist |
 | Constantes de modelo | Estados de OT/citas, cargos, formas de cobro, combustibles: el código ramifica por ellos (las **transiciones** sí están en config) |
 | Spatie | Roles como datos |
@@ -863,7 +892,7 @@ gitGraph
 | Término | Significado |
 |---|---|
 | OT | Orden de trabajo (orden de servicio) |
-| Asesor | Empleado (cargo asesor/admin) que recibe el vehículo y figura en la OT |
+| Asesor ("quién recibe") | Empleado (cargo Administrador o Superadmin) que recibe el vehículo y figura en la OT (`asesor_id`). Ya no es un cargo ni un rol |
 | Convenio / empresa colaboradora | Empresa con acuerdo de descuento para sus clientes |
 | Sede | Local físico del taller |
 | Kardex | Historial de movimientos de inventario |
