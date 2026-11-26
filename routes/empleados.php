@@ -5,7 +5,7 @@ use App\Livewire\Configuracion\DatosEmpresa;
 use App\Livewire\Empleados\Listado;
 use Illuminate\Support\Facades\Route;
 
-// Administración: empleados (con su acceso al sistema), catálogos y datos del taller. El asesor recibe 403.
+// Administración: empleados (con su acceso al sistema), catálogos y datos del taller. Permisos de administrador.
 Route::middleware(['auth'])->prefix('panel')->group(function () {
     Route::get('empleados', Listado::class)->middleware('permission:empleados.ver')->name('empleados.index');
     Route::get('catalogos', Catalogos::class)->middleware('permission:catalogos.ver')->name('catalogos.index');

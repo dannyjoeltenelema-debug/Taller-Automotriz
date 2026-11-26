@@ -70,27 +70,30 @@ class ClientesVehiculosEliminarTest extends TestCase
 
     public function test_solo_administrador_y_superadmin_tienen_permiso_de_eliminar(): void
     {
-        $asesor = Role::findByName(Permisos::ASESOR)->permissions->pluck('name');
-        $this->assertFalse($asesor->contains('clientes.eliminar') || $asesor->contains('vehiculos.eliminar'));
-        $this->assertTrue($asesor->contains('clientes.editar') && $asesor->contains('vehiculos.crear'));
+        $this->assertSame(Permisos::ROLES, [Permisos::SUPERADMIN, Permisos::ADMINISTRADOR]); // no hay rol sin eliminar
 
         $administrador = Role::findByName(Permisos::ADMINISTRADOR)->permissions->pluck('name');
         $this->assertTrue($administrador->contains('clientes.eliminar') && $administrador->contains('vehiculos.eliminar'));
     }
 
-    public function test_el_asesor_no_ve_el_boton_ni_puede_llamar_la_accion(): void
+    /** Ya no hay rol sin "eliminar" (el asesor desapareció): se prueba con un rol de solo consulta creado aquí. */
+    public function test_sin_permiso_de_eliminar_no_ve_el_boton_ni_puede_llamar_la_accion(): void
     {
         $c = $this->clienteNuevo();
         $v = $this->vehiculoNuevo($this->clienteNuevo('CD67890'));
+        $consulta = Role::create(['name' => 'consulta', 'guard_name' => 'web']);
+        $consulta->givePermissionTo(['clientes.ver', 'vehiculos.ver']);
+        $sinEliminar = User::factory()->create(['cedula' => '1700000001']);
+        $sinEliminar->assignRole($consulta);
 
-        $this->actingAs($this->asesor());
+        $this->actingAs($sinEliminar);
         $this->get('/panel/clientes')->assertOk()->assertDontSee('confirmarEliminar')->assertSee('wire:click="ver(', false);
         $this->get('/panel/vehiculos')->assertOk()->assertDontSee('confirmarEliminar');
 
-        Livewire::actingAs($this->asesor())->test(ClientesListado::class)->call('confirmarEliminar', $c->id)->assertForbidden();
-        Livewire::actingAs($this->asesor())->test(ClientesListado::class)->set('eliminandoId', $c->id)->call('eliminar')->assertForbidden();
-        Livewire::actingAs($this->asesor())->test(VehiculosListado::class)->call('confirmarEliminar', $v->id)->assertForbidden();
-        Livewire::actingAs($this->asesor())->test(VehiculosListado::class)->set('eliminandoId', $v->id)->call('eliminar')->assertForbidden();
+        Livewire::actingAs($sinEliminar)->test(ClientesListado::class)->call('confirmarEliminar', $c->id)->assertForbidden();
+        Livewire::actingAs($sinEliminar)->test(ClientesListado::class)->set('eliminandoId', $c->id)->call('eliminar')->assertForbidden();
+        Livewire::actingAs($sinEliminar)->test(VehiculosListado::class)->call('confirmarEliminar', $v->id)->assertForbidden();
+        Livewire::actingAs($sinEliminar)->test(VehiculosListado::class)->set('eliminandoId', $v->id)->call('eliminar')->assertForbidden();
 
         $this->assertModelExists($c);
         $this->assertModelExists($v);

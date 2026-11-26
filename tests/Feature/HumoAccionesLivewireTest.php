@@ -71,7 +71,7 @@ class HumoAccionesLivewireTest extends TestCase
             return $e->id;
         };
         $tecnicoOtraSede = fn () => Empleado::where('cargo', 'tecnico')->value('id');
-        $asesor = fn () => Empleado::where('cargo', 'asesor')->value('id');
+        $asesor = fn () => Empleado::where('cedula', '1712345675')->value('id'); // administrador sin historial propio de demo
         $servicio = fn () => Servicio::where('activo', true)->value('id');
         $cita = fn () => Cita::value('id');
         $checklist = fn () => ChecklistItem::firstOrCreate(['nombre' => 'Luces'])->id;
@@ -148,9 +148,12 @@ class HumoAccionesLivewireTest extends TestCase
                 ['call', 'confirmar', $cita], ['call', 'cancelar', $X], ['call', 'confirmar', $X], ['call', 'convertir', $X],
             ]],
             'empleados.listado' => [Livewire\Empleados\Listado::class, [], $this->admin, [
-                ['set', 'filtroCargo', 'tecnico'], ['set', 'filtroRol', 'sin_acceso'], ['set', 'filtroRol', 'asesor'], ['set', 'filtroEstado', 'activos'], ['set', 'buscar', '17'],
+                ['set', 'filtroCargo', 'tecnico'], ['set', 'filtroCargo', 'inventado'], ['set', 'filtroCargo', ''], ['set', 'buscar', '17'],
                 ['call', 'nuevo'], ['call', 'guardar'], ['set', 'modal', false], ['call', 'editar', $asesor], ['call', 'guardar'], ['call', 'editar', $X],
-                ['call', 'alternarActivo', $asesor], ['call', 'alternarActivo', $X], ['call', 'alternarActivo', fn () => $this->admin->empleado->id],
+                ['call', 'confirmarRestablecer', $asesor], ['call', 'restablecer'], ['call', 'restablecer'], ['call', 'confirmarRestablecer', $X],
+                ['call', 'confirmarRestablecer', $tecnicoOtraSede], ['call', 'confirmarRestablecer', fn () => $this->admin->empleado->id],
+                ['call', 'confirmarEliminar', $X], ['call', 'confirmarEliminar', fn () => $this->admin->empleado->id], ['call', 'eliminar'],
+                ['call', 'confirmarEliminar', $asesor], ['call', 'eliminar'], ['call', 'eliminar'], ['call', 'editar', $asesor], // oculto: aviso, no 404
             ]],
             'catalogos' => [Livewire\Configuracion\Catalogos::class, [], $this->admin, [
                 ['call', 'editarServicio', $servicio], ['call', 'editarServicio', $X], ['call', 'toggleServicio', $X],

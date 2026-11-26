@@ -59,11 +59,7 @@ class SeedersTest extends TestCase
 
     public function test_roles_finales_con_sus_permisos(): void
     {
-        $this->assertEqualsCanonicalizing(['superadmin', 'administrador', 'asesor'], Role::pluck('name')->all());
-
-        $asesor = Role::findByName('asesor')->permissions->pluck('name');
-        $this->assertTrue($asesor->contains('ordenes.crear') && $asesor->contains('vehiculos.ver'));
-        $this->assertFalse($asesor->contains('empleados.ver') || $asesor->contains('sistema.ver'));
+        $this->assertEqualsCanonicalizing(['superadmin', 'administrador'], Role::pluck('name')->all());
 
         $administrador = Role::findByName('administrador')->permissions->pluck('name');
         $this->assertTrue($administrador->contains('empleados.ver') && $administrador->contains('taller.editar'));
@@ -76,7 +72,7 @@ class SeedersTest extends TestCase
     {
         $this->assertSame(0, User::doesntHave('empleado')->count());
         $this->assertSame(2, User::role('superadmin')->count());
-        $this->assertSame(1, User::role('administrador')->count());
+        $this->assertSame(2, User::role('administrador')->count()); // María y Diego (el antiguo asesor)
         $this->assertSame(0, Empleado::where('cargo', 'tecnico')->whereNotNull('user_id')->count());
         $this->assertSame(0, Empleado::whereNotIn('cargo', array_keys(Empleado::CARGOS))->count());
     }

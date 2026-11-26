@@ -96,8 +96,8 @@ return [
     'ordenes' => [
         // Cargos de empleado que pueden asignarse como técnico de una OT.
         'cargos_tecnico' => ['tecnico'],
-        // Cargos que pueden registrarse como asesor de una OT (selector para usuarios sin empleado vinculado).
-        'cargos_asesor' => ['asesor', 'admin'],
+        // Cargos que pueden registrarse como asesor ("quién recibe") de una OT (selector para usuarios sin empleado).
+        'cargos_asesor' => ['admin', 'superadmin'],
 
         // Transiciones de estado permitidas. 'entregado' y 'cancelado' son finales:
         // solo el superadmin puede reabrirlos (queda auditado).

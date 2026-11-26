@@ -5,98 +5,124 @@ namespace App\Services;
 use App\Models\Auditoria;
 use App\Models\Empleado;
 use App\Models\User;
-use App\Support\Permisos;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /**
- * Empleado + usuario + rol en una sola transacción. El usuario de acceso es la cédula del empleado.
- * Desactivar un empleado bloquea su usuario y cierra sus sesiones; reactivarlo lo desbloquea.
+ * Empleado + usuario + rol en una sola transacción. El cargo decide el acceso (Empleado::ROL_POR_CARGO):
+ * - Administrador / Superadmin: usuario = cédula, contraseña inicial = la misma cédula (con hash), rol del cargo.
+ * - Técnico: sin usuario. Si tenía uno (pasó de un cargo con acceso a técnico), se elimina y se cierran sus sesiones.
+ * Eliminar: sin historial se borra; con historial (OT o cambios de estado) se quita el acceso y queda oculto (activo = false).
  */
 class GestorEmpleados
 {
-    /**
-     * @param  array  $datos  columnas de `empleados`
-     * @param  array{rol: string, email: string|null, password: string|null}|null  $acceso  null = sin acceso al sistema
-     */
-    public function guardar(?Empleado $empleado, array $datos, ?array $acceso): Empleado
+    public const BORRADO = 'borrado';
+
+    public const OCULTO = 'oculto';
+
+    /** @param  array  $datos  columnas de `empleados` (nombres, apellidos, cedula, telefono, cargo, sede_id) */
+    public function guardar(?Empleado $empleado, array $datos): Empleado
     {
-        return DB::transaction(function () use ($empleado, $datos, $acceso) {
-            $empleado = tap($empleado ?? new Empleado)->fill($datos);
+        return DB::transaction(function () use ($empleado, $datos) {
+            $empleado = tap($empleado ?? new Empleado(['activo' => true]))->fill($datos);
+            $rol = Empleado::rolDeCargo($empleado->cargo);
             $user = $empleado->user;
 
-            if ($acceso) {
-                $user = $this->guardarUsuario($user ?? $this->usuarioSuelto($empleado->cedula), $empleado, $acceso);
+            if ($rol) {
+                $user = $this->guardarUsuario($user ?? $this->usuarioSuelto($empleado->cedula), $empleado, $rol);
                 $empleado->user_id = $user->id;
-            } elseif ($user) {
-                // Pasó a un cargo sin acceso (técnico): su cuenta queda bloqueada, sin roles y desvinculada.
-                $this->bloquear($user);
-                $user->syncRoles([]);
+                $empleado->save();
+            } else {
                 $empleado->user_id = null;
-            }
-            $empleado->save();
-
-            if ($acceso) {
-                $empleado->activo ? $this->desbloquear($user) : $this->bloquear($user);
+                $empleado->save();
+                if ($user) {
+                    $this->eliminarUsuario($user);
+                    $empleado->setRelation('user', null);
+                }
             }
 
             return $empleado;
         });
     }
 
-    public function cambiarActivo(Empleado $empleado, bool $activo): void
+    /** La contraseña vuelve a ser la cédula. Cierra sus sesiones e invalida el "Recordarme". */
+    public function restablecerContrasena(Empleado $empleado): void
     {
-        DB::transaction(function () use ($empleado, $activo) {
-            $empleado->update(['activo' => $activo]);
-            if ($empleado->user) {
-                $activo ? $this->desbloquear($empleado->user) : $this->bloquear($empleado->user);
-            }
+        $user = $empleado->user;
+        if (! $user) {
+            return;
+        }
+        DB::transaction(function () use ($user) {
+            $user->forceFill(['password' => $user->cedula, 'remember_token' => Str::random(60)])->saveQuietly(); // cast "hashed"
+            Auditoria::registrar('password_restablecida', $user);
+            $this->cerrarSesiones($user);
         });
     }
 
-    /** ¿Queda otro superadmin que pueda entrar, además de este usuario? */
-    public function hayOtroSuperadminActivo(User $user): bool
+    /** ¿Figura en alguna OT (asesor o técnico) o en el historial de estados? Entonces no se puede borrar. */
+    public function tieneHistorial(Empleado $empleado): bool
     {
-        return User::role(Permisos::SUPERADMIN)->whereNull('bloqueado_at')->whereKeyNot($user->id)->exists();
+        return $empleado->ordenesAsesor()->exists() || $empleado->ordenesTecnico()->exists() || $empleado->cambiosEstado()->exists();
     }
 
-    /** Cuenta que quedó sin empleado (p. ej. un asesor que pasó a técnico y vuelve): se reutiliza. */
+    /** @return self::BORRADO|self::OCULTO */
+    public function eliminar(Empleado $empleado): string
+    {
+        return DB::transaction(function () use ($empleado) {
+            $empleado = Empleado::whereKey($empleado->id)->lockForUpdate()->first() ?? $empleado;
+            $user = $empleado->user;
+            $conHistorial = $this->tieneHistorial($empleado);
+
+            if ($conHistorial) {
+                $empleado->forceFill(['activo' => false, 'user_id' => null])->save();
+            } else {
+                $empleado->delete();
+            }
+            if ($user) {
+                $this->eliminarUsuario($user);
+            }
+
+            return $conHistorial ? self::OCULTO : self::BORRADO;
+        });
+    }
+
+    /** Cuenta que quedó sin empleado (p. ej. un superadmin desvinculado): se reutiliza en vez de duplicar la cédula. */
     public function usuarioSuelto(string $cedula): ?User
     {
         return User::where('cedula', $cedula)->doesntHave('empleado')->first();
     }
 
-    private function guardarUsuario(?User $user, Empleado $empleado, array $acceso): User
+    private function guardarUsuario(?User $user, Empleado $empleado, string $rol): User
     {
-        $campos = ['name' => $empleado->nombre_completo, 'cedula' => $empleado->cedula, 'email' => $acceso['email'] ?: null];
-        if ($acceso['password']) {
-            $campos['password'] = $acceso['password']; // cast "hashed"
+        $campos = ['name' => $empleado->nombre_completo, 'cedula' => $empleado->cedula];
+        if (! $user) {
+            // Contraseña inicial = cédula (cast "hashed"). Al editar, cambiar la cédula NO cambia la contraseña.
+            $user = User::create([...$campos, 'password' => $empleado->cedula]);
+        } else {
+            $user->update($campos);
+            if ($user->bloqueado_at) {
+                $user->forceFill(['bloqueado_at' => null])->saveQuietly();
+                Auditoria::registrar('desbloqueado', $user);
+            }
         }
-        $user = $user ? tap($user)->update($campos) : User::create($campos);
-        if ($user->roles->pluck('name')->all() !== [$acceso['rol']]) {
-            $user->syncRoles([$acceso['rol']]);
+        if ($user->getRoleNames()->all() !== [$rol]) {
+            $user->syncRoles([$rol]);
         }
 
         return $user;
     }
 
-    private function bloquear(User $user): void
+    /** Borra el usuario (sus roles se quitan con él) y sus sesiones. Las FK hacia users son nullOnDelete. */
+    private function eliminarUsuario(User $user): void
     {
-        if (! $user->bloqueado_at) {
-            // remember_token nuevo: invalida el "Recordarme" de sus navegadores.
-            $user->forceFill(['bloqueado_at' => now(), 'remember_token' => Str::random(60)])->saveQuietly();
-            Auditoria::registrar('bloqueado', $user);
-        }
-        if (config('session.driver') === 'database') {
-            DB::table(config('session.table', 'sessions'))->where('user_id', $user->id)->delete();
-        }
+        $this->cerrarSesiones($user);
+        $user->delete();
     }
 
-    private function desbloquear(User $user): void
+    private function cerrarSesiones(User $user): void
     {
-        if ($user->bloqueado_at) {
-            $user->forceFill(['bloqueado_at' => null])->saveQuietly();
-            Auditoria::registrar('desbloqueado', $user);
+        if (config('session.driver') === 'database') {
+            DB::table(config('session.table', 'sessions'))->where('user_id', $user->id)->delete();
         }
     }
 }

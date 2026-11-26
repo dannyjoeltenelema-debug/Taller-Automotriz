@@ -54,7 +54,7 @@ class TallerModulosTest extends TestCase
     {
         $this->actingAs($this->admin())->get(route('configuracion.empresa'))->assertOk();
         $this->actingAs(User::where('cedula', '1729057412')->first())->get(route('configuracion.empresa'))->assertOk();
-        $this->actingAs(User::role('asesor')->first())->get(route('configuracion.empresa'))->assertForbidden();
+        $this->actingAs(User::factory()->create(['cedula' => '1700000001']))->get(route('configuracion.empresa'))->assertForbidden();
     }
 
     public function test_normalizacion_de_placa_y_validacion_de_documentos(): void
@@ -82,7 +82,7 @@ class TallerModulosTest extends TestCase
             ->assertSee('Lucía Andrango');
     }
 
-    public function test_alta_de_tecnico_sin_usuario_y_asesor_con_usuario(): void
+    public function test_alta_de_tecnico_sin_usuario_y_administrador_con_usuario(): void
     {
         $sede = Sede::first();
         Livewire::actingAs($this->admin())->test(Empleados::class)
@@ -95,11 +95,10 @@ class TallerModulosTest extends TestCase
         Livewire::actingAs($this->admin())->test(Empleados::class)
             ->call('nuevo')
             ->set('form.nombres', 'Andrea')->set('form.apellidos', 'Mena')->set('form.cedula', '1713579132')
-            ->set('form.cargo', 'asesor')->set('form.sede_id', $sede->id)
-            ->set('acceso.rol', 'asesor')->set('acceso.password', 'secreto123')->set('acceso.password_confirmation', 'secreto123')
+            ->set('form.cargo', 'admin')->set('form.sede_id', $sede->id)
             ->call('guardar')->assertHasNoErrors();
         $user = User::where('cedula', '1713579132')->first();
-        $this->assertTrue($user->hasRole('asesor'));
+        $this->assertTrue($user->hasRole('administrador'));
         $this->assertSame($user->id, Empleado::where('cedula', '1713579132')->first()->user_id);
     }
 

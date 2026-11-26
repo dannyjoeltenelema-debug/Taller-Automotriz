@@ -1,34 +1,37 @@
 <?php
 
-// Textos de Empleados (datos + acceso al sistema).
+// Textos de Empleados (datos + acceso al sistema, que sale del cargo).
 return [
-    'roles' => ['superadmin' => 'Superadmin', 'administrador' => 'Administrador', 'asesor' => 'Asesor'],
+    'roles' => ['superadmin' => 'Superadmin', 'administrador' => 'Administrador'],
     'sin_acceso' => 'Sin acceso',
     'guardado' => 'Empleado guardado.',
-    'activado' => ':nombre quedó activo.',
-    'desactivado' => ':nombre quedó inactivo. Si tenía acceso, ya no puede iniciar sesión y sus sesiones se cerraron.',
-    'confirmar_desactivar' => '¿Desactivar a :nombre? Si tiene acceso al sistema, no podrá iniciar sesión y se cerrarán sus sesiones.',
+    'restablecida' => 'La contraseña de :nombre volvió a ser su cédula. Sus sesiones abiertas se cerraron.',
+    'confirmar_restablecer' => 'La contraseña de :nombre volverá a ser su cédula y se cerrarán sus sesiones abiertas. ¿Continuar?',
+    'confirmar_eliminar' => [
+        'sin_historial' => 'Se eliminará definitivamente a :nombre y, si tiene acceso, su usuario. No figura en ninguna orden de trabajo.',
+        'con_historial' => ':nombre figura en órdenes de trabajo, así que no se borra: se quitará su acceso al sistema (usuario y sesiones) y dejará de aparecer en esta tabla y en los selectores. Las órdenes antiguas seguirán mostrando su nombre.',
+    ],
+    'eliminado' => [
+        'borrado' => ':nombre se eliminó.',
+        'oculto' => ':nombre ya no tiene acceso y quedó oculto. Las órdenes antiguas conservan su nombre.',
+    ],
+    'acciones' => [
+        'restablecer' => 'Restablecer contraseña',
+    ],
     'acceso' => [
-        'titulo' => 'Acceso al sistema',
-        'usuario' => 'Usuario (cédula)',
-        'rol' => 'Rol',
-        'correo' => 'Correo (opcional, recuperar contraseña)',
-        'contrasena' => 'Contraseña',
-        'contrasena_editar' => 'Nueva contraseña (vacío = no cambia)',
-        'confirmacion' => 'Confirmar contraseña',
-        'tecnico' => 'Los técnicos se registran sin usuario: no inician sesión.',
+        'informativo' => 'Ingresará con su cédula. La contraseña inicial es la misma cédula; puede cambiarla en Perfil y contraseña.',
     ],
     'errores' => [
         'letras' => ':campo solo pueden tener letras y espacios.',
-        'telefono' => 'El teléfono debe tener solo dígitos (7 a 10).',
+        'telefono' => 'El teléfono debe tener 10 dígitos y empezar con 09.',
         'cedula_repetida' => 'Ya existe un empleado o usuario con esa cédula.',
-        'confirmacion' => 'La confirmación no coincide con la contraseña.',
-        'a_si_mismo' => 'No puede desactivarse ni quitarse el rol a sí mismo.',
-        'ultimo_superadmin' => 'Debe quedar al menos un superadmin activo.',
+        'a_si_mismo' => 'No puede cambiarse el cargo a sí mismo.',
+        'eliminarse' => 'No puede eliminarse a sí mismo.',
+        'restablecer_propia' => 'Su propia contraseña se cambia en Mi cuenta.',
+        'sin_usuario' => 'Este empleado no tiene acceso al sistema.',
     ],
     'atributos' => [
         'form.nombres' => 'nombres', 'form.apellidos' => 'apellidos', 'form.cedula' => 'cédula', 'form.telefono' => 'teléfono',
-        'form.cargo' => 'cargo', 'form.sede_id' => 'sede', 'form.especialidad' => 'especialidad',
-        'acceso.rol' => 'rol', 'acceso.email' => 'correo', 'acceso.password' => 'contraseña',
+        'form.cargo' => 'cargo', 'form.sede_id' => 'sede',
     ],
 ];

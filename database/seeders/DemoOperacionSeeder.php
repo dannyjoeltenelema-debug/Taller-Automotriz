@@ -55,7 +55,7 @@ class DemoOperacionSeeder extends Seeder
         }
 
         $sede = Sede::where('es_principal', true)->firstOrFail();
-        $asesor = Empleado::where('cargo', 'asesor')->firstOrFail();
+        $asesor = Empleado::where('cedula', '1712345675')->firstOrFail(); // Diego Salazar (administrador): recibe las OT de demo
         $tecnicos = Empleado::tecnicosActivos()->orderBy('id')->get();
         $servicios = Servicio::get(['id', 'nombre'])->keyBy('nombre');
 

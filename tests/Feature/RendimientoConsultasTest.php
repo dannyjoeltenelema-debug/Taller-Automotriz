@@ -82,7 +82,7 @@ class RendimientoConsultasTest extends TestCase
     private function masDatos(int $n): void
     {
         $sede = Sede::first();
-        $asesor = Empleado::where('cargo', 'asesor')->first();
+        $asesor = Empleado::where('cedula', '1712345675')->first();
         $tecnico = Empleado::tecnicosActivos()->first();
         $marcas = Marca::pluck('id');
 

@@ -7,7 +7,6 @@ use App\Models\Empresa;
 use App\Models\EmpresaColaboradora;
 use App\Models\User;
 use App\Support\Catalogos;
-use App\Support\Permisos;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
 
@@ -32,14 +31,15 @@ class OrganizacionSeeder extends Seeder
             'telefono' => '022456789', 'horario' => 'Lun–Vie 08:00–17:00, Sáb 08:00–13:00', 'es_principal' => true,
         ]);
 
-        // Login por cédula (campo "Usuario"). Todo usuario tiene su empleado.
-        // ⚠ Contraseña = cédula SOLO para desarrollo: en producción cambiarlas por contraseñas fuertes.
+        // Login por cédula. Todo usuario tiene su empleado y el rol sale del cargo (Empleado::ROL_POR_CARGO).
+        // Contraseña inicial = cédula (igual que al crear un empleado desde la pantalla): cada uno la cambia en Mi cuenta.
         foreach ([
-            ['Super', 'Administrador Uno', '1729057412', Permisos::SUPERADMIN, 'admin', null, null],
-            ['Super', 'Administrador Dos', '1721708608', Permisos::SUPERADMIN, 'admin', null, null],
-            ['María Fernanda', 'López Cevallos', '1710000009', Permisos::ADMINISTRADOR, 'admin', '0992223344', 'admin@taller.ec'],
-            ['Diego', 'Salazar Mena', '1712345675', Permisos::ASESOR, 'asesor', '0991112233', null],
-        ] as [$nombres, $apellidos, $cedula, $rol, $cargo, $telefono, $email]) {
+            ['Super', 'Administrador Uno', '1729057412', Empleado::SUPERADMIN, null, null],
+            ['Super', 'Administrador Dos', '1721708608', Empleado::SUPERADMIN, null, null],
+            ['María Fernanda', 'López Cevallos', '1710000009', Empleado::ADMINISTRADOR, '0992223344', 'admin@taller.ec'],
+            ['Diego', 'Salazar Mena', '1712345675', Empleado::ADMINISTRADOR, '0991112233', null],
+        ] as [$nombres, $apellidos, $cedula, $cargo, $telefono, $email]) {
+            $rol = Empleado::rolDeCargo($cargo);
             $user = User::create([
                 'name' => $nombres.' '.$apellidos, 'cedula' => $cedula, 'email' => $email,
                 'password' => Hash::make($cedula), 'email_verified_at' => $email ? now() : null,

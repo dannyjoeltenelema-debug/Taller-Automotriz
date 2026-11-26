@@ -58,7 +58,7 @@ class NuevaOt404Test extends TestCase
             ->call('agregarServicio', $servicio->id)->call('agregarLibre')->set('items.1.descripcion', 'Lavado')
             ->call('quitarItem', 1)
             ->set('tecnico_id', (string) DB::table('empleados')->where('cargo', 'tecnico')->value('id'))
-            ->set('asesor_id', (string) DB::table('empleados')->where('cargo', 'asesor')->value('id'))
+            ->set('asesor_id', (string) DB::table('empleados')->where('cedula', '1712345675')->value('id'))
             ->call('guardar')->assertHasNoErrors()->assertRedirect();
 
         $cliente = Cliente::where('numero_documento', '1710034065')->firstOrFail();
@@ -152,7 +152,8 @@ class NuevaOt404Test extends TestCase
             [Livewire\Configuracion\Catalogos::class, 'eliminarChecklist', [999999]],
             [Livewire\Configuracion\Catalogos::class, 'eliminarServicio', [999999]],
             [Livewire\Convenios\Listado::class, 'confirmarEliminar', [999999]],
-            [Livewire\Empleados\Listado::class, 'alternarActivo', [999999]],
+            [Livewire\Empleados\Listado::class, 'confirmarEliminar', [999999]],
+            [Livewire\Empleados\Listado::class, 'confirmarRestablecer', [999999]],
             [Livewire\Vehiculos\Formulario::class, 'eliminarFoto', [999999]],
             [Livewire\Ordenes\RegistroRapido::class, 'abrir', [999999]],
         ];

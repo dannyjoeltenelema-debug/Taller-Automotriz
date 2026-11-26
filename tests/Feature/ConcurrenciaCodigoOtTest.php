@@ -44,7 +44,7 @@ class ConcurrenciaCodigoOtTest extends TestCase
     public function test_creaciones_en_paralelo_no_duplican_codigos_ni_producen_deadlocks(): void
     {
         $vehiculo = Vehiculo::firstOrFail();
-        $asesor = Empleado::where('cargo', 'asesor')->firstOrFail();
+        $asesor = Empleado::where('cedula', '1712345675')->firstOrFail();
         $antes = OrdenTrabajo::count();
 
         $args = [self::OT_POR_PROCESO, $asesor->sede_id, $vehiculo->id, $vehiculo->cliente_id, $asesor->id];

@@ -10,7 +10,8 @@ use Spatie\Permission\PermissionRegistrar;
  * Roles y permisos del panel (Spatie). Única definición: la usan la migración, el seeder, las rutas y las pruebas.
  *
  * Permiso = "{modulo}.{accion}" (p. ej. vehiculos.ver). El superadmin pasa siempre (Gate::before en AppServiceProvider),
- * pero se le asignan todos para que la tabla sea fiel. El técnico no tiene cuenta.
+ * pero se le asignan todos para que la tabla sea fiel. El técnico no tiene cuenta. Desde 2026-12-01 no hay rol "asesor":
+ * el rol sale del cargo del empleado (Empleado::ROL_POR_CARGO).
  */
 final class Permisos
 {
@@ -18,18 +19,16 @@ final class Permisos
 
     public const ADMINISTRADOR = 'administrador';
 
-    public const ASESOR = 'asesor';
-
-    public const ROLES = [self::SUPERADMIN, self::ADMINISTRADOR, self::ASESOR];
+    public const ROLES = [self::SUPERADMIN, self::ADMINISTRADOR];
 
     public const ACCIONES = ['ver', 'crear', 'editar', 'eliminar'];
 
     /** Módulo → roles (además del superadmin) que lo usan completo. */
     public const MODULOS = [
-        'ordenes' => [self::ADMINISTRADOR, self::ASESOR],
-        'citas' => [self::ADMINISTRADOR, self::ASESOR],
-        'clientes' => [self::ADMINISTRADOR, self::ASESOR],
-        'vehiculos' => [self::ADMINISTRADOR, self::ASESOR],
+        'ordenes' => [self::ADMINISTRADOR],
+        'citas' => [self::ADMINISTRADOR],
+        'clientes' => [self::ADMINISTRADOR],
+        'vehiculos' => [self::ADMINISTRADOR],
         'empleados' => [self::ADMINISTRADOR],
         'empresas' => [self::ADMINISTRADOR],
         'catalogos' => [self::ADMINISTRADOR],
@@ -38,13 +37,12 @@ final class Permisos
     ];
 
     /**
-     * Acciones de un módulo reservadas a algunos de sus roles (además del superadmin): borrar un cliente o un vehículo
-     * es definitivo, así que el asesor ve, crea y edita, pero no elimina.
+     * Acciones de un módulo reservadas a algunos de sus roles (además del superadmin). Hoy ninguna: con dos roles,
+     * el administrador usa completos sus módulos. Formato: 'clientes.eliminar' => [self::ADMINISTRADOR].
+     *
+     * @var array<string, list<string>>
      */
-    public const RESTRINGIDOS = [
-        'clientes.eliminar' => [self::ADMINISTRADOR],
-        'vehiculos.eliminar' => [self::ADMINISTRADOR],
-    ];
+    public const RESTRINGIDOS = [];
 
     /** @return list<string> */
     public static function todos(): array

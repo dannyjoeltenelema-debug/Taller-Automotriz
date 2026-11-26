@@ -47,7 +47,7 @@ class RutasPanelTest extends TestCase
 
     public static function perfiles(): array
     {
-        return ['superadmin' => ['superadmin'], 'administrador' => ['administrador'], 'asesor' => ['asesor'], 'invitado' => [null]];
+        return ['superadmin' => ['superadmin'], 'administrador' => ['administrador'], 'invitado' => [null]];
     }
 
     /** @return list<string> URL de todas las rutas GET del panel, ajustes y portal */
@@ -89,7 +89,7 @@ class RutasPanelTest extends TestCase
 
             $esPublica = $url === '/' || str_starts_with($url, '/q/');
             preg_match('#^/panel/([\w-]+)#', $url, $m);
-            $permitida = $rol !== null && (! isset($m[1]) || in_array($rol, self::ACCESO[$m[1]] ?? Permisos::ROLES, true) || $url === '/panel/sistema/usuarios' && $rol !== 'asesor');
+            $permitida = $rol !== null && (! isset($m[1]) || in_array($rol, self::ACCESO[$m[1]] ?? Permisos::ROLES, true) || $url === '/panel/sistema/usuarios');
 
             $bien = match (true) {
                 $esPublica => $estado === 200,
@@ -123,7 +123,7 @@ class RutasPanelTest extends TestCase
         foreach ($enlaces as $href) {
             $this->assertSame(200, $this->actingAs($user)->get($href)->getStatusCode(), $href);
         }
-        $this->assertSame($rol !== 'asesor', str_contains($aside[0], 'Empleados'));
+        $this->assertTrue(str_contains($aside[0], 'Empleados'));
         $this->assertSame($rol === 'superadmin', str_contains($aside[0], 'Auditoría'));
         $this->assertStringNotContainsString('Usuarios y roles', $aside[0]);
     }
@@ -141,7 +141,7 @@ class RutasPanelTest extends TestCase
 
     public function test_pagina_403_con_boton_volver_al_inicio(): void
     {
-        $this->actingAs(User::role('asesor')->firstOrFail())->get('/panel/empleados')
+        $this->actingAs(User::role('administrador')->firstOrFail())->get('/panel/sistema/auditoria')
             ->assertForbidden()->assertSee('Volver al inicio')->assertSee(route('ordenes.index'));
     }
 }

@@ -25,7 +25,7 @@ use Tests\TestCase;
  * Tabla esperada (derivada del middleware de cada ruta):
  *  - Portal público: 200 para todos.
  *  - Panel: invitado → redirect a /login; sin rol → 403; superadmin → 200 (o 301/302 si la ruta es un redirect);
- *    administrador → 403 en Sistema; asesor → 403 en Administración y Sistema.
+ *    administrador → 403 en Sistema.
  *  - Pantallas solo de invitado (login, recuperar contraseña): invitado 200; con sesión → redirect.
  * Cualquier 500, o un 403/404 fuera de esta tabla, es un fallo.
  */
@@ -45,7 +45,6 @@ class HumoRutasTest extends TestCase
             'invitado' => null,
             'sin_rol' => User::factory()->create(),
             'administrador' => User::where('cedula', '1710000009')->first(),
-            'asesor' => User::where('cedula', '1712345675')->first(),
             'superadmin' => User::where('cedula', '1729057412')->first(),
         ];
         $foto = $this->fotoDePrueba();

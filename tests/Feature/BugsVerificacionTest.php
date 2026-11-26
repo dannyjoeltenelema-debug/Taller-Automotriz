@@ -56,7 +56,7 @@ class BugsVerificacionTest extends TestCase
     {
         $v = Vehiculo::firstOrFail();
         $this->super()->empleado->update(['user_id' => null]); // los seeders lo vinculan: se desvincula
-        $asesor = Empleado::where('cargo', 'asesor')->firstOrFail();
+        $asesor = Empleado::where('cedula', '1712345675')->firstOrFail(); // administrador
 
         $lw = $this->formularioBasico(Livewire::actingAs($this->super())->test(Formulario::class), $v)
             ->assertSee('Asesor')
@@ -87,7 +87,7 @@ class BugsVerificacionTest extends TestCase
             ->set('tecnico_id', $tecnico->id)->call('guardar')->assertHasNoErrors();
         $this->assertSame($tecnico->id, OrdenTrabajo::latest('id')->first()->tecnico_id);
 
-        config(['taller.ordenes.cargos_tecnico' => ['asesor']]);
+        config(['taller.ordenes.cargos_tecnico' => ['admin']]);
         $this->assertFalse(Empleado::tecnicosActivos()->whereKey($tecnico->id)->exists());
     }
 
