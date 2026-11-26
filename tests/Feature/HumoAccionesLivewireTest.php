@@ -162,7 +162,12 @@ class HumoAccionesLivewireTest extends TestCase
                 ['call', 'eliminarChecklist', $checklist], ['call', 'eliminarChecklist', $X], ['set', 'tab', 'otra'],
                 ['call', 'nuevoServicio'], ['call', 'guardarServicio'], ['call', 'eliminarServicio', $servicio], ['call', 'eliminarServicio', $X],
             ]],
-            'datos-empresa' => [Livewire\Configuracion\DatosEmpresa::class, [], $this->super, [['set', 'form.telefono', '022111222'], ['call', 'guardar']]],
+            'datos-empresa' => [Livewire\Configuracion\DatosEmpresa::class, [], $this->super, [['set', 'form.telefono', '022111222'], ['call', 'guardar'], ['call', 'quitarLogo'], ['set', 'form', []], ['call', 'guardar']]],
+            'cuenta.mi-cuenta' => [Livewire\Cuenta\MiCuenta::class, [], $this->admin, [
+                ['set', 'name', 'María López'], ['set', 'email', 'MARIA@TALLER.EC'], ['call', 'guardarPerfil'], ['set', 'name', '<b>'], ['call', 'guardarPerfil'],
+                ['call', 'actualizarContrasena'], ['set', 'current_password', 'mala'], ['set', 'password', 'clave-nueva-1'], ['set', 'password_confirmation', 'clave-nueva-1'], ['call', 'actualizarContrasena'],
+            ]],
+            'cuenta.mi-cuenta (contraseña, sección inventada)' => [Livewire\Cuenta\MiCuenta::class, ['seccion' => 'inventada'], $this->admin, [['call', '$refresh']]],
             'sistema.auditoria' => [Livewire\Sistema\Auditoria::class, [], $this->super, [
                 ['set', 'accion', 'login'], ['set', 'buscar', 'x'], ['call', 'verDetalle', $X], ['call', 'limpiarFiltros'],
             ]],

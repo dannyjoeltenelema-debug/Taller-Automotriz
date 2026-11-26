@@ -294,6 +294,8 @@ html.modal-abierto .topbar { padding-right: calc(12px + var(--ancho-scroll, 0px)
     .contador-menu { margin-left: auto; min-width: 18px; padding: 0 5px; border-radius: 2px; font-size: 11px; line-height: 16px; text-align: center; border: 1px solid var(--color-erp-nivel-error); color: var(--color-erp-nivel-error); background: var(--color-erp-nivel-error-suave); }
 
     /* Pestañas de una sección (enlaces con wire:navigate) */
+    /* Aviso de Mi cuenta (contraseña = cédula): color semántico de aviso, siempre con texto. */
+    .aviso-cuenta { padding: 8px 12px; border: 1px solid var(--color-erp-nivel-aviso); border-radius: 3px; background: var(--color-erp-nivel-aviso-suave); color: var(--color-erp-nivel-aviso); font-size: 13px; }
     .pestanas { display: flex; gap: 2px; border-bottom: 1px solid var(--c-border); margin-bottom: 12px; }
     .pestana { padding: 6px 12px; border: 1px solid transparent; border-bottom: 0; color: var(--c-muted); margin-bottom: -1px; border-radius: 3px 3px 0 0; }
     .pestana[aria-current="page"] { background: var(--c-surface); border-color: var(--c-border); color: var(--c-text); font-weight: 600; }

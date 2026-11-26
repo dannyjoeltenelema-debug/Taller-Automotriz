@@ -223,7 +223,9 @@ class BugsVerificacionTest extends TestCase
         $sinRol = User::factory()->create();
         foreach (['/settings/profile', '/settings/password', '/settings/appearance'] as $url) {
             $this->actingAs($sinRol)->get($url)->assertForbidden();
-            $this->actingAs($this->admin())->get($url)->assertOk();
+            $url === '/settings/appearance'
+                ? $this->actingAs($this->admin())->get($url)->assertRedirect('/settings/profile')
+                : $this->actingAs($this->admin())->get($url)->assertOk();
         }
     }
 

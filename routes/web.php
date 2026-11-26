@@ -1,16 +1,21 @@
 <?php
 
+use App\Livewire\Cuenta\MiCuenta;
 use App\Support\Permisos;
 use Illuminate\Support\Facades\Route;
-use Livewire\Volt\Volt;
 
-// Ajustes de cuenta (starter kit, con Flux). Solo usuarios con un rol del panel.
+// Mi cuenta: solo Perfil y Contraseña, con el layout del panel. Solo usuarios con un rol del panel.
 Route::middleware(['auth', Permisos::middlewareRolDelPanel()])->group(function () {
     Route::redirect('settings', 'settings/profile');
 
-    Volt::route('settings/profile', 'settings.profile')->name('settings.profile');
-    Volt::route('settings/password', 'settings.password')->name('settings.password');
-    Volt::route('settings/appearance', 'settings.appearance')->name('settings.appearance');
+    Route::get('settings/profile', MiCuenta::class)->name('settings.profile');
+    Route::get('settings/password', MiCuenta::class)->defaults('seccion', 'contrasena')->name('settings.password');
+
+    // Secciones del starter kit que se quitaron (apariencia, verificación de correo, confirmar contraseña).
+    Route::redirect('settings/appearance', '/settings/profile');
+    Route::redirect('verify-email', '/settings/profile');
+    Route::redirect('verify-email/{id}/{hash}', '/settings/profile');
+    Route::redirect('confirm-password', '/settings/profile');
 });
 
 // Rutas divididas por módulo
