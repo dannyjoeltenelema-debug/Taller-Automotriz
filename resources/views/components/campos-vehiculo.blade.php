@@ -1,6 +1,6 @@
 {{--
  | Campos de un vehículo. Los usan el formulario de vehículo y el registro rápido de la OT.
- | La validación real está en App\Support\ReglasVehiculo.
+ | La validación real está en App\Support\ReglasVehiculo. El slot agrega campos al final de la misma grilla.
 --}}
 @props(['prefijo' => '', 'marcas' => collect(), 'columnas' => 'sm:grid-cols-2'])
 @php($p = $prefijo === '' ? '' : $prefijo.'.')
@@ -25,4 +25,6 @@
             @foreach (\App\Enums\TipoCombustible::opciones() as $k => $v)<option value="{{ $k }}" wire:key="comb-{{ $k }}">{{ $v }}</option>@endforeach
         </select>
     </x-campo>
+    {{-- Campos extra en la misma grilla (p. ej. las fotos compactas del registro rápido). --}}
+    {{ $slot }}
 </div>

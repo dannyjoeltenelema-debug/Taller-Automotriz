@@ -15,8 +15,8 @@
         }
     }
 @endphp
-<div {{ $attributes->merge(['class' => '']) }}>
-    <label class="lbl" @if($for) for="{{ $for }}" @endif>{{ $label }} @if($req)<span class="req">*</span>@endif</label>
+<div {{ $attributes->merge(['class' => 'campo']) }}>
+    <label class="lbl" @if($for) for="{{ $for }}" @endif title="{{ $label }}">{{ $label }} @if($req)<span class="req">*</span>@endif</label>
     {!! $contenido !!}
     @if ($error)
         @error($error) <div class="err">{{ $message }}</div> @enderror

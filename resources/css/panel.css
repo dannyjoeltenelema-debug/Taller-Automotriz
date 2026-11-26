@@ -180,7 +180,7 @@ html.modal-abierto .topbar { padding-right: calc(12px + var(--ancho-scroll, 0px)
     .modal-fondo { position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center; padding: 1rem; background: rgb(17 24 39 / .45); }
     .modal-caja { display: flex; flex-direction: column; width: 100%; max-height: calc(100dvh - 2rem); background: var(--c-surface); border: 1px solid var(--c-border); border-radius: 4px; overflow: hidden; }
     .modal-caja:focus { outline: none; }
-    .modal-sm { max-width: 460px; } .modal-md { max-width: 620px; } .modal-lg { max-width: 840px; } .modal-xl { max-width: 1140px; }
+    .modal-sm { max-width: 460px; } .modal-md { max-width: 620px; } .modal-lg { max-width: 840px; } .modal-5xl { max-width: 1024px; } .modal-xl { max-width: 1140px; }
     .modal-cab { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 16px; border-bottom: 1px solid var(--c-border); font-weight: 600; background: var(--color-erp-fondo-suave); }
     .modal-x { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 3px; color: var(--c-muted); cursor: pointer; }
     .modal-x:hover { background: var(--c-border-soft); color: var(--c-text); }
@@ -223,6 +223,24 @@ html.modal-abierto .topbar { padding-right: calc(12px + var(--ancho-scroll, 0px)
     .combo-op-nueva { color: var(--c-accent); font-weight: 600; }
     .combo-grupo { padding: 5px 10px 3px; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .03em; color: var(--c-muted); background: var(--color-erp-fondo-suave); }
     .combo-vacio { padding: 8px 10px; color: var(--c-muted); font-size: 12.5px; }
+
+    /*
+     | Formulario de grilla alineada (registro rápido de la OT): todos los controles de 40px (h-10), etiquetas de una
+     | línea y una línea reservada para el error, para que las filas de dos grillas vecinas queden a la misma altura.
+     */
+    .form-alineado .inp { height: 40px; }
+    .form-alineado .lbl { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .form-alineado .campo { min-width: 0; min-height: 78px; }
+    .form-alineado .combo-flecha { top: 15px; }
+    .form-alineado .campos-titulo { line-height: 20px; height: 20px; }
+
+    /* Fotos compactas: botón + miniaturas en una fila de 40px con scroll horizontal; la ayuda en la línea de abajo. */
+    .fotos-compacta { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 6px; border: 1px dashed var(--c-border); border-radius: 3px; background: var(--color-erp-fondo-suave); }
+    .fotos-compacta .btn { flex: none; height: 30px; }
+    .fotos-compacta-tira { display: flex; gap: 6px; flex: 1 1 auto; min-width: 0; overflow-x: auto; overscroll-behavior-x: contain; }
+    .fotos-compacta .foto-mini { flex: none; height: 32px; width: 43px; }
+    .fotos-compacta .foto-quitar { top: 1px; right: 1px; width: 16px; height: 16px; }
+    .fotos-compacta .foto-progreso { height: 3px; }
 
     /* Fotos de vehículos */
     .campos-titulo { display: block; width: 100%; font-weight: 600; margin-bottom: 8px; }

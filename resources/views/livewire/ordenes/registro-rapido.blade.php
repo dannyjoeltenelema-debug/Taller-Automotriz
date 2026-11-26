@@ -1,8 +1,10 @@
 <div>
-    <x-modal model="modal" tamano="xl" submit="guardar" titulo="Registro rápido de cliente y vehículo">
+    <x-modal model="modal" tamano="5xl" submit="guardar" titulo="Registro rápido de cliente y vehículo">
         <x-slot:cabecera>{{ $soloVehiculoDe ? 'Agregar vehículo a '.$titular?->nombres : 'Registro rápido de cliente y vehículo' }}</x-slot:cabecera>
 
-        <div class="grid lg:grid-cols-2 gap-x-6 gap-y-4 items-start">
+        {{-- Escritorio: Cliente | Vehículo, cada uno con 2 columnas iguales y 4 filas de la misma altura (form-alineado),
+             así las filas quedan a la par. Tablet: uno debajo del otro, 2 columnas. Móvil: una columna. --}}
+        <div class="form-alineado grid lg:grid-cols-2 gap-x-6 gap-y-2 items-start">
             <fieldset class="min-w-0">
                 <legend class="campos-titulo">Cliente</legend>
                 @if ($soloVehiculoDe && $titular)
@@ -11,16 +13,17 @@
                         <x-selector-convenio :cliente="$titular" />
                     </div>
                 @else
-                    <x-campos-cliente prefijo="cliente" :convenios="$convenios" :existente="$titular" :verificar="true" />
+                    <x-campos-cliente prefijo="cliente" :convenios="$convenios" :existente="$titular" :verificar="true" :alineado="true" />
                 @endif
             </fieldset>
             <fieldset class="min-w-0">
                 <legend class="campos-titulo">Vehículo</legend>
-                <x-campos-vehiculo prefijo="vehiculo" :marcas="$marcas" />
-            </fieldset>
-            <fieldset class="min-w-0 lg:col-span-2">
-                <legend class="campos-titulo">{{ __('vehiculos.fotos.titulo') }}</legend>
-                <x-fotos-vehiculo />
+                <x-campos-vehiculo prefijo="vehiculo" :marcas="$marcas">
+                    <div class="campo sm:col-span-2">
+                        <span class="lbl" title="{{ __('vehiculos.fotos.titulo') }}">{{ __('vehiculos.fotos.titulo') }}</span>
+                        <x-fotos-vehiculo :compacto="true" />
+                    </div>
+                </x-campos-vehiculo>
             </fieldset>
         </div>
 
