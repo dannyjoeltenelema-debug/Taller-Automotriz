@@ -4,12 +4,12 @@
             <h1 class="page-title">Vehículos</h1>
             <div class="page-sub">Fichas de vehículos y etiquetas QR</div>
         </div>
-        <a href="{{ route('vehiculos.create') }}" wire:navigate class="btn btn-primary">+ Nuevo vehículo</a>
+        <x-boton variante="acento" icono="mas" :href="route('vehiculos.create')">Nuevo vehículo</x-boton>
     </div>
 
     <div class="panel">
         <div class="filtros">
-            <input type="search" class="inp inp-buscar" aria-label="Buscar vehículo" wire:model.live.debounce.300ms="buscar" placeholder="Buscar por placa, cédula/RUC, propietario o modelo">
+            <div class="inp-con-icono inp-buscar"><x-icono-vehiculo :tamano="20" class="inp-icono" /><input type="search" class="inp" aria-label="Buscar vehículo" wire:model.live.debounce.300ms="buscar" placeholder="Buscar por placa, cédula/RUC, propietario o modelo"></div>
             <span class="filtros-total">{{ $vehiculos->total() }} registros</span>
         </div>
         <div class="tbl-wrap tbl-listado relative">

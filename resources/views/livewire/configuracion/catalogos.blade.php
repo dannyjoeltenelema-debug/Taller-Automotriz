@@ -4,7 +4,7 @@
             <h1 class="page-title">Catálogos</h1>
             <div class="page-sub">Servicios del taller y checklist de recepción</div>
         </div>
-        @if ($tab === 'servicios')<button class="btn btn-primary" wire:click="nuevoServicio">+ Nuevo servicio</button>@endif
+        @if ($tab === 'servicios')<x-boton variante="acento" icono="mas" wire:click="nuevoServicio" accion="nuevoServicio">Nuevo servicio</x-boton>@endif
     </div>
 
     <div class="pestanas" role="tablist">

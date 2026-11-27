@@ -1,4 +1,7 @@
-@php use App\Models\Auditoria; @endphp
+@php
+    use App\Models\Auditoria;
+    $c = config('taller.colores'); // dompdf no lee variables CSS
+@endphp
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -6,13 +9,13 @@
     <title>Auditoría</title>
     <style>
         @page { margin: 12mm 10mm; }
-        body { font-family: DejaVu Sans, sans-serif; font-size: 8.5px; color: #1F2937; }
+        body { font-family: DejaVu Sans, sans-serif; font-size: 8.5px; color: {{ $c['grafito'] }}; }
         table { width: 100%; border-collapse: collapse; }
-        .taller { font-size: 13px; font-weight: bold; }
-        .muted { color: #6B7280; }
-        h2 { font-size: 11px; color: #1E40AF; margin: 6px 0; }
-        .items th { background: #F3F4F6; border: 1px solid #D1D5DB; padding: 3px 5px; text-align: left; }
-        .items td { border: 1px solid #D1D5DB; padding: 3px 5px; vertical-align: top; }
+        .taller { font-size: 13px; font-weight: bold; color: {{ $c['azul'] }}; }
+        .muted { color: {{ $c['gris_700'] }}; }
+        h2 { font-size: 11px; color: {{ $c['azul'] }}; margin: 6px 0; }
+        .items th { background: {{ $c['azul_100'] }}; color: {{ $c['azul'] }}; border: 1px solid {{ $c['gris_200'] }}; padding: 3px 5px; text-align: left; }
+        .items td { border: 1px solid {{ $c['gris_200'] }}; padding: 3px 5px; vertical-align: top; }
         .diff td { border: 0; padding: 0 4px 0 0; }
     </style>
 </head>

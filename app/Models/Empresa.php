@@ -7,6 +7,7 @@ use App\Models\Concerns\InvalidaCatalogos;
 use App\Support\Catalogos;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\Storage;
 
 /** El taller (una sola fila). */
 class Empresa extends Model
@@ -50,6 +51,23 @@ class Empresa extends Model
     public function appleTouchIconUrl(): ?string
     {
         return $this->urlPublica($this->apple_touch_icon);
+    }
+
+    /**
+     * Logo como data URI para los PDF (dompdf) y la etiqueta imprimible: no dependen de que el servidor se pida a sí
+     * mismo por HTTP. Null si no hay logo o el archivo no está.
+     */
+    public function logoDataUri(): ?string
+    {
+        if (! $this->logo) {
+            return null;
+        }
+
+        return rescue(function () {
+            $disco = Storage::disk(config('taller.logo.disco'));
+
+            return $disco->exists($this->logo) ? 'data:image/png;base64,'.base64_encode($disco->get($this->logo)) : null;
+        }, null, false);
     }
 
     /** Relativa al host de la petición (asset): funciona aunque APP_URL no coincida con el puerto de Apache. */

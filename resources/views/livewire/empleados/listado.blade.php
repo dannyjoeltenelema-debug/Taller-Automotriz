@@ -8,7 +8,7 @@
             <h1 class="page-title">Empleados</h1>
             <div class="page-sub">Personal del taller. El cargo define el acceso: administradores y superadmins ingresan con su cédula; los técnicos no inician sesión</div>
         </div>
-        @can('create', Empleado::class)<button class="btn btn-primary" wire:click="nuevo">+ Nuevo empleado</button>@endcan
+        @can('create', Empleado::class)<x-boton variante="acento" icono="mas" wire:click="nuevo" accion="nuevo">Nuevo empleado</x-boton>@endcan
     </div>
 
     <div class="panel">

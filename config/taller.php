@@ -44,6 +44,21 @@ return [
         'entrada_max_px' => 4000,  // defensa: lado máximo que se acepta abrir con GD
     ],
 
+    // Colores corporativos para lo que no lee variables CSS (PDF de dompdf, etiqueta imprimible, theme-color del
+    // portal). Deben ser los mismos del @theme de resources/css/app.css: lo verifica tests/Unit/ColoresCorporativosTest.
+    'colores' => [
+        'azul' => '#0B2D5B',
+        'azul_100' => '#E3EAF4',
+        'amarillo' => '#F4B400',
+        'grafito' => '#17191D',
+        'gris_700' => '#4B5259',
+        'gris_200' => '#D9DDE1',
+        'gris_50' => '#F6F7F8',
+        'blanco' => '#FFFFFF',
+        'peligro' => '#B91C1C',
+        'advertencia' => '#B45309',
+    ],
+
     // Fotos de vehículos (disco privado; se recodifican a WebP en el servidor).
     'fotos_max_por_vehiculo' => (int) env('TALLER_FOTOS_MAX', 8),
     'fotos' => [
@@ -74,6 +89,8 @@ return [
         // Solicitudes de cita por IP.
         'citas_max' => (int) env('TALLER_PORTAL_CITAS_MAX', 3),
         'citas_ventana_seg' => (int) env('TALLER_PORTAL_CITAS_VENTANA', 600),
+        // Mantenimientos que la línea de tiempo muestra antes de "Ver más".
+        'historial_visible' => (int) env('TALLER_PORTAL_HISTORIAL_VISIBLE', 5),
     ],
 
     // Tamaño de página de cada listado del panel.

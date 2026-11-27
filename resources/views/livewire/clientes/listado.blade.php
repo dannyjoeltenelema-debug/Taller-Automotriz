@@ -4,12 +4,12 @@
             <h1 class="page-title">Clientes</h1>
             <div class="page-sub">Personas y empresas propietarias de vehículos</div>
         </div>
-        <button class="btn btn-primary" wire:click="nuevo">+ Nuevo cliente</button>
+        <x-boton variante="acento" icono="mas" wire:click="nuevo" accion="nuevo">Nuevo cliente</x-boton>
     </div>
 
     <div class="panel">
         <div class="filtros">
-            <input type="search" class="inp inp-buscar" aria-label="Buscar cliente" wire:model.live.debounce.300ms="buscar" placeholder="Buscar por cédula/RUC, nombre o placa">
+            <div class="inp-con-icono inp-buscar"><x-icono-vehiculo :tamano="20" class="inp-icono" /><input type="search" class="inp" aria-label="Buscar cliente" wire:model.live.debounce.300ms="buscar" placeholder="Buscar por cédula/RUC, nombre o placa"></div>
             <span class="filtros-total">{{ $clientes->total() }} registros</span>
         </div>
         <div class="tbl-wrap tbl-listado relative">

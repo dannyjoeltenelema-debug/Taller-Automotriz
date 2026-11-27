@@ -24,26 +24,31 @@
 </head>
 <body class="ui min-h-screen flex flex-col">
     <header class="topbar flex items-center px-4">
-        <span class="font-semibold text-[15px]">{{ $empresa?->razon_social ?? config('app.name') }}</span>
+        <x-marca-empresa :empresa="$empresa" />
     </header>
-    <main class="flex-1 w-full max-w-xl mx-auto px-4 py-10 pagina-entra">
-        <section class="panel">
-            <div class="panel-head">Error {{ $codigo }}</div>
-            <div class="panel-body space-y-3">
-                <h1 class="page-title">{{ $textos['titulo'] }}</h1>
+    <main class="flex-1 w-full max-w-xl mx-auto px-4 py-10 sm:py-16 pagina-entra">
+        <section class="tarjeta">
+            <div class="tarjeta-cuerpo space-y-4">
+                <div class="flex items-center gap-3">
+                    <span class="inline-flex items-center justify-center w-11 h-11 rounded-full bg-azul-50 text-azul-800 shrink-0"><x-icono :nombre="$codigo >= 500 ? 'errores' : 'alerta'" :tamano="24" /></span>
+                    <div>
+                        <div class="muted text-[12.5px] font-semibold uppercase tracking-wide">Error {{ $codigo }}</div>
+                        <h1 class="page-title">{{ $textos['titulo'] }}</h1>
+                    </div>
+                </div>
                 <p>{{ $textos['texto'] }}</p>
                 @if ($referencia)
-                    <div class="border border-[var(--c-border)] rounded-[3px] p-2 bg-erp-fondo-suave">
+                    <div class="border border-[var(--c-border)] rounded-[6px] p-3 bg-gris-50">
                         <div class="muted text-[12px]">{{ __('errores.referencia') }}</div>
-                        <div class="codigo-err text-[15px]" data-codigo-error>{{ $referencia }}</div>
+                        <div class="codigo-err text-[16px] text-azul-800" data-codigo-error>{{ $referencia }}</div>
                         <div class="muted text-[12px] mt-1">{{ __('errores.referencia_ayuda') }}</div>
                     </div>
                 @endif
-                <div class="flex gap-2">
+                <div class="flex flex-wrap gap-2">
                     @if ($codigo === 419 && ! $conSesion)
-                        <a href="{{ rescue(fn () => route('login'), '/login', false) }}" class="btn btn-primary">{{ __('errores.iniciar_sesion') }}</a>
+                        <a href="{{ rescue(fn () => route('login'), '/login', false) }}" class="btn btn-primario">{{ __('errores.iniciar_sesion') }}</a>
                     @endif
-                    <a href="{{ $volver }}" wire:navigate class="btn">{{ $conSesion ? __('errores.volver_panel') : __('errores.volver_inicio') }}</a>
+                    <a href="{{ $volver }}" wire:navigate class="btn btn-secundario"><x-icono nombre="flecha-izq" :tamano="16" /> {{ $conSesion ? __('errores.volver_panel') : __('errores.volver_inicio') }}</a>
                 </div>
             </div>
         </section>

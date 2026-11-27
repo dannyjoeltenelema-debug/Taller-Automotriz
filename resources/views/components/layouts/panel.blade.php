@@ -1,30 +1,31 @@
 @php
     $empresa = \App\Models\Empresa::actual();
     $user = auth()->user();
-    // [ruta, texto, permiso]: el menú muestra solo lo que el rol puede usar (las rutas exigen lo mismo).
+    // [ruta, texto, permiso, ícono]: el menú muestra solo lo que el rol puede usar (las rutas exigen lo mismo).
     $nav = [
         'Operación' => [
-            ['ordenes.index', 'Órdenes de trabajo', 'ordenes.ver'],
-            ['citas.index', 'Citas / Solicitudes', 'citas.ver'],
-            ['vehiculos.index', 'Vehículos', 'vehiculos.ver'],
-            ['clientes.index', 'Clientes', 'clientes.ver'],
+            ['ordenes.index', 'Órdenes de trabajo', 'ordenes.ver', 'ordenes'],
+            ['citas.index', 'Citas / Solicitudes', 'citas.ver', 'citas'],
+            ['vehiculos.index', 'Vehículos', 'vehiculos.ver', 'vehiculos'],
+            ['clientes.index', 'Clientes', 'clientes.ver', 'clientes'],
         ],
         'Administración' => [
-            ['convenios.index', 'Empresas colaboradoras', 'empresas.ver'],
-            ['empleados.index', 'Empleados', 'empleados.ver'],
-            ['catalogos.index', 'Catálogos', 'catalogos.ver'],
-            ['configuracion.empresa', 'Datos del taller', 'taller.ver'],
+            ['convenios.index', 'Empresas colaboradoras', 'empresas.ver', 'empresas'],
+            ['empleados.index', 'Empleados', 'empleados.ver', 'empleados'],
+            ['catalogos.index', 'Catálogos', 'catalogos.ver', 'catalogos'],
+            ['configuracion.empresa', 'Datos del taller', 'taller.ver', 'taller'],
         ],
     ];
     $nav = array_filter(array_map(fn ($items) => array_filter($items, fn ($i) => $user->can($i[2])), $nav));
     $rol = $user->getRoleNames()->first();
     $sistema = [
-        ['sistema.auditoria', 'Auditoría'],
-        ['sistema.sesiones', 'Sesiones activas'],
-        ['sistema.eliminados', 'Registros eliminados'],
-        ['sistema.estado', 'Estado del sistema'],
-        ['sistema.errores', 'Registro de errores'],
+        ['sistema.auditoria', 'Auditoría', 'auditoria'],
+        ['sistema.sesiones', 'Sesiones activas', 'sesiones'],
+        ['sistema.eliminados', 'Registros eliminados', 'eliminados'],
+        ['sistema.estado', 'Estado del sistema', 'estado'],
+        ['sistema.errores', 'Registro de errores', 'errores'],
     ];
+    $iniciales = collect(preg_split('/\s+/', trim($user->name)))->filter()->take(2)->map(fn ($p) => mb_strtoupper(mb_substr($p, 0, 1)))->join('');
 @endphp
 <!DOCTYPE html>
 <html lang="es">
@@ -41,65 +42,75 @@
     {{--
      | Marco persistente (cabecera + menú): con wire:navigate no se vuelve a renderizar ni pierde su estado.
      | El ítem activo lo marca el componente Alpine "indicadorNav" (resources/js/app.js) al cargar y tras cada navegación.
+     | Bajo 1024 px el menú se oculta y entra deslizándose (transform) sobre un fondo oscuro.
     --}}
     @persist('marco-panel')
-    <div x-data="{ menu: false }" x-on:livewire:navigated.window="menu = false">
-        <header class="topbar no-print fixed inset-x-0 top-0 z-20 flex items-center justify-between gap-3 px-3">
-            <div class="flex items-center gap-3 min-w-0">
-                <button class="btn btn-sm md:hidden" @click="menu = !menu" aria-label="Menú">☰</button>
+    <div x-data="{ menu: false }" x-on:livewire:navigated.window="menu = false" x-on:keydown.escape.window="menu = false">
+        <header class="topbar no-print fixed inset-x-0 top-0 z-20 flex items-center justify-between gap-3 px-3 sm:px-4">
+            <div class="flex items-center gap-2 min-w-0">
+                <button type="button" class="btn btn-icono lg:hidden" x-on:click="menu = ! menu" :aria-expanded="menu" aria-controls="menu-panel" aria-label="Menú" title="Menú">
+                    <x-icono nombre="menu" :tamano="20" />
+                </button>
                 <a href="{{ route('ordenes.index') }}" wire:navigate class="min-w-0">
                     <x-marca-empresa :empresa="$empresa" />
                 </a>
-                <span class="muted hidden lg:inline whitespace-nowrap">| Sistema de gestión de taller</span>
             </div>
-            <div class="flex items-center gap-3 shrink-0" x-data="{ open: false }" @click.outside="open = false" x-on:livewire:navigated.window="open = false">
-                <a href="{{ route('home') }}" wire:navigate class="link hidden sm:inline text-[12.5px] whitespace-nowrap">Portal público</a>
+            <div class="flex items-center gap-3 shrink-0" x-data="{ open: false }" x-on:click.outside="open = false" x-on:livewire:navigated.window="open = false">
+                <a href="{{ route('home') }}" wire:navigate class="topbar-enlace hidden sm:inline-flex items-center gap-1"><x-icono nombre="externo" :tamano="15" /> Portal público</a>
                 <div class="relative">
-                    <button class="btn btn-sm" @click="open = !open" :aria-expanded="open">
-                        <span class="max-w-[120px] sm:max-w-none truncate">{{ $user->name }}</span>
-                        <span class="muted hidden sm:inline">({{ $rol ? (__('empleados.roles')[$rol] ?? $rol) : 'sin rol' }})</span> ▾
+                    <button type="button" class="menu-usuario" x-on:click="open = ! open" :aria-expanded="open" aria-haspopup="menu">
+                        <span class="avatar" aria-hidden="true">{{ $iniciales ?: '·' }}</span>
+                        <span class="hidden sm:flex flex-col items-start leading-tight min-w-0">
+                            <span class="max-w-[160px] truncate font-medium">{{ $user->name }}</span>
+                            <span class="muted text-[11.5px]">{{ $rol ? (__('empleados.roles')[$rol] ?? $rol) : 'sin rol' }}</span>
+                        </span>
+                        <x-icono nombre="flecha-abajo" :tamano="14" class="muted" />
                     </button>
-                    <div x-show="open" x-cloak
+                    <div x-show="open" x-cloak role="menu"
                          x-transition:enter="anim-enter" x-transition:enter-start="anim-from-up"
                          x-transition:leave="anim-leave" x-transition:leave-end="anim-from-up"
-                         class="panel absolute right-0 mt-1 w-48 z-30">
-                        <a href="{{ route('settings.profile') }}" wire:navigate class="nav-link">Mi cuenta</a>
-                        <button type="button" class="nav-link w-full text-left" x-data="cerrarSesion(@js(route('logout')), @js(route('home')))" @click="salir" :disabled="cerrando">
-                            <span x-text="cerrando ? 'Cerrando…' : 'Cerrar sesión'">Cerrar sesión</span>
+                         class="menu-flotante">
+                        <a href="{{ route('settings.profile') }}" wire:navigate class="menu-flotante-item" role="menuitem"><x-icono nombre="usuario" :tamano="16" /> Mi cuenta</a>
+                        <a href="{{ route('home') }}" wire:navigate class="menu-flotante-item sm:hidden" role="menuitem"><x-icono nombre="externo" :tamano="16" /> Portal público</a>
+                        <button type="button" class="menu-flotante-item" role="menuitem" x-data="cerrarSesion(@js(route('logout')), @js(route('home')))" x-on:click="salir" :disabled="cerrando">
+                            <x-icono nombre="salir" :tamano="16" /> <span x-text="cerrando ? 'Cerrando…' : 'Cerrar sesión'">Cerrar sesión</span>
                         </button>
                     </div>
                 </div>
             </div>
         </header>
 
-        <aside class="sidebar no-print w-56 fixed left-0 top-12 bottom-0 overflow-y-auto overscroll-contain z-10 md:block" :class="menu ? 'block' : 'hidden'">
-            <nav class="py-2 relative con-indicador" x-data="indicadorNav" x-init="$nextTick(() => mover())" x-on:livewire:navigated.window="$nextTick(() => mover())">
-                {{-- Indicador del ítem activo: se desliza con transform (la altura no se anima). --}}
+        <div class="sidebar-fondo no-print lg:hidden" x-show="menu" x-cloak x-on:click="menu = false"
+             x-transition:enter="anim-modal" x-transition:enter-start="anim-oculto" x-transition:leave="anim-modal" x-transition:leave-end="anim-oculto"></div>
+
+        <aside id="menu-panel" class="sidebar sidebar-scroll no-print w-60 fixed left-0 top-14 bottom-0 overflow-y-auto overscroll-contain z-10" :class="menu && 'abierto'">
+            <nav class="py-2 relative con-indicador" aria-label="Menú principal" x-data="indicadorNav" x-init="$nextTick(() => mover())" x-on:livewire:navigated.window="$nextTick(() => mover())">
+                {{-- Indicador del ítem activo (barra amarilla): se desliza con transform (la altura no se anima). --}}
                 <span class="nav-indicador" aria-hidden="true" :style="estilo"></span>
 
                 @foreach ($nav as $grupo => $items)
                     <div class="nav-title">{{ $grupo }}</div>
-                    @foreach ($items as [$ruta, $texto, $permiso])
-                        <a href="{{ route($ruta) }}" wire:navigate class="nav-link">{{ $texto }}</a>
+                    @foreach ($items as [$ruta, $texto, $permiso, $icono])
+                        <a href="{{ route($ruta) }}" wire:navigate class="nav-link"><x-icono :nombre="$icono" /><span class="min-w-0 truncate">{{ $texto }}</span></a>
                     @endforeach
                 @endforeach
 
                 <div class="nav-title">Bodega</div>
                 {{-- Módulo Inventario: lo construye el otro programador (routes/inventario.php). --}}
-                <span class="nav-link disabled" title="Módulo en construcción">Inventario <span class="tag-soon">Próximamente</span></span>
+                <span class="nav-link disabled" title="Módulo en construcción"><x-icono nombre="inventario" /> Inventario <span class="tag-soon ml-auto">Próximamente</span></span>
 
                 @role('superadmin')
                     <div class="nav-title">Sistema</div>
-                    @foreach ($sistema as [$ruta, $texto])
+                    @foreach ($sistema as [$ruta, $texto, $icono])
                         @if ($ruta === 'sistema.errores')
                             {{-- También queda activo en la pestaña "Archivos de log". El número lo pone Alpine (el menú es persistente). --}}
-                            <a href="{{ route($ruta) }}" wire:navigate class="nav-link flex items-center" data-activo-tambien="{{ route('sistema.logs', absolute: false) }}"
+                            <a href="{{ route($ruta) }}" wire:navigate class="nav-link" data-activo-tambien="{{ route('sistema.logs', absolute: false) }}"
                                x-data="{ n: 0 }" x-init="n = Number(document.getElementById('contador-errores')?.dataset.n ?? 0)"
                                x-on:livewire:navigated.window="n = Number(document.getElementById('contador-errores')?.dataset.n ?? n)">
-                                {{ $texto }} <span class="contador-menu" x-show="n > 0" x-cloak x-text="n" :title="n + ' errores sin resolver en las últimas {{ config('taller.errores.contador_horas') }} h'"></span>
+                                <x-icono :nombre="$icono" /><span class="min-w-0 truncate">{{ $texto }}</span> <span class="contador-menu" x-show="n > 0" x-cloak x-text="n" :title="n + ' errores sin resolver en las últimas {{ config('taller.errores.contador_horas') }} h'"></span>
                             </a>
                         @else
-                            <a href="{{ route($ruta) }}" wire:navigate class="nav-link">{{ $texto }}</a>
+                            <a href="{{ route($ruta) }}" wire:navigate class="nav-link"><x-icono :nombre="$icono" /><span class="min-w-0 truncate">{{ $texto }}</span></a>
                         @endif
                     @endforeach
                 @endrole
@@ -113,9 +124,9 @@
         <span id="contador-errores" data-n="{{ \App\Support\RegistroErrores::contadorMenu() }}" hidden></span>
     @endrole
 
-    <main class="md:ml-56 pt-12 min-w-0 min-h-dvh">
+    <main class="lg:ml-60 pt-14 min-w-0 min-h-dvh">
         {{-- Contenido: se reemplaza al navegar y entra con un fundido corto. --}}
-        <div class="mx-auto max-w-[1280px] px-3 sm:px-4 py-4 pagina-entra">
+        <div class="mx-auto max-w-[1320px] px-3 sm:px-6 py-5 sm:py-6 pagina-entra">
             {{ $slot }}
         </div>
     </main>

@@ -4,7 +4,7 @@
             <h1 class="page-title">Empresas colaboradoras</h1>
             <div class="page-sub">Empresas con las que el taller tiene convenio.</div>
         </div>
-        <button class="btn btn-primary" wire:click="nuevo">+ Nueva empresa</button>
+        <x-boton variante="acento" icono="mas" wire:click="nuevo" accion="nuevo">Nueva empresa</x-boton>
     </div>
 
     <div class="panel">

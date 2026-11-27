@@ -3,6 +3,8 @@
     use App\Models\OtItem;
     use App\Support\Dinero;
     $pct = fn ($v) => rtrim(rtrim(number_format((float) $v, 2, '.', ''), '0'), '.');
+    $c = config('taller.colores'); // dompdf no lee variables CSS: los colores corporativos vienen de config
+    $logo = $empresa?->logoDataUri();
 @endphp
 <!DOCTYPE html>
 <html lang="es">
@@ -11,29 +13,33 @@
     <title>{{ $orden->codigo }}</title>
     <style>
         @page { margin: 14mm 12mm; }
-        body { font-family: DejaVu Sans, sans-serif; font-size: 9.5px; color: #1F2937; }
+        body { font-family: DejaVu Sans, sans-serif; font-size: 9.5px; color: {{ $c['grafito'] }}; }
         table { width: 100%; border-collapse: collapse; }
-        .enc td { vertical-align: top; }
-        .taller { font-size: 14px; font-weight: bold; }
-        .muted { color: #6B7280; }
-        .codigo { border: 1px solid #1E40AF; color: #1E40AF; padding: 6px 10px; text-align: center; }
+        .enc td { vertical-align: middle; }
+        .franja td { height: 4px; padding: 0; background: {{ $c['azul'] }}; }
+        .franja .a { background: {{ $c['amarillo'] }}; }
+        .taller { font-size: 14px; font-weight: bold; color: {{ $c['azul'] }}; }
+        .muted { color: {{ $c['gris_700'] }}; }
+        .codigo { border: 1px solid {{ $c['azul'] }}; color: {{ $c['azul'] }}; padding: 6px 10px; text-align: center; }
         .codigo b { font-size: 14px; display: block; }
-        h3 { font-size: 10px; background: #F3F4F6; border: 1px solid #D1D5DB; padding: 3px 6px; margin: 10px 0 0; text-transform: uppercase; }
-        .box td { border: 1px solid #D1D5DB; padding: 3px 6px; }
-        .box .k { background: #FAFAFB; width: 18%; font-weight: bold; }
-        .items th { background: #F3F4F6; border: 1px solid #D1D5DB; padding: 3px 6px; text-align: left; }
-        .items td { border: 1px solid #D1D5DB; padding: 3px 6px; }
+        h3 { font-size: 10px; background: {{ $c['azul'] }}; color: {{ $c['blanco'] }}; padding: 4px 6px; margin: 10px 0 0; text-transform: uppercase; }
+        .box td { border: 1px solid {{ $c['gris_200'] }}; padding: 3px 6px; }
+        .box .k { background: {{ $c['gris_50'] }}; width: 18%; font-weight: bold; }
+        .items th { background: {{ $c['azul_100'] }}; color: {{ $c['azul'] }}; border: 1px solid {{ $c['gris_200'] }}; padding: 3px 6px; text-align: left; }
+        .items td { border: 1px solid {{ $c['gris_200'] }}; padding: 3px 6px; }
         .r { text-align: right; }
         .tot td { padding: 2px 6px; }
-        .tot .g td { border-top: 1px solid #1F2937; font-weight: bold; font-size: 11px; }
+        .tot .g td { border-top: 2px solid {{ $c['azul'] }}; color: {{ $c['azul'] }}; font-weight: bold; font-size: 11px; }
         .firmas td { width: 50%; padding-top: 34px; text-align: center; }
-        .firmas span { border-top: 1px solid #1F2937; padding: 2px 30px; }
+        .firmas span { border-top: 1px solid {{ $c['grafito'] }}; padding: 2px 30px; }
     </style>
 </head>
 <body>
-<table class="enc">
+<table class="franja"><tr><td style="width:85%"></td><td class="a"></td></tr></table>
+<table class="enc" style="margin-top:6px">
     <tr>
         <td style="width:62%">
+            @if ($logo)<img src="{{ $logo }}" height="32" alt="" style="margin-bottom:3px"><br>@endif
             <div class="taller">{{ $empresa?->razon_social }}</div>
             <div class="muted">RUC {{ $empresa?->ruc }} · {{ $orden->sede->nombre }}<br>{{ $orden->sede->direccion }} · Tel. {{ $orden->sede->telefono ?? $empresa?->telefono }}</div>
         </td>

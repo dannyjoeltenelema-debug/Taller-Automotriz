@@ -3,12 +3,12 @@
     <div class="pagina-cab">
         <div>
             <div class="page-sub"><a href="{{ route('vehiculos.index') }}" wire:navigate class="link">Vehículos</a> /</div>
-            <h1 class="page-title"><span class="placa">{{ $v->placa_formateada }}</span> · {{ $v->marca_modelo }} {{ $v->anio }}</h1>
+            <h1 class="page-title placa-con-icono"><x-icono-vehiculo :tamano="28" :lazy="false" /><span><span class="placa">{{ $v->placa_formateada }}</span> · {{ $v->marca_modelo }} {{ $v->anio }}</span></h1>
         </div>
         <div class="flex flex-wrap gap-2">
             <a href="{{ route('vehiculos.edit', $v) }}" wire:navigate class="btn">Editar ficha</a>
             <x-boton-etiqueta :vehiculo="$v" />
-            <a href="{{ route('ordenes.create', ['vehiculo' => $v->id]) }}" wire:navigate class="btn btn-primary">+ Nueva OT</a>
+            <x-boton variante="acento" icono="mas" :href="route('ordenes.create', ['vehiculo' => $v->id])">Nueva OT</x-boton>
         </div>
     </div>
 
@@ -16,7 +16,7 @@
         <section class="panel">
             <div class="panel-head">Datos del vehículo</div>
             <table class="tbl">
-                <tr><td class="muted w-44">Placa</td><td class="placa">{{ $v->placa_formateada }}</td></tr>
+                <tr><td class="muted w-44">Placa</td><td><span class="placa-con-icono"><x-icono-vehiculo :tamano="20" /><span class="placa">{{ $v->placa_formateada }}</span></span></td></tr>
                 <tr><td class="muted">Marca / Modelo</td><td>{{ $v->marca_modelo }}</td></tr>
                 <tr><td class="muted">Año</td><td>{{ $v->anio }}</td></tr>
                 <tr><td class="muted">Color</td><td>{{ $v->color }}</td></tr>

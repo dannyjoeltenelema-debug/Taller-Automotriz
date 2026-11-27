@@ -51,7 +51,7 @@
                 <div class="relative" x-data @click.outside="$wire.buscarCliente !== '' && $wire.set('buscarCliente', '')">
                     <label class="lbl" for="ot-buscar-cliente">Buscar cliente registrado <span class="req">*</span></label>
                     <div class="flex flex-wrap sm:flex-nowrap gap-2">
-                        <input type="search" id="ot-buscar-cliente" class="inp" wire:model.live.debounce.300ms="buscarCliente" placeholder="Cédula/RUC, nombre o placa" autofocus autocomplete="off">
+                        <div class="inp-con-icono flex-1 min-w-0"><x-icono-vehiculo :tamano="20" class="inp-icono" /><input type="search" id="ot-buscar-cliente" class="inp" wire:model.live.debounce.300ms="buscarCliente" placeholder="Cédula/RUC, nombre o placa" autofocus autocomplete="off"></div>
                         <button type="button" class="btn" @click="$dispatch('abrir-registro-rapido', { texto: $wire.buscarCliente })">+ Nuevo Cliente / Auto</button>
                     </div>
                     @if (mb_strlen(trim($buscarCliente)) >= 2)
@@ -73,7 +73,7 @@
                 </div>
             @else
                 <div class="space-y-3">
-                    <div class="flex flex-wrap justify-between gap-2 border border-[var(--c-border)] rounded-[3px] p-2 bg-erp-fondo-suave">
+                    <div class="flex flex-wrap justify-between gap-2 border border-[var(--c-border)] rounded-[6px] p-2 bg-gris-50">
                         <div class="min-w-0">
                             <div class="font-semibold">{{ $cli->nombres }}</div>
                             <div class="muted text-[12.5px]">

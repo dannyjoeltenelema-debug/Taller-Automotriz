@@ -4,20 +4,21 @@
             <h1 class="page-title">Órdenes de trabajo</h1>
             <div class="page-sub">Recepción, seguimiento y entrega de vehículos</div>
         </div>
-        <a href="{{ route('ordenes.create') }}" wire:navigate class="btn btn-primary">+ Nueva Orden de Trabajo</a>
+        <x-boton variante="acento" icono="mas" :href="route('ordenes.create')">Nueva Orden de Trabajo</x-boton>
     </div>
 
-    <div class="grid grid-cols-2 md:grid-cols-4 gap-2 mb-3">
-        <div class="kpi"><div class="kpi-label">OT activas</div><div class="kpi-value">{{ $kpi['activas'] }}</div></div>
-        <div class="kpi"><div class="kpi-label">En proceso</div><div class="kpi-value">{{ $kpi['en_proceso'] }}</div></div>
-        <div class="kpi"><div class="kpi-label">Listas para entrega</div><div class="kpi-value">{{ $kpi['listo_entrega'] }}</div></div>
-        <a href="{{ route('citas.index') }}" wire:navigate class="kpi block hover:bg-[var(--c-row-hover)]"><div class="kpi-label">Citas pendientes</div><div class="kpi-value">{{ $kpi['citas'] }}</div></a>
+    {{-- Tarjetas de resumen: número en azul con conteo ascendente (x-contador, 400 ms) y escalonado al cargar. --}}
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4 escalonado">
+        <div class="kpi"><div class="kpi-label">OT activas</div><div class="kpi-value" x-data x-contador="{{ $kpi['activas'] }}">{{ $kpi['activas'] }}</div></div>
+        <div class="kpi"><div class="kpi-label">En proceso</div><div class="kpi-value" x-data x-contador="{{ $kpi['en_proceso'] }}">{{ $kpi['en_proceso'] }}</div></div>
+        <div class="kpi"><div class="kpi-label">Listas para entrega</div><div class="kpi-value" x-data x-contador="{{ $kpi['listo_entrega'] }}">{{ $kpi['listo_entrega'] }}</div></div>
+        <a href="{{ route('citas.index') }}" wire:navigate class="kpi block"><div class="kpi-label">Citas pendientes</div><div class="kpi-value" x-data x-contador="{{ $kpi['citas'] }}">{{ $kpi['citas'] }}</div></a>
     </div>
 
     <div class="panel">
         <div class="filtros">
-                <input type="search" wire:model.live.debounce.300ms="buscar" class="inp inp-buscar" aria-label="Buscar orden"
-                       placeholder="Buscar por placa, cédula/RUC, nombre o código OT">
+                <div class="inp-con-icono inp-buscar"><x-icono-vehiculo :tamano="20" class="inp-icono" /><input type="search" wire:model.live.debounce.300ms="buscar" class="inp" aria-label="Buscar orden"
+                       placeholder="Buscar por placa, cédula/RUC, nombre o código OT"></div>
                 <select wire:model.live="estado" class="inp" aria-label="Estado">
                     <option value="activas">Activas (no entregadas)</option>
                     @foreach (\App\Models\OrdenTrabajo::ESTADOS as $k => $v)
@@ -61,7 +62,7 @@
                             @php $opciones = $o->estadosElegibles(auth()->user()); @endphp
                             @if (count($opciones) > 1)
                                 {{-- Solo el estado actual y las transiciones permitidas (config/taller.php). --}}
-                                <select class="inp h-[26px] py-0 text-[12px] w-[150px] badge st-{{ $o->estado }}"
+                                <select class="inp w-[160px] badge st-{{ $o->estado }}"
                                         wire:key="est-{{ $o->id }}-{{ $o->estado }}-{{ $version }}"
                                         wire:change="cambiarEstado({{ $o->id }}, $event.target.value)" aria-label="Estado de {{ $o->codigo }}">
                                     @foreach ($opciones as $k)
@@ -73,7 +74,7 @@
                             @endif
                         </td>
                         <td>
-                            <x-estado :estado="$o->estado_cobro" :labels="['pendiente' => 'Pendiente', 'pagado' => 'Pagado']" />
+                            <x-estado :estado="$o->estado_cobro" tipo="cobro" />
                             @if ($o->forma_cobro)<div class="muted text-[11.5px]">{{ \App\Models\OrdenTrabajo::etiquetaFormaCobro($o->forma_cobro) }}</div>@endif
                         </td>
                         <td class="acciones">

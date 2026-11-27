@@ -112,14 +112,11 @@ new #[Layout('components.layouts.auth')] class extends Component {
 
         <div class="flex items-center gap-2">
             <label class="flex items-center gap-2 cursor-pointer">
-                <input type="checkbox" wire:model="remember"> Recordarme
+                <input type="checkbox" class="chk-casilla" wire:model="remember"> Recordarme
             </label>
         </div>
 
-        <button type="submit" class="btn btn-primary mt-1" wire:loading.attr="disabled" wire:target="login">
-            <span wire:loading.remove wire:target="login">Entrar</span>
-            <span wire:loading wire:target="login">Verificando…</span>
-        </button>
+        <x-boton-guardar accion="login" texto="Entrar" cargando="Verificando…" class="btn-lg mt-1" />
     </form>
 
     <div class="text-center">

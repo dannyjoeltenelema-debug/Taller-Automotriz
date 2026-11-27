@@ -55,7 +55,8 @@ class MiCuentaTest extends TestCase
     public function test_el_menu_de_usuario_lleva_a_mi_cuenta(): void
     {
         $this->actingAs($this->admin())->get('/panel/ordenes')->assertOk()
-            ->assertSee('<a href="'.route('settings.profile').'" wire:navigate class="nav-link">Mi cuenta</a>', false)
+            ->assertSee('<a href="'.route('settings.profile').'" wire:navigate class="menu-flotante-item" role="menuitem">', false)
+            ->assertSee('Mi cuenta')
             ->assertDontSee('settings/appearance');
     }
 
