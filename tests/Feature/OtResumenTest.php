@@ -197,7 +197,7 @@ class OtResumenTest extends TestCase
             }
             $resumen = substr($html, strpos($html, 'id="ot-seccion-resumen"'));
             $this->assertStringContainsString('wire:model="tecnico_id"', $resumen, 'El técnico va en Resumen.');
-            $this->assertStringContainsString('wire:model="estado_cobro"', $resumen);
+            $this->assertStringContainsString('data-segmentado="estado_cobro"', $resumen, 'El estado de cobro es un segmentado.');
             $this->assertStringContainsString('wire:model="forma_cobro"', $resumen);
             $this->assertStringContainsString(e(__('ordenes.presupuesto.agregar_libre')), $html);
             $this->assertStringContainsString(e(__('ordenes.presupuesto.libre_incompleto')), $html);
