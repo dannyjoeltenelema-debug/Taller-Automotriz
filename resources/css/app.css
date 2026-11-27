@@ -1,89 +1,71 @@
 @import 'tailwindcss';
-@import '../../vendor/livewire/flux/dist/flux.css';
 @import './panel.css';
 @import './movimiento.css';
 
 @source "../views";
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
-@source '../../vendor/livewire/flux-pro/stubs/**/*.blade.php';
-@source '../../vendor/livewire/flux/stubs/**/*.blade.php';
 
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
-    --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
+    /* Pila de sistema: no se cargan fuentes externas. */
+    --font-sans: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
 
-    --color-zinc-50: #fafafa;
-    --color-zinc-100: #f5f5f5;
-    --color-zinc-200: #e5e5e5;
-    --color-zinc-300: #d4d4d4;
-    --color-zinc-400: #a3a3a3;
-    --color-zinc-500: #737373;
-    --color-zinc-600: #525252;
-    --color-zinc-700: #404040;
-    --color-zinc-800: #262626;
-    --color-zinc-900: #171717;
-    --color-zinc-950: #0a0a0a;
+    /*
+     | Colores corporativos: ÚNICA fuente de los hex del sistema (vistas y panel.css usan estos tokens).
+     | Generan utilidades (bg-azul-800, text-gris-700, border-gris-200…) y variables CSS (--color-azul-800…).
+     | Contrastes verificados (WCAG AA) en docs/PROGRESO-REDISENO.md.
+     */
+    --color-azul-900: #071E3D;
+    --color-azul-800: #0B2D5B;   /* azul corporativo */
+    --color-azul-700: #123E7A;   /* hover */
+    --color-azul-600: #1A4F96;
+    --color-azul-100: #E3EAF4;
+    --color-azul-50: #F1F5FA;
 
-    /* Paleta ERP: única fuente de los hex. Genera utilidades (bg-erp-fondo, text-erp-acento, border-erp-borde…)
-       y panel.css las usa vía var(--color-erp-*). */
-    --color-erp-fondo: #F4F5F7;
-    --color-erp-fondo-suave: #FAFAFB;
-    --color-erp-superficie: #FFFFFF;
-    --color-erp-borde: #D1D5DB;
-    --color-erp-borde-suave: #E5E7EB;
-    --color-erp-texto: #1F2937;
-    --color-erp-tenue: #6B7280;
-    --color-erp-acento: #1E40AF;
-    --color-erp-acento-hover: #1E3A8A;
-    --color-erp-acento-suave: #EEF2FB;
-    --color-erp-peligro: #B91C1C;
-    --color-erp-fila-hover: #F9FAFB;
-    /* Niveles del registro de errores: rojo y ámbar apagados, solo como color semántico (texto + borde + fondo tenue). */
-    --color-erp-nivel-error: #991B1B;
-    --color-erp-nivel-error-suave: #FEF2F2;
-    --color-erp-nivel-aviso: #92400E;
-    --color-erp-nivel-aviso-suave: #FFFBEB;
+    --color-amarillo-600: #D99F00; /* hover */
+    --color-amarillo-500: #F4B400; /* amarillo dinámico: siempre con texto grafito encima */
+    --color-amarillo-100: #FDF1CC;
+    --color-amarillo-50: #FFF9E6;
 
-    /* Acento de Flux (pantallas de Mi perfil): el mismo azul del panel, no el neutral-800 del starter. */
-    --color-accent: var(--color-erp-acento);
-    --color-accent-content: var(--color-erp-acento);
-    --color-accent-foreground: var(--color-white);
-}
+    --color-gris-700: #4B5259;   /* texto secundario (sí cumple contraste) */
+    --color-gris-500: #6B7280;
+    --color-gris-400: #9FA6AD;   /* gris metálico: bordes, íconos, deshabilitados; nunca texto de lectura */
+    --color-gris-200: #D9DDE1;   /* bordes */
+    --color-gris-100: #EEF0F2;
+    --color-gris-50: #F6F7F8;    /* fondo de página */
 
-@layer theme {
-    .dark {
-        --color-accent: var(--color-white);
-        --color-accent-content: var(--color-white);
-        --color-accent-foreground: var(--color-neutral-800);
-    }
+    --color-grafito: #17191D;    /* texto principal */
+    --color-blanco: #FFFFFF;
+
+    /* Estados: separados del amarillo de marca. Info = azul 600 sobre azul 100. */
+    --color-exito: #15803D;
+    --color-exito-suave: #DCFCE7;
+    --color-peligro: #B91C1C;
+    --color-peligro-suave: #FEE2E2;
+    --color-advertencia: #B45309;
+    --color-advertencia-suave: #FEF3C7;
+    --color-info: var(--color-azul-600);
+    --color-info-suave: var(--color-azul-100);
+
+    /* Nombres cortos pedidos por el sistema de diseño. */
+    --color-azul: var(--color-azul-800);
+    --color-amarillo: var(--color-amarillo-500);
+    --color-gris: var(--color-gris-400);
+
+    /* Radios y sombras cortas del sistema. */
+    --radius-tarjeta: 8px;
+    --radius-control: 6px;
+    --shadow-corta: 0 1px 2px rgb(23 25 29 / .06), 0 1px 3px rgb(23 25 29 / .05);
+    --shadow-elevada: 0 6px 16px -4px rgb(7 30 61 / .16), 0 2px 4px rgb(7 30 61 / .06);
 }
 
 @layer base {
-
     *,
     ::after,
     ::before,
     ::backdrop,
     ::file-selector-button {
-        border-color: var(--color-gray-200, currentColor);
+        border-color: var(--color-gris-200, currentColor);
     }
 }
-
-[data-flux-field] {
-    @apply grid gap-2;
-}
-
-[data-flux-label] {
-    @apply  !mb-0 !leading-tight;
-}
-
-input:focus[data-flux-control],
-textarea:focus[data-flux-control],
-select:focus[data-flux-control] {
-    @apply outline-hidden ring-2 ring-accent ring-offset-2 ring-offset-accent-foreground;
-}
-
-/* \[:where(&)\]:size-4 {
-    @apply size-4;
-} */

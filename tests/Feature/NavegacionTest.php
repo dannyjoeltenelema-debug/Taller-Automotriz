@@ -51,7 +51,7 @@ class NavegacionTest extends TestCase
 
     public function test_portal_enlaza_al_acceso_con_wire_navigate(): void
     {
-        $this->get('/')->assertOk()->assertSee('wire:navigate class="btn btn-sm">Acceso Personal', false);
+        $this->get('/')->assertOk()->assertSee('wire:navigate class="btn btn-sm btn-en-azul">Acceso personal', false);
     }
 
     public function test_logout_desde_el_panel_responde_sin_redirigir_y_cierra_sesion(): void
@@ -60,8 +60,8 @@ class NavegacionTest extends TestCase
         $this->assertGuest();
     }
 
-    public function test_barra_de_progreso_con_el_acento(): void
+    public function test_barra_de_progreso_en_amarillo_corporativo(): void
     {
-        $this->assertSame('#1E40AF', config('livewire.navigate.progress_bar_color'));
+        $this->assertSame(config('taller.colores.amarillo'), config('livewire.navigate.progress_bar_color'));
     }
 }

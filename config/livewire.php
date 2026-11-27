@@ -18,9 +18,10 @@ return [
         'cleanup' => true,
     ],
 
-    // Barra de progreso de wire:navigate con el acento de la paleta ERP.
+    // Barra de progreso de wire:navigate en amarillo corporativo (mismo valor que --color-amarillo-500 del @theme:
+    // Livewire la pinta con estilo en línea y no lee variables CSS).
     'navigate' => [
         'show_progress_bar' => true,
-        'progress_bar_color' => '#1E40AF',
+        'progress_bar_color' => '#F4B400',
     ],
 ];

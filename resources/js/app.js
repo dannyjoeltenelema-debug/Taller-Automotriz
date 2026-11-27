@@ -99,6 +99,52 @@ function faltaLineaLibre(it) {
 
 window.TallerOt = { Dinero, totalesOt, faltantesOt, faltaLineaLibre }
 
+// Duración de los toasts (ms). Los de "Deshacer" duran BORRADO_MS.
+const TOAST_MS = { normal: 4000, error: 8000 }
+const BORRADO_MS = 5000
+const sinMovimiento = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
+function toast(detalle) {
+    window.dispatchEvent(new CustomEvent('toast', { detail: detalle }))
+}
+
+/*
+ | Borrado diferido con "Deshacer": la vista quita el elemento al instante y muestra un toast con "Deshacer" durante
+ | BORRADO_MS. Si nadie deshace, se ejecuta el borrado en el servidor; si deshacen, se restaura y el servidor no se
+ | entera. Al navegar a otra página (wire:navigate) los borrados pendientes se ejecutan antes de salir.
+ |   Taller.borrarDiferido('srv-3', { mensaje, textoDeshacer, ejecutar: () => $wire.x(3), deshacer: () => … })
+ */
+const BorradoDiferido = {
+    pendientes: new Map(),
+    programar(clave, { mensaje, textoDeshacer, ejecutar, deshacer }) {
+        this.ejecutar(clave) // si ya había uno con la misma clave, se confirma antes
+        const temporizador = setTimeout(() => this.ejecutar(clave), BORRADO_MS)
+        this.pendientes.set(clave, { ejecutar, deshacer, temporizador })
+        toast({ mensaje, tipo: 'info', clave, duracion: BORRADO_MS, accion: { texto: textoDeshacer, alPulsar: () => this.deshacer(clave) } })
+    },
+    ejecutar(clave) {
+        const p = this.pendientes.get(clave)
+        if (! p) return
+        clearTimeout(p.temporizador)
+        this.pendientes.delete(clave)
+        p.ejecutar()
+    },
+    deshacer(clave) {
+        const p = this.pendientes.get(clave)
+        if (! p) return
+        clearTimeout(p.temporizador)
+        this.pendientes.delete(clave)
+        window.dispatchEvent(new CustomEvent('toast-cerrar', { detail: { clave } }))
+        p.deshacer()
+    },
+    vaciar() {
+        Array.from(this.pendientes.keys()).forEach((clave) => this.ejecutar(clave))
+    },
+}
+document.addEventListener('livewire:navigating', () => BorradoDiferido.vaciar())
+
+window.Taller = { toast, borrarDiferido: (clave, opciones) => BorradoDiferido.programar(clave, opciones) }
+
 /*
  | Modales abiertos (pila) y bloqueo del scroll de fondo: mientras haya uno, <html> queda con overflow oculto y
  | --ancho-scroll compensa la barra que desaparece para que la página no salte (ver .modal-abierto en panel.css).
@@ -241,6 +287,30 @@ const Vinetas = {
 
 document.addEventListener('alpine:init', () => {
     const Alpine = window.Alpine
+
+    // Contador ascendente de las tarjetas de resumen: <div x-contador="12">12</div>. 400 ms desde 0 (o desde el valor
+    // anterior si cambia); con prefers-reduced-motion, el número aparece sin animar. El HTML ya trae el valor final.
+    Alpine.directive('contador', (el, { expression }, { evaluateLater, effect, cleanup }) => {
+        const leer = evaluateLater(expression)
+        let actual = 0
+        let cuadro = null
+        effect(() => leer((valor) => {
+            const destino = Number(valor) || 0
+            cancelAnimationFrame(cuadro)
+            if (sinMovimiento() || destino === actual) { el.textContent = destino; actual = destino; return }
+            const desde = actual
+            const inicio = performance.now()
+            const paso = (ahora) => {
+                const t = Math.min(1, (ahora - inicio) / 400)
+                const suave = 1 - Math.pow(1 - t, 3) // ease-out
+                el.textContent = Math.round(desde + (destino - desde) * suave)
+                if (t < 1) cuadro = requestAnimationFrame(paso)
+            }
+            actual = destino
+            cuadro = requestAnimationFrame(paso)
+        }))
+        cleanup(() => cancelAnimationFrame(cuadro))
+    })
 
     // <textarea x-vinetas x-model="obs"> → lista con viñetas "- " (ver Vinetas arriba).
     Alpine.directive('vinetas', (el, _d, { cleanup }) => {
@@ -786,24 +856,54 @@ document.addEventListener('alpine:init', () => {
         },
     }))
 
-    // Toasts arriba a la derecha que se van solos.
+    // Toasts abajo a la derecha que se van solos. detail: { mensaje, tipo, enlace, accion: { texto, alPulsar }, duracion, clave }.
     Alpine.data('toasts', (iniciales = []) => ({
         lista: [],
         n: 0,
         init() {
-            iniciales.forEach(([tipo, mensaje]) => this.agregar(mensaje, tipo))
+            iniciales.forEach(([tipo, mensaje]) => this.agregar({ mensaje, tipo }))
         },
-        agregar(mensaje, tipo = 'ok', enlace = null) {
+        agregar({ mensaje, tipo = 'ok', enlace = null, accion = null, duracion = null, clave = null }) {
+            if (! mensaje) return
             const id = ++this.n
-            this.lista.push({ id, mensaje, tipo, enlace, visible: true })
+            this.lista.push({ id, clave, mensaje, tipo, enlace, accion, visible: true })
             // Los errores duran más: pueden traer un código ERR-XXXXXX que el usuario quiere anotar.
-            setTimeout(() => this.cerrar(id), tipo === 'error' ? 10000 : 3500)
+            setTimeout(() => this.cerrar(id), duracion ?? (tipo === 'error' ? TOAST_MS.error : TOAST_MS.normal))
+        },
+        pulsar(t) {
+            try { t.accion?.alPulsar?.() } finally { this.cerrar(t.id) }
+        },
+        cerrarClave(clave) {
+            this.lista.filter((x) => clave && x.clave === clave).forEach((x) => this.cerrar(x.id))
         },
         cerrar(id) {
             const t = this.lista.find((x) => x.id === id)
-            if (! t) return
+            if (! t || ! t.visible) return
             t.visible = false
             setTimeout(() => { this.lista = this.lista.filter((x) => x.id !== id) }, 200)
+        },
+    }))
+
+    // Segmentado (<x-segmentado>): radio con indicador deslizante. Diferido por defecto ($wire.prop = v); live → $wire.set.
+    Alpine.data('segmentado', ({ modelo = null, valor = null, opciones = [], live = false }) => ({
+        local: valor,
+        get actual() {
+            return modelo ? String(this.$wire[modelo] ?? '') : this.local
+        },
+        get estilo() {
+            const i = Math.max(0, opciones.indexOf(this.actual))
+            return `width: calc((100% - 6px) / ${opciones.length || 1}); transform: translateX(${i * 100}%)`
+        },
+        elegir(v) {
+            if (v === this.actual) return
+            this.local = v
+            if (modelo) live ? this.$wire.set(modelo, v) : (this.$wire[modelo] = v)
+            this.$dispatch('segmentado-cambio', { modelo, valor: v })
+        },
+        mover(paso) {
+            const i = (opciones.indexOf(this.actual) + paso + opciones.length) % opciones.length
+            this.elegir(opciones[i])
+            this.$nextTick(() => this.$root.querySelector(`[data-valor="${CSS.escape(opciones[i])}"]`)?.focus())
         },
     }))
 
