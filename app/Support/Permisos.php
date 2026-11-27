@@ -31,6 +31,7 @@ final class Permisos
         'vehiculos' => [self::ADMINISTRADOR],
         'empleados' => [self::ADMINISTRADOR],
         'empresas' => [self::ADMINISTRADOR],
+        'sedes' => [self::ADMINISTRADOR],
         'catalogos' => [self::ADMINISTRADOR],
         'taller' => [self::ADMINISTRADOR],
         'sistema' => [],

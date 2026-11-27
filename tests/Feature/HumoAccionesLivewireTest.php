@@ -119,6 +119,13 @@ class HumoAccionesLivewireTest extends TestCase
                 ['call', 'eliminarItemChecklist', 'Tapacubos'], ['call', 'eliminarServicioCatalogo', $X], ['call', 'eliminarServicioCatalogo', $servicio],
                 ['call', 'eliminarServicioCatalogo', $servicio],
             ]],
+            'sedes.listado' => [Livewire\Sedes\Listado::class, [], $this->admin, [
+                ['call', 'nueva'], ['call', 'guardar'], ['set', 'form', ['nombre' => ['x']]], ['call', 'guardar'],   // vacío y payload manipulado: error, no 500
+                ['set', 'form.nombre', 'Cumbayá'], ['set', 'form.direccion', 'Av. Interoceánica'], ['call', 'guardar'],
+                ['call', 'editar', $X], ['call', 'marcarPrincipal', $X], ['call', 'confirmarEliminar', $X],
+                ['set', 'eliminandoId', $X], ['call', 'eliminar'], ['call', 'eliminar'],
+                ['call', 'editar', fn () => \App\Models\Sede::value('id')], ['set', 'form.es_principal', false], ['call', 'guardar'],
+            ]],
             'vehiculos.listado' => [Livewire\Vehiculos\Listado::class, [], $this->admin, [
                 ['set', 'buscar', 'PBA'], ['set', 'buscar', ''],
                 ['call', 'confirmarEliminar', $vehiculo], ['call', 'confirmarEliminar', $X], ['call', 'eliminar'],  // con historial / inexistente

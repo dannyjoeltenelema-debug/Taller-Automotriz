@@ -12,6 +12,7 @@
         'Administración' => [
             ['convenios.index', 'Empresas colaboradoras', 'empresas.ver', 'empresas'],
             ['empleados.index', 'Empleados', 'empleados.ver', 'empleados'],
+            ['sedes.index', 'Sedes', 'sedes.ver', 'sedes'],
             ['catalogos.index', 'Catálogos', 'catalogos.ver', 'catalogos'],
             ['configuracion.empresa', 'Datos del taller', 'taller.ver', 'taller'],
         ],
