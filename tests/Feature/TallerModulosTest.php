@@ -140,7 +140,7 @@ class TallerModulosTest extends TestCase
 
     public function test_portal_publico_consulta_por_placa_y_cedula(): void
     {
-        $this->get('/')->assertOk()->assertSee('Acceso Personal')->assertSee('También puede escanear el código QR');
+        $this->get('/')->assertOk()->assertSee('Acceso personal')->assertSee('También puede escanear el código QR');
 
         $v = Vehiculo::porPlaca('PBA4521');
         Livewire::test(Inicio::class)->set('tipo', 'placa')->set('valor', 'pba 4521')->call('consultar')

@@ -130,6 +130,9 @@ class VistaVehiculo extends Component
             'descripcion' => $descripcion,
             'historial' => $historial,
             'enCurso' => $ordenes->firstWhere(fn ($o) => in_array($o->estado, OrdenTrabajo::ESTADOS_ACTIVOS, true)),
+            // Pasos del stepper: los estados activos y, al final, entregado (cancelado no es un paso).
+            'pasos' => [...OrdenTrabajo::ESTADOS_ACTIVOS, 'entregado'],
+            'historialVisible' => (int) config('taller.portal.historial_visible'),
             'proximoKm' => $v->proximoKilometrajeDesde($ordenes->first()),
             'whatsapp' => $empresa?->telefono ? 'https://wa.me/'.$empresa->telefonoWhatsapp().'?text='.rawurlencode($mensaje) : null,
             'servicios' => Catalogos::servicios()->pluck('nombre'),

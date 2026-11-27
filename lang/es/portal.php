@@ -1,0 +1,42 @@
+<?php
+
+// Portal público del cliente (consulta por placa, cédula/RUC o QR).
+return [
+    'acceso' => 'Acceso personal',
+    'hero_titulo' => 'Consulte el estado de su vehículo',
+    'hero_texto' => 'Vea su orden en curso, el próximo mantenimiento y el historial de servicios.',
+    'buscar_por' => 'Buscar por',
+    'tipos' => ['placa' => 'Placa', 'cedula' => 'Cédula / RUC'],
+    'etiqueta_placa' => 'Número de placa',
+    'etiqueta_documento' => 'Número de cédula o RUC',
+    'placeholder_placa' => 'ABC-1234',
+    'placeholder_documento' => 'Ej. 1712345678',
+    'consultar' => 'Consultar',
+    'qr' => 'También puede escanear el código QR de su vehículo.',
+    'seleccione' => 'Seleccione su vehículo',
+    'seleccione_ayuda' => 'Encontramos varios vehículos a su nombre.',
+    'no_placa' => 'No encontramos un vehículo con esa placa. Revise el número o consulte en el taller.',
+    'no_documento' => 'No encontramos vehículos asociados a ese documento. Revise el número o consulte en el taller.',
+    'demasiadas' => 'Demasiadas consultas. Intente nuevamente en :segundos segundos.',
+    'documento_formato' => 'Ingrese una cédula (10 dígitos) o RUC (13 dígitos).',
+
+    'nueva_consulta' => 'Nueva consulta',
+    'whatsapp' => 'Escribir por WhatsApp',
+    'agendar' => 'Agendar cita',
+    'datos' => [
+        'anio' => 'Año', 'color' => 'Color', 'combustible' => 'Combustible',
+        'vin' => 'VIN / Chasis', 'propietario' => 'Propietario',
+    ],
+    'estado_actual' => 'Estado actual',
+    'en_taller' => 'Su vehículo está en el taller · orden :codigo',
+    'sin_orden' => 'Su vehículo no tiene una orden en curso.',
+    'proximo' => 'Próximo mantenimiento',
+    'proximo_ayuda' => 'Kilometraje recomendado para el próximo servicio.',
+    'ultimo_km' => 'Último kilometraje registrado: :km km',
+    'sin_proximo' => 'Aún no hay un kilometraje recomendado.',
+    'historial' => 'Historial de mantenimientos',
+    'sin_historial' => 'Aún no hay mantenimientos registrados.',
+    'ver_mas' => 'Ver más (:n)',
+    'ver_menos' => 'Ver menos',
+    'km' => ':km km',
+];
