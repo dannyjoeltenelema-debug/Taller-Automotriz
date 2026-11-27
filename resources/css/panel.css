@@ -96,7 +96,7 @@ html.modal-abierto .topbar { padding-right: calc(12px + var(--ancho-scroll, 0px)
     .tbl .fila-vacia td { height: 120px; text-align: center; color: var(--c-muted); }
     .tbl .fila-vacia:hover { background: none; }
     .vacio { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px; }
-    .vacio .icono { color: var(--color-gris-400); }
+    .vacio .icono { color: var(--color-gris-500); }
     .tbl-wrap { position: relative; overflow-x: auto; } /* relative: lo absoluto de dentro (sr-only, skeleton) no desborda la página */
     /* Listados: la tabla hace scroll dentro de su caja y la cabecera queda fija. */
     .tbl-listado { overflow: auto; max-height: max(340px, calc(100dvh - 260px)); overscroll-behavior-x: contain; }
@@ -125,7 +125,7 @@ html.modal-abierto .topbar { padding-right: calc(12px + var(--ancho-scroll, 0px)
     /* Campo con ícono a la izquierda (placa, documento, búsqueda). */
     .inp-con-icono { position: relative; display: block; }
     .inp-con-icono > .inp { width: 100%; max-width: none; padding-left: 40px; }
-    .inp-con-icono > .inp-icono { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); pointer-events: none; color: var(--color-gris-500); opacity: .8; }
+    .inp-con-icono > .inp-icono { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); pointer-events: none; color: var(--color-gris-500); }
     .inp-placa { text-transform: uppercase; letter-spacing: .12em; font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace; font-weight: 600; }
     .err { color: var(--c-danger); font-size: 12.5px; margin-top: 4px; }
     /* Campo que falta (ítem libre incompleto, error del servidor). */
@@ -402,7 +402,7 @@ html.modal-abierto .topbar { padding-right: calc(12px + var(--ancho-scroll, 0px)
     .opcion-vehiculo:hover { border-color: var(--color-azul-600); background: var(--color-azul-50); }
     .km-proximo { font-size: 30px; line-height: 1.1; font-weight: 700; color: var(--color-azul-800); font-variant-numeric: tabular-nums; }
     .estado-vacio { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 24px 16px; text-align: center; color: var(--c-muted); }
-    .estado-vacio .icono { color: var(--color-gris-400); }
+    .estado-vacio .icono { color: var(--color-gris-500); }
     .barra-cta-movil { position: sticky; bottom: 0; z-index: 20; padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); background: var(--c-surface); border-top: 1px solid var(--c-border); box-shadow: var(--shadow-elevada); }
 
     /* Stepper horizontal (vertical en móvil): Recibido → En proceso → Listo para entrega → Entregado. */
