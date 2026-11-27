@@ -68,7 +68,7 @@ Comandos destructivos (`migrate:fresh`, `migrate:reset`, `db:wipe`, borrar tabla
 
 1. **Cero recargas de página.** Todo el panel y el portal en Livewire. Enlaces internos con `wire:navigate` (salvo PDF/etiquetas con `target="_blank"`). El layout del panel persiste cabecera + menú con `@persist('marco-panel')`. Nada de formularios HTML clásicos con POST y redirect completo (el logout es un `fetch` + `Livewire.navigate`).
 2. **Nada quemado.** Valores de negocio en `config/taller.php`, tabla `empresa` (p. ej. `iva_porcentaje`) o catálogos en BD. Textos en `lang/es/*`. Roles como datos (Spatie). Si dudas, va a configuración.
-3. **Paleta ERP sobria.** Fondo `#F4F5F7`; superficies blancas con borde 1px `#D1D5DB`; texto `#1F2937`; **único acento `#1E40AF`**. Sin degradados, sombras grandes, emojis, ilustraciones ni look "IA/startup". Sin logo real: placeholder neutro con el nombre de `empresa`. **No uses Flux en el panel**; Tailwind plano.
+3. **Colores corporativos** (tokens en el `@theme` de `resources/css/app.css`, ver `docs/ARQUITECTURA.md` §11): **azul `#0B2D5B`** (estructura, primario, títulos), **amarillo `#F4B400`** solo como acento (CTA con `<x-boton variante="acento">`, ítem activo, foco) y **siempre con texto grafito `#17191D`**, gris metálico `#9FA6AD` para bordes/íconos (nunca texto), fondo gris 50 `#F6F7F8`, superficies blancas. Hex solo en el `@theme` (y en `config('taller.colores')` para dompdf). Texto en WCAG AA. Sin emojis, ilustraciones ni degradados (salvo el brillo del botón acento y el shimmer del skeleton). Sin logo inventado: el del taller si lo sube, si no su nombre. **No uses Flux**; Tailwind plano y los componentes `<x-boton>`, `<x-tarjeta>`, `<x-segmentado>`, `<x-estado>`, `<x-icono>`, `<x-modal>`.
 4. **No tocar Inventario** salvo que la tarea sea explícitamente de Inventario: `app/Livewire/Inventario/`, `app/Models/Inventario/`, `resources/views/livewire/inventario/`, `routes/inventario.php` son del segundo desarrollador. El único punto de integración es `// TODO INVENTARIO` en `app/Livewire/Ordenes/Formulario.php`; no lo implementes por tu cuenta.
 5. **No tocar Facturación** (UI ni SRI): está diferida.
 6. **MySQL 3307, Apache 8080.** Siempre.
@@ -102,8 +102,8 @@ Aplica siempre, en todo componente que crees o modifiques:
 
 ### Animaciones (sobrias, de software de gestión)
 - Definidas **una sola vez** en `resources/css/movimiento.css` y reutilizadas: `anim-enter/anim-leave` + `anim-from-up`/`anim-from-scale`/`anim-oculto` para `x-transition`; `anim-aparece*` para lo que Livewire monta con `@if`; `.fila-nueva` (evento `fila-nueva` + `data-fila`); `wire:transition` para salidas (modal que se cierra, fila eliminada); `<x-skeleton-tabla>` para listados.
-- 120–200 ms (nada > 250 ms, salvo el resaltado de fila nueva ~1 s); ease-out al entrar, ease-in al salir; **solo `opacity` y `transform`**; `prefers-reduced-motion` → solo opacidad. Prohibido: rebotes, glow, brillos, degradados animados, sombras grandes, animaciones infinitas. `tests/Unit/MovimientoCssTest.php` lo vigila.
-- Colores: tokens `--color-erp-*` en el `@theme` de `resources/css/app.css` (única fuente de hex). Excepción única: `--c-whatsapp`.
+- 120–200 ms (nada > 250 ms, salvo fila nueva ~1 s, brillo del botón acento 450 ms una vez por hover, y los únicos bucles: spinner, shimmer del skeleton y pulso del paso actual del portal); ease-out al entrar, ease-in al salir; **solo `opacity` y `transform`** (debe ir fluido en un EliteBook 820 G3); `prefers-reduced-motion` → sin movimiento ni bucles. Prohibido: rebotes, glow, sombras animadas, otros bucles. `tests/Unit/MovimientoCssTest.php` lo vigila.
+- Colores: tokens `--color-azul-*`, `--color-amarillo-*`, `--color-gris-*`, `--color-grafito`, estados, en el `@theme` de `resources/css/app.css` (única fuente de hex; `tests/Unit/ColoresCorporativosTest` lo vigila). Toasts: `dispatch('toast', mensaje:, tipo: 'ok'|'error'|'info')`; borrado con "Deshacer": `Taller.borrarDiferido` (JS).
 
 ---
 
@@ -117,7 +117,7 @@ Aplica siempre, en todo componente que crees o modifiques:
 | Reglas de negocio reutilizables o transaccionales | `app/Services/` |
 | Efectos automáticos al guardar | `app/Observers/` |
 | Validaciones ecuatorianas | `app/Rules/CedulaRucEcuador`, `app/Rules/PlacaEcuador` |
-| Rutas | `routes/{ordenes,clientes,vehiculos,citas,empleados,publico,sistema,auth}.php` (`web.php` las carga y define `settings/*`). `clientes.php` incluye convenios; `empleados.php` incluye catálogos y datos del taller |
+| Rutas | `routes/{ordenes,clientes,vehiculos,citas,empleados,publico,sistema,auth}.php` (`web.php` las carga y define `settings/*`). `clientes.php` incluye convenios; `empleados.php` incluye sedes, catálogos y datos del taller |
 | Parámetros | `config/taller.php` (IVA de respaldo, citas, portal, paginación, código OT, cargos técnico/asesor, transiciones de OT, auditoría, caché) |
 | Textos | `lang/es/*` |
 | Datos iniciales | `database/seeders/` (Roles, Organizacion, Catalogos, DemoOperacion) |
@@ -128,6 +128,7 @@ Patrón: la ruta apunta a un componente Livewire de página; el componente valid
 
 ## 7. Lógica que no se rompe
 
+- **Sede principal**: siempre exactamente una; solo vía `app/Services/GestorSedes.php` (marcar otra desmarca la anterior en transacción; la principal no se desmarca ni se borra; una sede con registros no se borra).
 - **Código OT `OT-YYYY-NNNN`**: solo vía `app/Services/GeneradorCodigoOT.php` (prefijo y relleno en `config/taller.php → codigo_ot`). Bloquea primero la fila de `empresa` y luego usa `lockForUpdate`. **No cambies ese orden** (resolvió deadlocks). Sin fila `empresa` lanza una excepción clara.
 - **Descuento**: solo vía `app/Services/CalculadorDescuento.php` (% de la empresa colaboradora del cliente; 0 si "No aplica").
 - **Empresas colaboradoras reales**: las 13 las crea la migración de datos `2026_11_24_000001_insertar_empresas_colaboradoras_iniciales` (0 %, una sola vez por BD, sin duplicar ni pisar cambios). **No se insertan en seeders**: si un seeder o test las necesita, las busca por nombre. Para agregar otra empresa "de fábrica", migración de datos nueva (nunca editar esa).

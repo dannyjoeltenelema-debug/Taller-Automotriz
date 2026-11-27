@@ -51,6 +51,7 @@ class MedicionPantallasTest extends TestCase
             ['Panel · Empresas colaboradoras', '/panel/empresas-colaboradoras', $admin],
             ['Panel · Citas', '/panel/citas', $admin],
             ['Panel · Empleados', '/panel/empleados', $admin],
+            ['Panel · Sedes', '/panel/sedes', $admin],
             ['Panel · Catálogos', '/panel/catalogos', $admin],
             ['Panel · Datos del taller', '/panel/configuracion', $super],
             ['Panel · Mi perfil', '/settings/profile', $admin],

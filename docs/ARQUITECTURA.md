@@ -162,6 +162,7 @@ app/
     Convenios/        Empresas colaboradoras: alta/edición y "Eliminar" (soft delete con modal)
     Citas/            Agenda interna (franjas de config), confirmar, cancelar, convertir en OT
     Empleados/        Personal, cargo (de él sale el acceso), sede; restablecer contraseña y eliminar (§8.12)
+    Sedes/            Listado: CRUD de sedes con una sola principal (GestorSedes, §8.13)
     Configuracion/    DatosEmpresa (administrador y superadmin: razón social, RUC, logo; el IVA ya no se edita),
                       Catalogos (servicios con destacados por uso, checklist de recepción)
     Cuenta/           MiCuenta (settings/profile y settings/password: Perfil | Contraseña)
@@ -177,37 +178,41 @@ app/
     Concerns/         Auditable (auditoría automática), InvalidaCatalogos (borra la caché al guardar)
     Inventario/       ⚠ ZONA DEL SEGUNDO DEV (CategoriaProducto, Proveedor, Producto, Inventario, MovimientoInventario)
   Observers/          OrdenTrabajoObserver (código, IVA, traza de estados, km), VehiculoObserver (qr_token)
-  Services/           GeneradorCodigoOT, CalculadorDescuento, GestorConvenios, GestorEmpleados, ServiciosDestacados,
-                      LogoEmpresa, BorradoDefinitivo, FotosVehiculo
+  Services/           GeneradorCodigoOT, CalculadorDescuento, GestorConvenios, GestorEmpleados, GestorSedes,
+                      ServiciosDestacados, LogoEmpresa, BorradoDefinitivo, FotosVehiculo
   Listeners/          AuditarAcceso (login, logout, login fallido)
   Http/Middleware/    BloquearUsuarioInhabilitado (cierra la sesión de un usuario bloqueado)
   Http/Controllers/   OrdenPdfController, EtiquetaQrController
   Rules/              CedulaRucEcuador, PlacaEcuador
   Support/            Catalogos (caché), Dinero (BCMath), Placa, Mascara (portal), LectorLog (visor de logs),
                       RegistroErrores (captura, agrupación y redacción de errores; §8.9)
-  Console/Commands/   PurgarErrores (errores:purgar, programado a diario en routes/console.php)
+  Console/Commands/   PurgarErrores (errores:purgar, programado a diario en routes/console.php),
+                      GenerarIconoVehiculo (taller:icono-vehiculo: WebP/PNG de 32, 64 y 128 px del ícono de vehículo)
 
 config/
   taller.php          Parámetros del sistema (ver §12)
-  livewire.php        component_layout + barra de progreso de navegación (#1E40AF). No borrar.
+  livewire.php        component_layout + barra de progreso de navegación (amarillo corporativo). No borrar.
 
 resources/
-  css/app.css         Tailwind 4 + @theme con la paleta (--color-erp-*)
-  css/panel.css       Componentes del panel (alias --c-* de la paleta)
+  css/app.css         Tailwind 4 + @theme con los colores corporativos (--color-azul-*, amarillo-*, gris-*, grafito, estados): §11
+  css/panel.css       Componentes del panel y del portal (alias --c-* y color-mix sobre los tokens; sin hex)
   css/movimiento.css  Utilidades de animación (únicas, reutilizadas)
-  js/app.js           Componentes Alpine: indicadorNav, toasts, cerrarSesion; resaltado de fila nueva
+  js/app.js           Componentes Alpine: indicadorNav, toasts (con acción), segmentado, x-contador, cerrarSesion;
+                      Taller.toast / Taller.borrarDiferido (borrado con "Deshacer"); resaltado de fila nueva
+  views/components/boton, tarjeta, segmentado, icono, icono-vehiculo, estado   Sistema de diseño (§11): un componente por tipo
   views/components/selector-convenio.blade.php  Select "Empresa colaboradora" (único; Clientes y registro rápido de la OT)
   views/components/marca-empresa.blade.php    {logo} Nombre del taller (barra del panel, portal y acceso)
   views/partials/iconos.blade.php             favicon + apple-touch-icon (todos los layouts y la página de error)
   views/components/layouts/
-    panel.blade.php   Layout del panel: marco persistente @persist('marco-panel') = cabecera + menú
+    panel.blade.php   Layout del panel: marco persistente @persist('marco-panel') = topbar blanca + sidebar azul con íconos
+                      (bajo 1024 px se desliza con un fondo oscuro)
     app.blade.php     Layout por defecto de Livewire (config/livewire.php): envuelve el del panel
-    publico.blade.php Layout del portal
+    publico.blade.php Layout del portal (encabezado azul, pie con la sede principal)
     auth/simple.blade.php  Login
   views/livewire/<modulo>/…   Vistas de cada componente (inventario/: ⚠ segundo dev)
   views/pdf/          orden.blade.php, auditoria.blade.php, errores.blade.php
   views/errors/       pagina.blade.php (403/404/419/429/500/503, 4xx, 5xx): paleta del panel, código ERR y enlace para volver
-  views/partials/toasts.blade.php  Toasts (panel, portal y login); también muestran los fallos de Livewire (§8.9)
+  views/partials/toasts.blade.php  Toasts abajo a la derecha (panel, portal y login; ok/error/info, acción opcional); también muestran los fallos de Livewire (§8.9)
 
 routes/
   web.php             settings/* (Mi cuenta; auth + rol del panel; appearance/verify-email/confirm-password redirigen) y carga los demás
@@ -215,7 +220,7 @@ routes/
   clientes.php        /panel/clientes y /panel/empresas-colaboradoras
   vehiculos.php       /panel/vehiculos…, etiqueta QR
   citas.php           /panel/citas
-  empleados.php       /panel/empleados, /panel/catalogos, /panel/configuracion
+  empleados.php       /panel/empleados, /panel/sedes, /panel/catalogos, /panel/configuracion
   sistema.php         /panel/sistema/* (solo superadmin)
   publico.php         /, /q/{token} (throttle)
   auth.php            login y POST /logout (forgot-password y reset-password/* redirigen al login)
@@ -225,7 +230,7 @@ database/
   migrations/         2026_11_20_1000xx_* (esquema base) + 2026_11_21/22/23/24_* (ver §7.5; la del 24 es de DATOS)
   seeders/            RolesSeeder, OrganizacionSeeder, CatalogosSeeder, DemoOperacionSeeder
 
-lang/es/              validation.php, passwords.php, convenios.php (selector de convenio), errores.php, ordenes.php (formulario de OT); el resto de las vistas sigue en Blade: ver §15
+lang/es/              validation.php, passwords.php, convenios.php (selector de convenio), errores.php, ordenes.php (formulario de OT), portal.php, sedes.php; el resto de las vistas sigue en Blade: ver §15
 tests/Feature/        Ver §13
 tests/Unit/           MovimientoCssTest (reglas de animación)
 tests/Concurrencia/   Proceso hijo del test de concurrencia del código OT
@@ -245,7 +250,8 @@ tests/Concurrencia/   Proceso hijo del test de concurrencia del código OT
 | Órdenes de trabajo | Sebastian | Crear OT, líneas (servicio fijo, libre; producto = Inventario), técnico, asesor, estados con transiciones, checklist, totales con descuento e IVA histórico, cobro simple, PDF | `ordenes_trabajo`, `ot_items`, `ot_estados`, `servicios`, `checklist_items` | Hecho |
 | Citas | Sebastian | Agenda en franjas configurables (08–14, 60 min) | `citas` | Hecho |
 | Empleados | Sebastian | Personal, tres cargos (el acceso sale del cargo), sede, restablecer contraseña, eliminar u ocultar | `empleados`, `users` | Hecho |
-| Configuración | Sebastian | Datos del taller y logo/favicon (administrador y superadmin; el IVA no se edita en pantalla); catálogos (servicios con destacados por uso y checklist; las marcas se alimentan solas). **No hay pantalla de sedes** (se cargan por seeder) | `empresa`, catálogos | Hecho |
+| Configuración | Sebastian | Datos del taller y logo/favicon (administrador y superadmin; el IVA no se edita en pantalla); catálogos (servicios con destacados por uso y checklist; las marcas se alimentan solas) | `empresa`, catálogos | Hecho |
+| Sedes | Sebastian | CRUD con una sola sede principal; eliminar solo sin empleados, OT, citas ni inventario (§8.13) | `sedes` | Hecho |
 | Mi cuenta | Sebastian | Perfil (nombre, correo) y contraseña del usuario conectado | `users` | Hecho |
 | Sistema | Sebastian | Auditoría (filtros, diff, PDF), usuarios y roles, sesiones activas, registros eliminados, estado del sistema, registro de errores (filtros, detalle con traza, resolver, PDF) y visor de logs | `auditorias`, `registros_error`, `users`, `sessions` | Hecho |
 | Portal público | Sebastian | Consulta por placa / cédula-RUC / QR; solicitud de cita | lectura de varias | Hecho |
@@ -410,6 +416,8 @@ No hay índice compuesto `(sede_id, estado)` en OT: el listado no filtra por sed
 | `2026_12_01_000002_tres_cargos_sin_rol_asesor` | Datos: cargo asesor → admin; cargo `superadmin` para quien tiene ese rol; usuarios con rol asesor → administrador; borra el rol asesor y re-sincroniza permisos; crea el usuario (cédula = contraseña) a los empleados activos con cargo de acceso que no lo tenían. Sin `down()` |
 | `2026_12_01_000003_servicios_sin_categoria_estado_destacado_ni_orden` | Borra los servicios inactivos (sus líneas de OT quedan con `servicio_id = null`) y quita `categoria`, `activo`, `destacado`, `orden` y su índice. `down()` repone las columnas |
 | `2026_12_01_000004_add_iconos_to_empresa_table` | `empresa.favicon` y `empresa.apple_touch_icon` (el logo de la barra usa la columna `logo` que ya existía) |
+| `2026_12_02_000001_permisos_sedes` | Re-sincroniza permisos: `sedes.ver/crear/editar/eliminar` para administrador (y superadmin) |
+| `2026_12_02_000002_sede_matriz_principal` | Datos: "Matriz — Av. 10 de Agosto N45-120 y Río Palora, Quito" queda como la única principal (se crea si no existe, comparando con `NombreNormalizado`; no borra otras sedes). Sin fila `empresa` no hace nada. Sin `down()` |
 
 ### 7.6 Datos iniciales que vienen de migraciones (no de seeders)
 
@@ -697,6 +705,20 @@ Medición (`MedicionFormularioOtTest`, `docs/REPORTE_2026-11-22_formulario_ot.md
 
 **Mi cuenta** (`App\Livewire\Cuenta\MiCuenta`, layout del panel, sin Flux): `/settings/profile` (Perfil: nombre solo letras, cédula de solo lectura, correo opcional en minúsculas) y `/settings/password` (actual, nueva ≥ 8 y confirmación; cierra las demás sesiones). El aviso "Su contraseña inicial es su cédula…" se calcula con `Hash::check` al cargar. El menú de usuario dice "Mi cuenta".
 
+### 8.13 Rediseño corporativo, borrado rápido y sedes (2026-12-02)
+
+**Borrado rápido con "Deshacer"** (formulario de OT): el × de un ítem del checklist o de un botón de servicio (solo con `catalogos.eliminar`; aparece al pasar el cursor, siempre visible en pantallas táctiles) no abre modal. El navegador quita el elemento (animación `.saliendo`), quita su línea "- Nombre" de Observaciones si estaba marcado y, si era un servicio con línea en la OT abierta, la convierte en ítem libre. `Taller.borrarDiferido` (`resources/js/app.js`) muestra el toast "· Deshacer" 5 s: si nadie deshace, llama a `Formulario::eliminarItemChecklist(nombre)` / `eliminarServicioCatalogo(id)` (`#[Renderless]`, `authorize('catalogos.eliminar')` → 403). Deshacer restaura todo en el navegador y el servidor no se entera. Al navegar (`livewire:navigating`) los pendientes se ejecutan antes de salir; si se cierra la pestaña dentro de los 5 s, el borrado puede no llegar (queda el ítem: lo conservador). Un ítem del checklist marcado en alguna orden se **desactiva** en vez de borrarse (sale del catálogo igual).
+
+**Resumen de la OT**: técnico (solo el nombre) arriba → totales con "Incluir IVA" → junto al TOTAL, `<x-segmentado modelo="estado_cobro">` (diferido) y la forma de cobro (deshabilitada y en "—" con Pendiente) → aviso "Falta: …" al final.
+
+**Facturar** (listado de OT): botón sin lógica; toast info en el navegador. `// TODO FACTURACION` en `Ordenes\Listado` y en la vista. No hay rutas de facturación.
+
+**Sedes** (`/panel/sedes`, `App\Livewire\Sedes\Listado`, `App\Services\GestorSedes`):
+- Siempre exactamente una principal: marcar otra desmarca la anterior en una transacción (filas bloqueadas); la única principal no se desmarca (error en el campo) ni se elimina. La primera sede del taller es principal aunque no se marque.
+- Eliminar solo sin `empleados`, `ordenes_trabajo`, `citas`, `inventarios`, `movimientos_inventario` ni `facturas` (conteos con el query builder: no se usa código de Inventario ni de Facturación). El toast dice cuáles y cuántos ("1 empleado, 2 órdenes de trabajo y 1 cita").
+- `codigo` (NOT NULL UNIQUE) se genera de las iniciales del nombre. `activa` no se edita en pantalla (todas las de la pantalla son activas).
+- Sede usa `InvalidaCatalogos`: al guardar o borrar se invalida la caché (selector de la OT, portal, citas).
+
 ---
 
 ## 9. Lógica de negocio
@@ -708,6 +730,7 @@ Medición (`MedicionFormularioOtTest`, `docs/REPORTE_2026-11-22_formulario_ot.md
 | `GestorConvenios` | `app/Services/` | Eliminar (soft delete; no si tiene clientes) y restaurar |
 | `BorradoDefinitivo` | `app/Services/` | Eliminar cliente (con sus vehículos y fotos) o vehículo, definitivo; bloqueado si hay OT o citas. Policies `ClientePolicy` / `VehiculoPolicy` (`delete`) |
 | `GestorEmpleados` | `app/Services/` | Empleado + usuario + rol (del cargo) en una transacción; restablecer contraseña; eliminar u ocultar con historial (§8.12) |
+| `GestorSedes` | `app/Services/` | Una sola sede principal (transacción), borrado protegido por registros, código interno (§8.13) |
 | `ServiciosDestacados` | `app/Services/` | Uso de servicios en las OT de los últimos D días (1 consulta en caché) y orden por uso |
 | `LogoEmpresa` | `app/Services/` | Logo, favicon y apple-touch-icon re-codificados con GD en el disco público |
 | `FotosVehiculo` | `app/Services/` | Recodifica con GD a WebP (sin EXIF), miniatura y guardado en disco privado |
@@ -732,7 +755,7 @@ Orden de cálculo (verificado en `CalculadorDescuento`): `subtotal = Σ round(ca
 |---|---|---|
 | `wire:navigate` en todos los enlaces internos | Panel, portal, login | Lo vigila `NavegacionTest` (salvo PDF/etiquetas en otra pestaña) |
 | `@persist('marco-panel')` | Cabecera + menú del panel | No se re-renderiza en el navegador al navegar; el ítem activo lo marca Alpine |
-| Barra de progreso | `config/livewire.php` | Color `#1E40AF` |
+| Barra de progreso | `config/livewire.php` | Amarillo corporativo (`taller.colores.amarillo`) |
 | `wire:model.live.debounce.300ms` | Buscadores | Nunca `.live` sin debounce en texto |
 | `wire:key` | Todo `@foreach`, incluidos `<option>` | Obligatorio |
 | `#[Computed]` | Datos derivados | En vez de propiedades públicas pesadas |
@@ -751,35 +774,42 @@ Medición: `php vendor/bin/phpunit --group=medicion` (consultas, ms, HTML y payl
 
 ## 11. Diseño visual y movimiento
 
-| Token (`@theme` de `app.css`) | Valor | Uso |
+Colores corporativos (2026-12-02). Única fuente de los hex: el `@theme` de `resources/css/app.css`; `panel.css` y las vistas usan tokens (`bg-azul-800`, `var(--color-gris-200)`, alias `--c-*`, `color-mix` para transparencias). Lo que no lee variables CSS (PDF de dompdf, etiqueta QR imprimible, `theme-color`, barra de Livewire) usa `config('taller.colores')`, que `tests/Unit/ColoresCorporativosTest` compara con el `@theme`. El mismo test vigila que no vuelva la paleta anterior (`#1E40AF`, `#1F2937`, `#D1D5DB`, `#F4F5F7`…) ni hex sueltos en vistas y `panel.css`.
+
+| Token | Valor | Uso |
 |---|---|---|
-| `--color-erp-fondo` | `#F4F5F7` | `body` |
-| `--color-erp-superficie` + `--color-erp-borde` | `#FFFFFF` + 1px `#D1D5DB` | Tarjetas, tablas, formularios |
-| `--color-erp-texto` | `#1F2937` | Texto principal |
-| `--color-erp-acento` | `#1E40AF` | Botón primario, enlaces, foco, ítem activo, barra de progreso |
-| `--c-whatsapp` (panel.css) | `#15803D` | Única excepción: botón de WhatsApp |
-| `--color-erp-nivel-error` / `--color-erp-nivel-aviso` (+ `-suave`) | `#991B1B` / `#92400E` | Solo como color semántico del nivel en el registro de errores (siempre con texto) |
+| `azul-800` (corporativo) | `#0B2D5B` | Sidebar, encabezado del portal, títulos, botón primario, enlaces, totales |
+| `azul-900 / 700 / 600 / 100 / 50` | `#071E3D` / `#123E7A` / `#1A4F96` / `#E3EAF4` / `#F1F5FA` | Entregado / hover y activo / info / fondos de info y hover de fila |
+| `amarillo-500` (dinámico) | `#F4B400` | Botón acento (CTA de cada pantalla), barra del ítem activo, anillo de foco, número de sección. Siempre con texto `grafito` |
+| `amarillo-600 / 100 / 50` | `#D99F00` / `#FDF1CC` / `#FFF9E6` | Hover del acento / etiqueta Destacado, fila nueva |
+| `gris-700 / 500 / 400 / 200 / 100 / 50` | `#4B5259` / `#6B7280` / `#9FA6AD` / `#D9DDE1` / `#EEF0F2` / `#F6F7F8` | Texto secundario / placeholder e íconos / bordes y deshabilitados (nunca texto) / bordes / fondos / fondo de página |
+| `grafito` | `#17191D` | Texto principal |
+| `exito`, `peligro`, `advertencia` (+ `-suave`) | `#15803D`/`#DCFCE7`, `#B91C1C`/`#FEE2E2`, `#B45309`/`#FEF3C7` | Estados (separados del amarillo de marca). Info = azul 600 sobre azul 100 |
 
-`panel.css` usa alias `--c-*` que apuntan a `--color-erp-*`: los hex viven en un solo lugar. Los PDF (dompdf) llevan sus colores en línea porque dompdf no lee variables CSS.
+Contrastes verificados (WCAG AA) en `docs/PROGRESO-REDISENO.md`. Tipografía: pila de sistema; títulos 23 px, secciones 15–16 px, cuerpo 14 px, ayudas 12–13 px en gris 700. Radios: 8 px tarjetas y modales, 6 px botones e inputs; sombras cortas (`--shadow-corta`, `--shadow-elevada`).
 
-Reglas: sin degradados, sombras grandes, ilustraciones, emojis ni look "startup/IA"; un solo acento; estados con texto, no solo color; tablas densas; logo solo si el taller sube el suyo (Datos del taller), si no, el nombre de `empresa`; sin Flux.
+**Componentes (uno por tipo):** `<x-boton>` (primario · acento · secundario · peligro · fantasma · icono; sm · md · lg; `accion` = spinner + deshabilitado), `<x-tarjeta>`, `<x-segmentado>` (radio con indicador deslizante; diferido o `live`), `<x-estado>` (OT, cobro y citas con los mismos colores; el select de estado del listado los usa), `<x-icono>` (SVG hechos a mano), `<x-icono-vehiculo>` (WebP 32/64/128 + PNG, `alt=""`), `<x-modal>`, `<x-skeleton-tabla>`, toasts. Las clases `.btn*`, `.inp`, `.panel`, `.tbl` existentes son la implementación de esos componentes: las 25 vistas de pantalla tomaron el diseño sin reescribirse.
+
+Reglas: sin degradados salvo el brillo del botón acento y el shimmer del skeleton; sin emojis ni ilustraciones; el amarillo nunca como texto sobre blanco (1.85:1); el gris 400 nunca como texto; logo solo si el taller sube el suyo (en el encabezado azul va sobre una pastilla blanca).
 
 ### Movimiento (`resources/css/movimiento.css`)
 
 | Elemento | Animación |
 |---|---|
-| Cambio de página (panel y portal) | Fundido + 4 px hacia arriba del contenido, una vez al abrir la página (`.pagina-entra`); no se repite en actualizaciones de Livewire |
-| Bloque `#[Lazy]` que reemplaza su skeleton | Solo fundido (`anim-aparece`) |
-| Ítem activo del menú | Indicador que se desliza (`transform`) |
-| Modales | `<x-modal>`: solo opacidad, 120 ms, con `x-show` (§8.11). Prohibido `wire:transition` |
-| Fila eliminada | Desaparece al instante |
-| Fila nueva | Resaltado tenue del acento que se apaga en ~1 s (`fila-nueva`) |
-| Toasts | Arriba a la derecha, entran con 4 px, se van solos (3,5 s; error 6 s) |
-| Dropdowns | Fundido + 4 px |
-| Listados y buscadores | `<x-skeleton-tabla>` gris neutro, estático |
-| Botones | `wire:loading` + deshabilitado; `[data-loading]` atenúa cualquier botón que disparó una acción |
+| Cambio de página | Fundido del contenedor (`.pagina-entra`, sin transform); los bloques `.escalonado > *` suben 4 px con 40 ms de escalonamiento |
+| Botones | Hover `translateY(-1px)`, presionado `scale(.97)`, 150 ms; el acento con un brillo que cruza una vez por hover (450 ms) |
+| Ítem activo del menú | Barra amarilla que se desliza (`transform`); sidebar bajo 1024 px entra con `translateX` |
+| Segmentado | Indicador que se desliza (`transform`, 200 ms) |
+| Modales | Fondo con fundido + caja `scale(.98 → 1)` 150 ms (`<x-modal>`, `x-show`). Prohibido `wire:transition` |
+| Toasts | Abajo a la derecha, entran 8 px desde abajo, se van solos (4 s; error 8 s; "Deshacer" 5 s) |
+| Contadores de resumen (OT) | Conteo ascendente de 400 ms (`x-contador`) |
+| Ítem quitado (checklist, servicio) | `.saliendo`: fundido + `scaleY` 200 ms |
+| Fila nueva | Resaltado amarillo 100 que se apaga en ~1 s |
+| Skeleton | Barras grises con shimmer suave (bucle) |
+| Spinner de carga | Giro de 700 ms (bucle) |
+| Stepper del portal | Paso actual con un pulso (anillo que se expande y se apaga; bucle) |
 
-120–200 ms, ease-out al entrar, ease-in al salir; solo `opacity` y `transform`; `prefers-reduced-motion` → solo opacidad. Sin librerías (Alpine, `x-transition`). `tests/Unit/MovimientoCssTest.php` lo verifica.
+Solo `opacity` y `transform` (los hover de color usan transiciones de color, que no fuerzan reflow); ease-out al entrar, ease-in al salir. `prefers-reduced-motion: reduce` → sin movimiento: cambios instantáneos, sin bucles ni brillo. `tests/Unit/MovimientoCssTest.php` lo verifica (duraciones, propiedades, bucles nombrados y apagados, degradados solo donde se permiten).
 
 ---
 
@@ -788,8 +818,9 @@ Reglas: sin degradados, sombras grandes, ilustraciones, emojis ni look "startup/
 | Dónde | Qué va |
 |---|---|
 | `.env` | Credenciales, URL, puertos (`DB_PORT=3307`), entorno, drivers |
-| `config/taller.php` | `iva_por_defecto` (respaldo), `mantenimiento.intervalo_km`, `citas` (apertura, cierre, `duracion_franja_min`, días máx.), `portal` (throttle y límites), `paginacion` (por listado), `codigo_ot` (prefijo, relleno), `ordenes` (`cargos_tecnico`, `cargos_asesor`, `transiciones`, `reabrir_a`, `items_max`, `checklist.nombre_max/items_max`), `servicios_destacados_cantidad` / `servicios_destacados_dias`, `logo` (disco, tamaños), `convenios` (buscador del modal Agregar), `auditoria.max_filas_pdf`, `cache.ttl_seg`, `errores` (activo, conexión, tamaños, días de purga, contador del menú, modal en local, excepciones ignoradas, claves sensibles) |
+| `config/taller.php` | `iva_por_defecto` (respaldo), `mantenimiento.intervalo_km`, `citas` (apertura, cierre, `duracion_franja_min`, días máx.), `portal` (throttle, límites y `historial_visible` de la línea de tiempo), `paginacion` (por listado), `codigo_ot` (prefijo, relleno), `ordenes` (`cargos_tecnico`, `cargos_asesor`, `transiciones`, `reabrir_a`, `items_max`, `checklist.nombre_max/items_max`), `servicios_destacados_cantidad` / `servicios_destacados_dias`, `logo` (disco, tamaños), `convenios` (buscador del modal Agregar), `auditoria.max_filas_pdf`, `cache.ttl_seg`, `errores` (activo, conexión, tamaños, días de purga, contador del menú, modal en local, excepciones ignoradas, claves sensibles) |
 | `config/livewire.php` | Layout por defecto y barra de progreso |
+| `config/taller.php → colores` | Hex corporativos para dompdf, la etiqueta QR y `theme-color` (mismos del `@theme`) |
 | Tabla `empresa` | Nombre, RUC, dirección, teléfono, logo/favicon/apple-touch-icon, `iva_porcentaje` vigente (ya no se edita en pantalla) |
 | Tablas de catálogo | Marcas, modelos, servicios, checklist |
 | Constantes de modelo | Estados de OT/citas, cargos, formas de cobro, combustibles: el código ramifica por ellos (las **transiciones** sí están en config) |
@@ -875,14 +906,16 @@ gitGraph
 | 9 | Versiones del stack | — | **Resuelto**: verificadas en `composer.lock` (§3) |
 | 10 | Contraseñas de seeders | Usuario = contraseña en desarrollo | **Abierto**: cambiar antes de producción |
 | 11 | Textos en `lang/es` | Las vistas tienen los textos en Blade | Pendiente (fuera de alcance de esta sesión) |
-| 12 | Otros módulos con `activo` | Empleados, vehículos, servicios, checklist, sedes | Pendiente de decidir (ver reporte) |
+| 12 | Otros módulos con `activo` | Empleados, vehículos, checklist, sedes (la pantalla de Sedes borra definitivo y no edita `activa`) | Pendiente de decidir (ver reporte) |
 | 13 | Filtrado por sede | Los listados muestran todas las sedes | Pendiente: definir si el admin ve solo su sede |
 | 14 | Nombre de empresa colaboradora único | — | **Resuelto** (§7.6): `nombre_normalizado` UNIQUE, incluye eliminadas |
 | 15 | Porcentajes reales de convenio | Ya no aplica: el descuento se elige por orden | Cerrado (2026-11-24) |
 | 16 | Empresas de demo en BD de desarrollo | — | **Resuelto**: eliminadas (soft delete) el 2026-11-21, restaurables desde Sistema |
-| 17 | CSS de Flux en el bundle del panel | `app.css` importa `flux.css` y escanea los stubs de Flux (338 KB, 40 KB gzip) aunque el panel no usa Flux | Pendiente: separar un bundle para "Mi perfil"/auth y probarlo en el navegador |
+| 17 | CSS de Flux en el bundle del panel | — | **Resuelto** (2026-12-02): ninguna vista usa Flux; se quitaron su import y los restos del starter kit. CSS: 61 KB (12 KB gzip) |
 | 18 | PHP como módulo con hilos en Apache | `mod_php` ZTS comparte el entorno del proceso: con `putenv` las peticiones concurrentes perdían APP_KEY (§8.8) | **Resuelto** con `Env::disablePutenv()`. En producción conviene PHP-FPM/FastCGI de todos modos |
 | 19 | Usuario en 404 de rutas inexistentes | Laravel no inicia la sesión si la ruta no existe: el registro de errores no sabe quién era | Aceptado (registrarlo costaría una sesión por cada bot) |
+| 21 | Sedes "Quito Norte" y "Quito Sur" en la BD local | Existían sin pantalla; la migración creó "Matriz" como principal y no las tocó | **Abierto (dueño)**: borrarlas desde Administración › Sedes si no tienen registros |
+| 22 | Bordes de inputs en gris 200 | Pedido por el diseño; contrastan 1.4:1 con el blanco (WCAG 1.4.11 pide 3:1 para el borde de un control) | Aceptado: el campo se identifica por su etiqueta, el hover oscurece el borde a gris 400 y el foco lleva anillo amarillo con contorno azul |
 | 20 | APP_KEY real en `laravel.log` | `RegistroErroresTest` lanza a propósito una excepción con la APP_KEY para comprobar que `registros_error` la redacta; el log de Laravel (canal por defecto) sí la escribe en claro, porque los tests usan la APP_KEY del `.env` | **Abierto**: dar a `phpunit.xml`/`phpunit.mysql.xml` una APP_KEY propia de pruebas o un canal de log aparte. El archivo está en `.gitignore`, pero conviene vaciarlo |
 
 ---
