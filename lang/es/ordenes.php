@@ -90,6 +90,8 @@ return [
         'error_html' => 'El ítem de checklist no puede contener los caracteres < ni >.',
         'error_largo' => 'El ítem de checklist admite hasta :max caracteres.',
         'error_total' => 'El checklist admite hasta :max ítems.',
+        'quitar_item' => 'Eliminar «:nombre» del catálogo',
+        'item_eliminado' => 'Ítem eliminado.',
     ],
 
     'presupuesto' => [
@@ -118,6 +120,10 @@ return [
         'precio_mayor_cero' => 'Ingrese un precio mayor a 0',
         'precio_decimales' => 'El precio admite hasta 2 decimales.',
         'max_lineas' => 'La orden admite hasta :max líneas.',
+        'quitar_servicio' => 'Eliminar «:nombre» del catálogo',
+        'servicio_eliminado' => 'Servicio eliminado.',
     ],
+
+    'deshacer' => 'Deshacer',
 
 ];

@@ -392,6 +392,37 @@ class Formulario extends Component
         return $error ? ['nombre' => null, 'error' => $error] : ['nombre' => ChecklistItem::resolver($limpio)->nombre, 'error' => null];
     }
 
+    /**
+     * Borrado rápido de un ítem del catálogo de checklist desde la OT (×). El navegador lo quita al instante y llama
+     * aquí al vencer el "Deshacer" (borrado diferido): si deshacen, el servidor no se entera. Un ítem marcado en alguna
+     * orden no se borra: se desactiva (sale del catálogo igual). Exige permiso de catálogos.
+     */
+    #[Renderless]
+    public function eliminarItemChecklist(string $nombre): bool
+    {
+        $this->authorize('catalogos.eliminar');
+        $item = ChecklistItem::porNombre($nombre);
+        if ($item) {
+            $item->usadoEnOrdenes() ? $item->update(['activo' => false]) : $item->delete();
+        }
+
+        return true;
+    }
+
+    /**
+     * Borrado rápido de un servicio del catálogo desde la OT (× del botón). Mismo patrón diferido. Las líneas de OT ya
+     * guardadas conservan descripción y precio (FK nullOnDelete); en la OT abierta el navegador ya convirtió esa línea
+     * en ítem libre.
+     */
+    #[Renderless]
+    public function eliminarServicioCatalogo(int $id): bool
+    {
+        $this->authorize('catalogos.eliminar');
+        Servicio::find($id)?->delete();
+
+        return true;
+    }
+
     // ───────────── Ítems ─────────────
 
     public function agregarServicio(int $id): void
@@ -702,6 +733,8 @@ class Formulario extends Component
             'productos' => $this->productosExistentes,
             'historial' => $this->orden?->historialEstados()->with('empleado:id,nombres,apellidos')->get() ?? collect(),
             'formasCobro' => $this->formasCobro(),
+            // El × de borrado rápido (checklist y servicios) solo se dibuja con permiso; el servidor lo vuelve a exigir.
+            'puedeBorrarCatalogo' => auth()->user()->can('catalogos.eliminar'),
         ])->title($this->orden ? 'OT '.$this->orden->codigo : 'Nueva orden de trabajo');
     }
 }

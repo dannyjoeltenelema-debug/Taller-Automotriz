@@ -114,6 +114,10 @@ class HumoAccionesLivewireTest extends TestCase
             ]],
             'ordenes.formulario (editar)' => [Livewire\Ordenes\Formulario::class, ['orden' => fn () => OrdenTrabajo::first()], $this->admin, [
                 ['set', 'observaciones_recepcion', 'Revisión'], ['call', 'agregarLibre'], ['set', 'items.0.descripcion', 'Mano de obra'], ['call', 'guardar'],
+                // Borrado rápido del catálogo (× con "Deshacer"): inexistente o repetido no da 404 ni 500.
+                ['call', 'eliminarItemChecklist', 'No existe'], ['call', 'crearItemChecklist', 'Tapacubos'], ['call', 'eliminarItemChecklist', 'Tapacubos'],
+                ['call', 'eliminarItemChecklist', 'Tapacubos'], ['call', 'eliminarServicioCatalogo', $X], ['call', 'eliminarServicioCatalogo', $servicio],
+                ['call', 'eliminarServicioCatalogo', $servicio],
             ]],
             'vehiculos.listado' => [Livewire\Vehiculos\Listado::class, [], $this->admin, [
                 ['set', 'buscar', 'PBA'], ['set', 'buscar', ''],

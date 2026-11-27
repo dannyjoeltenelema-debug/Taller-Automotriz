@@ -681,10 +681,12 @@ document.addEventListener('alpine:init', () => {
     // Presupuesto de la OT (chips + tabla de líneas): 0 peticiones por clic. Las líneas son $wire.items
     // (estado local de Livewire, diferido): se envían con la siguiente acción (Guardar).
     // Ítem libre: no se agrega otro hasta completar el anterior (mismas reglas que el servidor, ver lineaLibreCompleta).
-    Alpine.data('presupuestoOt', ({ servicios, componente, textos }) => ({
+    Alpine.data('presupuestoOt', ({ servicios, componente, textos, puedeBorrar = false }) => ({
         servicios,
         componente,
         textos,
+        puedeBorrar,
+        quitando: [],
         errores: {},
         tocados: {},
         intento: false,
@@ -741,6 +743,36 @@ document.addEventListener('alpine:init', () => {
                 this.items[i].cantidad = Dinero.texto(c).replace(/\.00$/, '')
             }
             this.destello(i)
+        },
+        saliendo(s) {
+            return this.quitando.includes(s.id)
+        },
+        /*
+         | × de un servicio del catálogo (borrado diferido): NO lo agrega a la orden. Si la orden ya tenía una línea de ese
+         | servicio, queda como ítem libre con su descripción y precio. "Deshacer" lo devuelve todo como estaba.
+         */
+        borrarServicio(s) {
+            if (! this.puedeBorrar || this.saliendo(s)) return
+            this.quitando = [...this.quitando, s.id]
+            setTimeout(() => {
+                this.quitando = this.quitando.filter((id) => id !== s.id)
+                const posicion = this.servicios.findIndex((x) => x.id === s.id)
+                if (posicion === -1) return
+                const [quitado] = this.servicios.splice(posicion, 1)
+                const convertidas = this.items.filter((it) => it.tipo === 'servicio_fijo' && Number(it.servicio_id) === Number(quitado.id))
+                convertidas.forEach((it) => { it.tipo = 'libre'; it.servicio_id = null })
+                window.Taller.borrarDiferido('srv-' + quitado.id, {
+                    mensaje: textos.servicio_eliminado,
+                    textoDeshacer: textos.deshacer,
+                    ejecutar: () => this.$wire.eliminarServicioCatalogo(quitado.id),
+                    deshacer: () => {
+                        if (! this.servicios.some((x) => x.id === quitado.id)) this.servicios.splice(Math.min(posicion, this.servicios.length), 0, quitado)
+                        convertidas.forEach((it) => {
+                            if (this.items.includes(it) && it.tipo === 'libre') { it.tipo = 'servicio_fijo'; it.servicio_id = quitado.id }
+                        })
+                    },
+                })
+            }, sinMovimiento() ? 0 : 200)
         },
         agregarLibre() {
             if (this.libreIncompleta) return
@@ -931,11 +963,14 @@ document.addEventListener('alpine:init', () => {
     // Marcar un ítem agrega "- Nombre" en línea propia a Observaciones; desmarcarlo quita SOLO esa línea y solo
     // si sigue igual a como se agregó. Nunca toca lo que el usuario escribió.
     // Agregar un ítem nuevo lo marca y lo guarda en el catálogo (única ida al servidor, sin re-renderizar la OT).
-    Alpine.data('checklistRecepcion', ({ items, obs, nombreMax, itemsMax, textos }) => ({
+    Alpine.data('checklistRecepcion', ({ items, obs, nombreMax, itemsMax, textos, puedeBorrar = false }) => ({
         items,
         obs,
+        textos,
+        puedeBorrar,
         nuevo: '',
         error: '',
+        quitando: [],
         linea(it) {
             return '- ' + it.nombre
         },
@@ -961,7 +996,44 @@ document.addEventListener('alpine:init', () => {
             ok ? this.anotar(this.linea(it)) : this.desanotar(this.linea(it))
         },
         alternar(i) {
+            if (this.saliendo(this.items[i])) return
             this.marcar(this.items[i], ! this.items[i].ok)
+        },
+        saliendo(it) {
+            return this.quitando.includes(it.nombre)
+        },
+        /*
+         | × del catálogo (borrado diferido): sale de la lista con animación, quita su línea de Observaciones si estaba
+         | marcado y muestra "Ítem eliminado · Deshacer" 5 s. Sin Deshacer, el servidor lo borra del catálogo.
+         */
+        borrar(it) {
+            if (! this.puedeBorrar || this.saliendo(it)) return
+            this.quitando = [...this.quitando, it.nombre]
+            setTimeout(() => {
+                this.quitando = this.quitando.filter((n) => n !== it.nombre)
+                const posicion = this.items.findIndex((x) => x.nombre === it.nombre)
+                if (posicion === -1) return
+                const [quitado] = this.items.splice(posicion, 1)
+                const marcado = quitado.ok
+                const linea = this.linea(quitado)
+                const lineaEn = marcado ? this.lineas().findIndex((l) => l.trimEnd() === linea) : -1
+                if (marcado) this.desanotar(linea)
+                window.Taller.borrarDiferido('chk-' + sinTildes(quitado.nombre), {
+                    mensaje: textos.eliminado,
+                    textoDeshacer: textos.deshacer,
+                    ejecutar: () => this.$wire.eliminarItemChecklist(quitado.nombre),
+                    deshacer: () => {
+                        if (this.buscar(quitado.nombre)) return
+                        this.items.splice(Math.min(posicion, this.items.length), 0, quitado)
+                        if (! marcado || this.lineas().some((l) => l.trimEnd() === linea)) return
+                        // La línea vuelve a su lugar en Observaciones (o al final si el texto cambió).
+                        const ls = this.lineas()
+                        if ((this.obs ?? '').trim() === '' || lineaEn < 0) { this.anotar(linea); return }
+                        ls.splice(Math.min(lineaEn, ls.length), 0, linea)
+                        this.obs = ls.join('\n')
+                    },
+                })
+            }, sinMovimiento() ? 0 : 200)
         },
         buscar(nombre) {
             return this.items.find((it) => sinTildes(it.nombre) === sinTildes(nombre))

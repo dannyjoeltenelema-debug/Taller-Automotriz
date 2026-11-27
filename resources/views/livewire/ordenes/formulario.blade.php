@@ -135,7 +135,11 @@
                         'html' => __('ordenes.recepcion.error_html'),
                         'largo' => __('ordenes.recepcion.error_largo', ['max' => config('taller.ordenes.checklist.nombre_max')]),
                         'total' => __('ordenes.recepcion.error_total', ['max' => config('taller.ordenes.checklist.items_max')]),
+                        'quitar' => __('ordenes.recepcion.quitar_item'),
+                        'eliminado' => __('ordenes.recepcion.item_eliminado'),
+                        'deshacer' => __('ordenes.deshacer'),
                     ]),
+                    puedeBorrar: @js($puedeBorrarCatalogo),
                  })">
                 <div class="flex flex-col">
                     <label class="lbl" for="ot-observaciones">{{ __('ordenes.recepcion.observaciones') }}</label>
@@ -145,7 +149,7 @@
                     <span class="lbl" id="ot-checklist-titulo">{{ __('ordenes.recepcion.checklist') }}</span>
                     <div class="chk-lista" role="group" aria-labelledby="ot-checklist-titulo">
                         <template x-for="(it, i) in items" :key="i + '|' + it.nombre">
-                            <div class="chk-fila" role="checkbox" tabindex="0" :aria-checked="it.ok ? 'true' : 'false'"
+                            <div class="chk-fila con-al-pasar" role="checkbox" tabindex="0" :aria-checked="it.ok ? 'true' : 'false'" :class="saliendo(it) && 'saliendo'"
                                  @click="alternar(i)" @keydown.space.prevent="alternar(i)" @keydown.enter.prevent="alternar(i)">
                                 <input type="checkbox" class="chk-caja" tabindex="-1" aria-hidden="true" :checked="it.ok">
                                 <div class="min-w-0 flex-1">
@@ -153,6 +157,13 @@
                                     {{-- Notas por ítem de OT antiguas: solo lectura. --}}
                                     <div x-show="it.nota" class="muted text-[11.5px]" x-text="@js(__('ordenes.recepcion.nota')) + ': ' + it.nota"></div>
                                 </div>
+                                {{-- Borrado rápido del catálogo (permiso de catálogos): sin modal, con "Deshacer" en el toast. --}}
+                                <template x-if="puedeBorrar && ! it.manual">
+                                    <button type="button" class="chk-quitar al-pasar" data-borrar-checklist @click.stop="borrar(it)" @keydown.stop
+                                            :aria-label="textos.quitar.replace(':nombre', it.nombre)" :title="textos.quitar.replace(':nombre', it.nombre)">
+                                        <x-icono nombre="cerrar" :tamano="14" />
+                                    </button>
+                                </template>
                             </div>
                         </template>
                         <div x-show="items.length === 0" class="chk-fila muted cursor-default">{{ __('ordenes.recepcion.sin_items') }}</div>
@@ -187,7 +198,11 @@
                         'descripcion_corta' => __('ordenes.presupuesto.descripcion_corta'),
                         'cantidad' => __('ordenes.presupuesto.cantidad_entera'),
                         'precio' => __('ordenes.presupuesto.precio_mayor_cero'),
+                        'quitar_servicio' => __('ordenes.presupuesto.quitar_servicio'),
+                        'servicio_eliminado' => __('ordenes.presupuesto.servicio_eliminado'),
+                        'deshacer' => __('ordenes.deshacer'),
                     ]),
+                    puedeBorrar: @js($puedeBorrarCatalogo),
                  })"
                  x-on:ot-intento-guardar.window="intento = true">
                 {{-- Todos los servicios del catálogo, más usados primero (un servicio nuevo, con 0 usos, también se agrega). --}}
@@ -195,11 +210,20 @@
                     <span class="lbl">{{ __('ordenes.presupuesto.servicios') }} <span class="muted font-normal">· {{ __('ordenes.presupuesto.servicios_ayuda') }}</span></span>
                     <div class="grid sm:grid-cols-2 xl:grid-cols-4 gap-2">
                         <template x-for="s in servicios" :key="s.id">
-                            <button type="button" class="btn-destacado" :class="agregado(s) && 'btn-destacado-activo'" @click="agregar(s)" :aria-pressed="agregado(s) ? 'true' : 'false'">
-                                <span class="min-w-0 truncate" x-text="s.nombre" :title="s.nombre"></span>
-                                <span class="tag-destacado" x-show="s.destacado">{{ __('catalogos.destacado') }}</span>
-                                <span class="chip-precio" x-text="precio(s)"></span>
-                            </button>
+                            <div class="relative con-al-pasar" :class="saliendo(s) && 'saliendo'">
+                                <button type="button" class="btn-destacado w-full" :class="agregado(s) && 'btn-destacado-activo'" @click="agregar(s)" :aria-pressed="agregado(s) ? 'true' : 'false'">
+                                    <span class="min-w-0 truncate" x-text="s.nombre" :title="s.nombre"></span>
+                                    <span class="tag-destacado" x-show="s.destacado">{{ __('catalogos.destacado') }}</span>
+                                    <span class="chip-precio" x-text="precio(s)"></span>
+                                </button>
+                                {{-- × del catálogo: hermano del botón (no lo agrega a la orden); "Deshacer" en el toast. --}}
+                                <template x-if="puedeBorrar">
+                                    <button type="button" class="chip-borrar al-pasar" data-borrar-servicio @click.stop.prevent="borrarServicio(s)"
+                                            :aria-label="textos.quitar_servicio.replace(':nombre', s.nombre)" :title="textos.quitar_servicio.replace(':nombre', s.nombre)">
+                                        <x-icono nombre="cerrar" :tamano="12" />
+                                    </button>
+                                </template>
+                            </div>
                         </template>
                     </div>
                 </div>
