@@ -78,7 +78,10 @@
                             @if ($o->forma_cobro)<div class="muted text-[11.5px]">{{ \App\Models\OrdenTrabajo::etiquetaFormaCobro($o->forma_cobro) }}</div>@endif
                         </td>
                         <td class="acciones">
-                            <a href="{{ route('ordenes.edit', $o) }}" wire:navigate class="btn btn-sm">Ver / Editar</a>
+                            {{-- TODO FACTURACION: aquí irá la acción de facturar la OT (módulo diferido). Hoy solo avisa, sin ir al servidor. --}}
+                            <x-boton variante="secundario" tamano="sm" icono="documento" data-facturar :data-mensaje="__('ordenes.acciones.facturacion_proximamente')"
+                                     x-data x-on:click="Taller.toast({ mensaje: $el.dataset.mensaje, tipo: 'info' })">{{ __('ordenes.acciones.facturar') }}</x-boton>
+                            <x-boton tamano="sm" :href="route('ordenes.edit', $o)">{{ __('ordenes.acciones.ver_editar') }}</x-boton>
                             <x-boton-etiqueta :vehiculo="$o->vehiculo_id" class="btn-sm" />
                         </td>
                     </tr>

@@ -73,6 +73,9 @@ return [
         'guardando' => 'Guardando…',
         'sin_guardar' => 'Cambios sin guardar',
         'imprimir' => 'Imprimir OT (PDF)',
+        'facturar' => 'Facturar',
+        'ver_editar' => 'Ver / Editar',
+        'facturacion_proximamente' => 'La facturación estará disponible próximamente.',
     ],
 
     'recepcion' => [

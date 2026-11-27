@@ -77,6 +77,9 @@ class Listado extends Component
         $this->aplicarEstado($orden, $estado);
     }
 
+    // TODO FACTURACION: aquí irá facturar(int $id) (módulo de facturación diferido; no hay rutas ni lógica todavía).
+    // Hoy el botón "Facturar" del listado solo muestra un toast en el navegador.
+
     public function confirmarEntrega(): void
     {
         $orden = OrdenTrabajo::find($this->entregaPendienteId, ['id', 'codigo', 'estado', 'estado_cobro', 'total', 'fecha_entrega', 'kilometraje_ingreso', 'vehiculo_id']);
