@@ -320,7 +320,7 @@ erDiagram
     }
     ORDENES_TRABAJO {
         string codigo UK "OT-YYYY-NNNN"
-        enum estado "recibido | en_proceso | listo_entrega | entregado | cancelado"
+        enum estado "recibido | en_proceso | entregado (el enum de la BD aún admite listo_entrega y cancelado; no se usan)"
         decimal iva_porcentaje "IVA con que se calculó (se guarda aunque no se aplique)"
         boolean incluye_iva "interruptor Incluir IVA (default true)"
         json checklist "[{nombre, ok, nota, manual}]"
@@ -375,7 +375,7 @@ erDiagram
 | `clientes` | UNIQUE `numero_documento`, `nombres` | Consulta pública por cédula/RUC, búsqueda |
 | `ordenes_trabajo` | UNIQUE `codigo`, `fecha_ingreso`, `(estado, fecha_ingreso)`, `(vehiculo_id, fecha_ingreso)` + FKs | Listado de activas, historial del vehículo |
 | `ot_items` | FK `orden_id` | Detalle de OT |
-| `citas` | `placa`, `(fecha_deseada, hora_inicio)`, `(estado, fecha_deseada, hora_inicio)` | Agenda y KPI de pendientes |
+| `citas` | `placa`, `(fecha_deseada, hora_inicio)`, `(estado, fecha_deseada, hora_inicio)`, `citas_agenda_idx (sede_id, fecha_deseada, hora_inicio)` | Agenda, cupo por franja y sede, KPI de pendientes |
 | `inventarios` | UNIQUE `(producto_id, sede_id)` | Stock por sede |
 | `movimientos_inventario` | `(producto_id, sede_id, created_at)` | Kardex |
 | `users` | UNIQUE `cedula` | Login |
@@ -417,6 +417,9 @@ No hay índice compuesto `(sede_id, estado)` en OT: el listado no filtra por sed
 | `2026_12_01_000003_servicios_sin_categoria_estado_destacado_ni_orden` | Borra los servicios inactivos (sus líneas de OT quedan con `servicio_id = null`) y quita `categoria`, `activo`, `destacado`, `orden` y su índice. `down()` repone las columnas |
 | `2026_12_01_000004_add_iconos_to_empresa_table` | `empresa.favicon` y `empresa.apple_touch_icon` (el logo de la barra usa la columna `logo` que ya existía) |
 | `2026_12_02_000001_permisos_sedes` | Re-sincroniza permisos: `sedes.ver/crear/editar/eliminar` para administrador (y superadmin) |
+| `2026_12_03_000001_ot_solo_tres_estados` | Datos: `listo_entrega` → `en_proceso`; `cancelado` → `entregado` con "- Orden cancelada (estado migrado)" en observaciones. Auditoría `estado_migrado` y traza en `ot_estados`. Sin `down()` |
+| `2026_12_03_000002_indice_agenda_citas` | Índice `citas_agenda_idx`. `down()` da a la FK de `sede_id` su propio índice antes de quitarlo (MySQL quita el implícito) |
+| `2026_12_03_000003_limpia_sedes_y_empleados_de_prueba` | Datos: queda solo la sede Matriz (todo lo de las otras sedes pasa a ella; inventario solo en datos, sumando stock si el producto ya estaba) y solo los empleados de los dos superadmin (técnicos de prueba → OT sin técnico; asesores de prueba → Super Administrador 1; se borran sus usuarios, roles y sesiones). Auditado. Sin fila `empresa` o sin el superadmin no hace nada. Sin `down()` (respaldo previo en `storage/app/respaldos/`) |
 | `2026_12_02_000002_sede_matriz_principal` | Datos: "Matriz — Av. 10 de Agosto N45-120 y Río Palora, Quito" queda como la única principal (se crea si no existe, comparando con `NombreNormalizado`; no borra otras sedes). Sin fila `empresa` no hace nada. Sin `down()` |
 
 ### 7.6 Datos iniciales que vienen de migraciones (no de seeders)
@@ -471,15 +474,12 @@ Transiciones en `config/taller.php → ordenes.transiciones` (el listado solo of
 stateDiagram-v2
     [*] --> recibido: asesor crea OT (código OT-YYYY-NNNN, IVA vigente guardado)
     recibido --> en_proceso
-    recibido --> cancelado
-    en_proceso --> listo_entrega
     en_proceso --> recibido
-    en_proceso --> cancelado
-    listo_entrega --> entregado: si el cobro está pendiente, el modal advierte
-    listo_entrega --> en_proceso
+    en_proceso --> entregado: si el cobro está pendiente, el modal advierte
     entregado --> en_proceso: solo superadmin (reabrir, auditado)
-    cancelado --> en_proceso: solo superadmin (reabrir, auditado)
 ```
+
+Desde el 2026-12-03 la OT tiene **tres estados** (`OrdenTrabajo::ESTADOS`). La migración de datos `2026_12_03_000001` pasó `listo_entrega` → `en_proceso` y `cancelado` → `entregado` (con la línea "- Orden cancelada (estado migrado)" en las observaciones). `ot_estados` conserva los nombres viejos como historia.
 
 Pasos de creación:
 
@@ -515,9 +515,10 @@ El orden de bloqueo (primero `empresa`, luego OT) evitó los deadlocks. **No cam
 
 ### 8.4 Citas
 
-- El cliente elige fecha (hasta `dias_anticipacion_max` días) y una franja.
-- Franjas desde `config/taller.php → citas` (`hora_apertura` 8, `hora_cierre` 14, `duracion_franja_min` 60): `Cita::franjas()`.
-- **No hay límite de capacidad por franja ni por sede**: solo se evita la cita duplicada del mismo vehículo en la misma fecha y franja.
+- **Agenda (2026-12-03)**: solo los días de `config/taller.php → citas.dias_permitidos` (`[6, 7]`, sábado y domingo, ISO-8601), hasta `dias_anticipacion_max` (60) días, franjas de `duracion_franja_min` (60) entre `hora_apertura` (8) y `hora_cierre` (14) (`Cita::franjas()`), con `capacidad_por_franja` (2) vehículos por franja **y sede**. Ocupan cupo las citas en `estados_que_ocupan` (pendiente, confirmada).
+- **Un solo selector** para "Nueva cita (recepción)" y el portal: `<x-selector-cita fecha="…" franja="…">` (Alpine `selectorCita`, `wire:ignore`). Calendario mensual propio (LU…DO; solo los días permitidos se eligen; días llenos tachados) y grilla de franjas con "2 cupos / 1 cupo / Lleno". Elegir día y franja escribe en `$wire` diferido (0 peticiones). La ocupación del mes llega con `$wire.disponibilidadCitas('Y-m')` (trait `App\Livewire\Concerns\DisponibilidadCitas`, `#[Renderless]`): **una consulta agregada** por mes (`AgendaCitas::ocupacionMes`, índice `citas_agenda_idx`).
+- **Servidor**: `App\Services\AgendaCitas::errores()` valida día permitido, fecha no pasada, anticipación, franja existente y que no haya empezado (si es hoy). `AgendaCitas::reservar()` inserta en una transacción que bloquea **primero la fila de la sede** (serializa las reservas aunque la franja esté vacía) y luego las citas de la franja (`lockForUpdate`), cuenta y solo inserta si hay cupo; si no, lanza `App\Exceptions\FranjaCitaLlena` ("Esa franja se acaba de llenar. Elija otra."), el componente limpia la franja y emite `citas-disponibilidad` para que el calendario recargue. Probado con procesos reales en `ConcurrenciaCitasTest` (grupo `mysql`).
+- El portal además evita la cita duplicada del mismo vehículo en la misma fecha y franja. Textos en `lang/es/citas.php`.
 
 ### 8.5 Inventario (segundo dev)
 
@@ -709,7 +710,7 @@ Medición (`MedicionFormularioOtTest`, `docs/REPORTE_2026-11-22_formulario_ot.md
 
 **Borrado rápido con "Deshacer"** (formulario de OT): el × de un ítem del checklist o de un botón de servicio (solo con `catalogos.eliminar`; aparece al pasar el cursor, siempre visible en pantallas táctiles) no abre modal. El navegador quita el elemento (animación `.saliendo`), quita su línea "- Nombre" de Observaciones si estaba marcado y, si era un servicio con línea en la OT abierta, la convierte en ítem libre. `Taller.borrarDiferido` (`resources/js/app.js`) muestra el toast "· Deshacer" 5 s: si nadie deshace, llama a `Formulario::eliminarItemChecklist(nombre)` / `eliminarServicioCatalogo(id)` (`#[Renderless]`, `authorize('catalogos.eliminar')` → 403). Deshacer restaura todo en el navegador y el servidor no se entera. Al navegar (`livewire:navigating`) los pendientes se ejecutan antes de salir; si se cierra la pestaña dentro de los 5 s, el borrado puede no llegar (queda el ítem: lo conservador). Un ítem del checklist marcado en alguna orden se **desactiva** en vez de borrarse (sale del catálogo igual).
 
-**Resumen de la OT**: técnico (solo el nombre) arriba → totales con "Incluir IVA" → junto al TOTAL, `<x-segmentado modelo="estado_cobro">` (diferido) y la forma de cobro (deshabilitada y en "—" con Pendiente) → aviso "Falta: …" al final.
+**Resumen de la OT** (reemplazado por las dos columnas de §8.14): técnico (solo el nombre) arriba → totales con "Incluir IVA" → junto al TOTAL, `<x-segmentado modelo="estado_cobro">` (diferido) y la forma de cobro (deshabilitada y en "—" con Pendiente) → aviso "Falta: …" al final.
 
 **Facturar** (listado de OT): botón sin lógica; toast info en el navegador. `// TODO FACTURACION` en `Ordenes\Listado` y en la vista. No hay rutas de facturación.
 
@@ -718,6 +719,14 @@ Medición (`MedicionFormularioOtTest`, `docs/REPORTE_2026-11-22_formulario_ot.md
 - Eliminar solo sin `empleados`, `ordenes_trabajo`, `citas`, `inventarios`, `movimientos_inventario` ni `facturas` (conteos con el query builder: no se usa código de Inventario ni de Facturación). El toast dice cuáles y cuántos ("1 empleado, 2 órdenes de trabajo y 1 cita").
 - `codigo` (NOT NULL UNIQUE) se genera de las iniciales del nombre. `activa` no se edita en pantalla (todas las de la pantalla son activas).
 - Sede usa `InvalidaCatalogos`: al guardar o borrar se invalida la caché (selector de la OT, portal, citas).
+
+### 8.14 Pulido: listado de OT, agenda de citas, resumen y datos (2026-12-03)
+
+- **Listado de OT** (`.tbl-ot` en `panel.css`): `table-layout: fixed` con anchos para 1366 px (sin scroll horizontal), fecha y hora apiladas, textos truncados con `title`, acciones de ícono de 32 px con tooltip (Facturar · Ver / Editar · Etiqueta QR; `<x-boton-etiqueta :icono="true">`). 1024–1279 px: técnico bajo el cliente e ingreso bajo el código (`.solo-compacto`). < 1024 px: cada `<tr>` se dibuja como tarjeta con CSS grid (una sola marca HTML). Tarjetas: OT activas · Recibidas · En proceso · Citas pendientes.
+- **Agenda de citas**: §8.4.
+- **Resumen de la OT**: dos columnas desde 1024 px (`.resumen-ot`): "Asignación y cobro" (técnico, segmentado Pendiente | Pagado, forma de cobro deshabilitada en "—" con Pendiente) y "Totales" (IVA, subtotal, descuento, IVA, TOTAL). En móvil primero los totales (`order`).
+- **Formularios**: Clientes usa la grilla alineada del registro rápido (`<x-campos-cliente :alineado="true">`, modal md); servicio y precio en una fila; empresas y datos del taller con `form-alineado`. Se quitó el aviso de "contraseña inicial = cédula" de Mi cuenta.
+- **Datos**: una sola sede (Matriz) y solo los empleados de los dos superadmin (migración `2026_12_03_000003`). Los seeders siembran solo eso; los tests crean el personal con `Database\Factories\EmpleadoFactory` y el trait `Tests\Concerns\PersonalDePrueba` (`administrador()`, `segundoAdministrador()`, `tecnico()`, `tecnicos()`).
 
 ---
 
@@ -779,7 +788,7 @@ Colores corporativos (2026-12-02). Única fuente de los hex: el `@theme` de `res
 | Token | Valor | Uso |
 |---|---|---|
 | `azul-800` (corporativo) | `#0B2D5B` | Sidebar, encabezado del portal, títulos, botón primario, enlaces, totales |
-| `azul-900 / 700 / 600 / 100 / 50` | `#071E3D` / `#123E7A` / `#1A4F96` / `#E3EAF4` / `#F1F5FA` | Entregado / hover y activo / info / fondos de info y hover de fila |
+| `azul-900 / 700 / 600 / 100 / 50` | `#071E3D` / `#123E7A` / `#1A4F96` / `#E3EAF4` / `#F1F5FA` | Fondo de modal y menú móvil / hover y activo / info / fondos de info y hover de fila |
 | `amarillo-500` (dinámico) | `#F4B400` | Botón acento (CTA de cada pantalla), barra del ítem activo, anillo de foco, número de sección. Siempre con texto `grafito` |
 | `amarillo-600 / 100 / 50` | `#D99F00` / `#FDF1CC` / `#FFF9E6` | Hover del acento / etiqueta Destacado, fila nueva |
 | `gris-700 / 500 / 400 / 200 / 100 / 50` | `#4B5259` / `#6B7280` / `#9FA6AD` / `#D9DDE1` / `#EEF0F2` / `#F6F7F8` | Texto secundario / placeholder e íconos / bordes y deshabilitados (nunca texto) / bordes / fondos / fondo de página |
@@ -843,6 +852,7 @@ Solo `opacity` y `transform` (los hover de color usan transiciones de color, que
 - Suites del formulario de OT: `FormularioOtChecklistTest` (checklist con ítems propios, validación, notas antiguas, auditoría sin cambios falsos), `FormularioOtPresupuestoTest` (líneas, totales exactos, manipulación, servicio inactivo), `FormularioOtDisenoTest` (tarjetas, barra), `FormularioOtIvaCobroTest` (IVA por OT, formas de cobro, resumen guiado). Medición: `MedicionFormularioOtTest` (grupo `medicion`).
 - Suites de la sesión de errores: `HumoAccionesLivewireTest` (**permanente**: cada componente con su rol, propiedades y acciones con casos borde, y POST real al endpoint de update por pantalla con los 4 perfiles; todo componente nuevo entra aquí), `EntornoConcurrenteTest` (la carrera de `putenv`), `NuevaOt404Test` (secuencia del usuario, ruta real de update, registros que ya no existen), `RegistroErroresTest` (captura, agrupación, bots, privacidad, BD caída, transacción, purga, páginas de error), `SistemaRegistroErroresTest` (pantalla). Helper `tests/Concerns/PeticionLivewire`: hace el POST de update como el navegador.
 - Suites relevantes: `HumoRutasTest` (todas las rutas GET × invitado/sin rol/admin/superadmin), `MontajeComponentesTest` (cada componente con su rol + acciones), `NavegacionTest`, `RendimientoConsultasTest`, `AuditoriaTest`, `SistemaTest`, `ConveniosEliminarTest`, `BugsVerificacionTest`, `ConcurrenciaCodigoOtTest`, `TallerOrdenesTest`, `TallerModulosTest`, auth y settings, `MovimientoCssTest`.
+- Suites del pulido (2026-12-03): `OtTresEstadosTest`, `OrdenesListadoCompactoTest`, `CitasAgendaTest` (días, anticipación, franja pasada, cupo, cancelada libera, disponibilidad del mes; panel y portal), `ConcurrenciaCitasTest` (grupo `mysql`), `LimpiezaDatosPruebaTest`.
 - Toda funcionalidad nueva lleva un test Feature del camino feliz y uno de validación. Antes de un PR: ambas suites en verde.
 
 ---
@@ -914,7 +924,8 @@ gitGraph
 | 17 | CSS de Flux en el bundle del panel | — | **Resuelto** (2026-12-02): ninguna vista usa Flux; se quitaron su import y los restos del starter kit. CSS: 61 KB (12 KB gzip) |
 | 18 | PHP como módulo con hilos en Apache | `mod_php` ZTS comparte el entorno del proceso: con `putenv` las peticiones concurrentes perdían APP_KEY (§8.8) | **Resuelto** con `Env::disablePutenv()`. En producción conviene PHP-FPM/FastCGI de todos modos |
 | 19 | Usuario en 404 de rutas inexistentes | Laravel no inicia la sesión si la ruta no existe: el registro de errores no sabe quién era | Aceptado (registrarlo costaría una sesión por cada bot) |
-| 21 | Sedes "Quito Norte" y "Quito Sur" en la BD local | Existían sin pantalla; la migración creó "Matriz" como principal y no las tocó | **Abierto (dueño)**: borrarlas desde Administración › Sedes si no tienen registros |
+| 21 | Sedes "Quito Norte" y "Quito Sur" en la BD local | — | **Resuelto** (2026-12-03): migración `2026_12_03_000003` las eliminó y pasó todo a Matriz |
+| 23 | Enum `ordenes_trabajo.estado` | Sigue admitiendo `listo_entrega` y `cancelado` (no se alteró la columna) | Aceptado: la aplicación valida contra `OrdenTrabajo::ESTADOS`; quitarlos del enum es una migración de esquema aparte si se quiere |
 | 22 | Bordes de inputs en gris 200 | Pedido por el diseño; contrastan 1.4:1 con el blanco (WCAG 1.4.11 pide 3:1 para el borde de un control) | Aceptado: el campo se identifica por su etiqueta, el hover oscurece el borde a gris 400 y el foco lleva anillo amarillo con contorno azul |
 | 20 | APP_KEY real en `laravel.log` | `RegistroErroresTest` lanza a propósito una excepción con la APP_KEY para comprobar que `registros_error` la redacta; el log de Laravel (canal por defecto) sí la escribe en claro, porque los tests usan la APP_KEY del `.env` | **Abierto**: dar a `phpunit.xml`/`phpunit.mysql.xml` una APP_KEY propia de pruebas o un canal de log aparte. El archivo está en `.gitignore`, pero conviene vaciarlo |
 
