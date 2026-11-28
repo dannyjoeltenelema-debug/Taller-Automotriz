@@ -19,7 +19,7 @@ return [
         'restablecer' => 'Restablecer contraseña',
     ],
     'acceso' => [
-        'informativo' => 'Ingresará con su cédula. La contraseña inicial es la misma cédula; puede cambiarla en Perfil y contraseña.',
+        'informativo' => 'Ingresará con su cédula.',
     ],
     'errores' => [
         'letras' => ':campo solo pueden tener letras y espacios.',

@@ -101,21 +101,17 @@ class MiCuentaTest extends TestCase
         $this->assertDatabaseMissing('sessions', ['id' => 'otra']);
     }
 
-    public function test_el_aviso_de_contrasena_igual_a_la_cedula_aparece_y_desaparece(): void
+    public function test_ya_no_aparece_el_aviso_de_contrasena_inicial(): void
     {
         $user = $this->admin();
-        $aviso = 'Su contraseña inicial es su cédula. Le recomendamos cambiarla.';
+        $aviso = 'Su contraseña inicial es su cédula';
 
-        $this->actingAs($user)->get('/settings/profile')->assertSee($aviso);
-        $lw = Livewire::actingAs($user)->test(MiCuenta::class, ['seccion' => 'contrasena'])->assertSet('contrasenaEsCedula', true)->assertSee($aviso);
-
-        $lw->set('current_password', '1710000009')->set('password', 'nueva-clave-1')->set('password_confirmation', 'nueva-clave-1')
-            ->call('actualizarContrasena')->assertSet('contrasenaEsCedula', false)->assertDontSee($aviso);
-        $this->actingAs($user->fresh())->get('/settings/password')->assertDontSee($aviso);
-
-        // Si un administrador la restablece, vuelve a aparecer.
-        $user->fresh()->forceFill(['password' => '1710000009'])->save();
-        $this->actingAs($user->fresh())->get('/settings/profile')->assertSee($aviso);
+        // Aunque la contraseña siga siendo la cédula, Mi cuenta no muestra el aviso ni calcula nada para él.
+        $this->assertTrue(Hash::check($user->cedula, $user->password));
+        $this->actingAs($user)->get('/settings/profile')->assertOk()->assertDontSee($aviso)->assertDontSee('data-aviso-cedula', false);
+        $this->actingAs($user)->get('/settings/password')->assertOk()->assertDontSee($aviso);
+        $this->assertFalse(property_exists(MiCuenta::class, 'contrasenaEsCedula'));
+        $this->assertArrayNotHasKey('aviso_cedula', __('cuenta.contrasena'));
     }
 
     public function test_sin_rol_del_panel_recibe_403(): void

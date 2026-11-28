@@ -74,10 +74,11 @@
 
     <x-modal model="modalServicio" tamano="md" submit="guardarServicio" titulo="Servicio">
         <x-slot:cabecera>{{ $servicioId ? 'Editar servicio' : 'Nuevo servicio' }}</x-slot:cabecera>
-        <div class="grid gap-3">
+        {{-- Servicio | Precio en una fila; la descripción (larga) a ancho completo. --}}
+        <div class="form-alineado grid grid-cols-1 sm:grid-cols-2 gap-x-3 gap-y-1">
             <x-campo label="Servicio" :req="true" error="servicio.nombre"><input class="inp" wire:model="servicio.nombre" maxlength="120" autocomplete="off"></x-campo>
-            <x-campo label="Descripción (opcional)" error="servicio.descripcion"><input class="inp" wire:model="servicio.descripcion" maxlength="255" autocomplete="off"></x-campo>
-            <x-campo label="Precio ref. (USD, sin IVA)" :req="true" error="servicio.precio_referencial" class="sm:max-w-[240px]"><input class="inp" inputmode="decimal" x-filtro="'decimal'" wire:model="servicio.precio_referencial" placeholder="0.00" autocomplete="off"></x-campo>
+            <x-campo label="Precio ref. (USD, sin IVA)" :req="true" error="servicio.precio_referencial"><input class="inp" inputmode="decimal" x-filtro="'decimal'" wire:model="servicio.precio_referencial" placeholder="0.00" autocomplete="off"></x-campo>
+            <x-campo label="Descripción (opcional)" error="servicio.descripcion" class="sm:col-span-2"><input class="inp" wire:model="servicio.descripcion" maxlength="255" autocomplete="off"></x-campo>
         </div>
         <x-slot:pie>
             <button type="button" class="btn" x-on:click="cerrar()">{{ __('panel.cancelar') }}</button>

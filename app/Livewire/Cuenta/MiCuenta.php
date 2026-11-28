@@ -4,7 +4,6 @@ namespace App\Livewire\Cuenta;
 
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
@@ -39,17 +38,12 @@ class MiCuenta extends Component
 
     public string $password_confirmation = '';
 
-    /** La contraseña sigue siendo la cédula (se comprueba con Hash::check al cargar y deja de mostrarse al cambiarla). */
-    #[Locked]
-    public bool $contrasenaEsCedula = false;
-
     public function mount(string $seccion = 'perfil'): void
     {
         $this->seccion = in_array($seccion, self::SECCIONES, true) ? $seccion : 'perfil';
         $user = $this->usuario();
         $this->name = (string) $user->name;
         $this->email = (string) $user->email;
-        $this->contrasenaEsCedula = $user->cedula !== null && Hash::check($user->cedula, $user->password);
     }
 
     private function usuario(): User
@@ -98,7 +92,6 @@ class MiCuenta extends Component
         $this->cerrarOtrasSesiones($user);
 
         $this->reset('current_password', 'password', 'password_confirmation');
-        $this->contrasenaEsCedula = $user->cedula !== null && Hash::check($user->cedula, $user->password);
         $this->dispatch('toast', mensaje: __('cuenta.contrasena.actualizada'));
     }
 

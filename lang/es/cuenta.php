@@ -20,7 +20,6 @@ return [
         'boton' => 'Actualizar contraseña',
         'actualizando' => 'Actualizando…',
         'actualizada' => 'Contraseña actualizada. Se cerraron sus otras sesiones abiertas.',
-        'aviso_cedula' => 'Su contraseña inicial es su cédula. Le recomendamos cambiarla.',
     ],
     'errores' => [
         'nombre_letras' => 'El nombre solo puede tener letras y espacios.',

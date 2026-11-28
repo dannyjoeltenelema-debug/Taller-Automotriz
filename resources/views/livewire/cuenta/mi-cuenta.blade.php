@@ -13,10 +13,6 @@
     </div>
 
     <div class="max-w-[640px]">
-        @if ($contrasenaEsCedula)
-            <div class="aviso-cuenta mb-3" role="status" data-aviso-cedula>{{ __('cuenta.contrasena.aviso_cedula') }}</div>
-        @endif
-
         @if ($seccion === 'perfil')
             <form class="panel" wire:submit="guardarPerfil" novalidate wire:key="form-perfil">
                 <div class="panel-body form-alineado grid gap-x-3 gap-y-1">

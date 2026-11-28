@@ -233,10 +233,16 @@ class OtResumenTest extends TestCase
         $this->assertLessThan($direccion, $empresa);
     }
 
-    public function test_el_listado_de_clientes_conserva_su_disposicion(): void
+    public function test_el_formulario_de_clientes_usa_la_grilla_del_registro_rapido(): void
     {
         $html = $this->actingAs($this->admin())->get(route('clientes.index', ['nuevo' => 1]))->assertOk()->getContent();
 
-        $this->assertStringNotContainsString('form-alineado', $html);
+        $this->assertStringContainsString('<div class="form-alineado">', $html);
+        $this->assertStringContainsString('modal-caja modal-md', $html);
+        $modal = substr($html, strpos($html, '<div class="form-alineado">'));
+        $this->assertTrue(strpos($modal, 'Tipo de documento') < strpos($modal, 'Número de documento')
+            && strpos($modal, 'Número de documento') < strpos($modal, 'Nombre / Razón social')
+            && strpos($modal, 'Teléfono WhatsApp') < strpos($modal, 'Correo (opcional)')
+            && strpos($modal, 'Correo (opcional)') < strpos($modal, 'Dirección (opcional)'), 'Orden de la grilla de 2 columnas');
     }
 }

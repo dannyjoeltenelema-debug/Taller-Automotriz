@@ -36,7 +36,7 @@
     </section>
 
     <form class="panel max-w-[820px]" wire:submit="guardar" novalidate x-data="focoEnError('guardar')">
-        <div class="panel-body grid sm:grid-cols-2 gap-3">
+        <div class="panel-body form-alineado grid grid-cols-1 sm:grid-cols-2 gap-x-3 gap-y-1">
             <x-campo label="Razón social" :req="true" error="form.razon_social" class="sm:col-span-2"><input class="inp" wire:model="form.razon_social" maxlength="150" autocomplete="off"></x-campo>
             <x-campo label="RUC" :req="true" error="form.ruc"><input class="inp" wire:model="form.ruc" x-filtro="'digitos'" inputmode="numeric" maxlength="13" autocomplete="off"></x-campo>
             <x-campo label="Teléfono / WhatsApp" error="form.telefono"><input class="inp" wire:model="form.telefono" inputmode="tel" maxlength="14" autocomplete="off"></x-campo>

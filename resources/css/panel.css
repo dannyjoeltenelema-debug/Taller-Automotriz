@@ -471,8 +471,6 @@ html.modal-abierto .topbar { padding-right: calc(12px + var(--ancho-scroll, 0px)
     .traza summary { cursor: pointer; color: var(--c-muted); }
     .contador-menu { margin-left: auto; min-width: 20px; padding: 0 6px; border-radius: 999px; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; color: var(--color-grafito); background: var(--color-amarillo-500); }
 
-    /* Aviso de Mi cuenta (contraseña = cédula): color semántico de aviso, siempre con texto. */
-    .aviso-cuenta { padding: 10px 12px; border: 1px solid color-mix(in srgb, var(--color-advertencia) 30%, transparent); border-radius: var(--radius-control); background: var(--color-advertencia-suave); color: var(--color-advertencia); font-size: 13.5px; }
     /* Pestañas de una sección */
     .pestanas { display: flex; gap: 4px; border-bottom: 1px solid var(--c-border); margin-bottom: 16px; }
     .pestana { position: relative; padding: 10px 14px; color: var(--c-muted); font-weight: 500; margin-bottom: -1px; border-bottom: 2px solid transparent; }

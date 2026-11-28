@@ -113,9 +113,10 @@
         </x-slot:pie>
     </x-modal>
 
-    <x-modal model="modal" tamano="lg" submit="guardar" titulo="Cliente">
+    {{-- Misma grilla que el registro rápido: Tipo | Número, Nombre | Teléfono, Correo | Empresa, Dirección. --}}
+    <x-modal model="modal" tamano="md" submit="guardar" titulo="Cliente">
         <x-slot:cabecera>{{ $editandoId ? 'Editar cliente' : 'Nuevo cliente' }}</x-slot:cabecera>
-        <x-campos-cliente :convenios="$convenios" />
+        <div class="form-alineado"><x-campos-cliente :convenios="$convenios" :alineado="true" /></div>
         <x-slot:pie>
             <button type="button" class="btn" x-on:click="cerrar()">{{ __('panel.cancelar') }}</button>
             <x-boton-guardar />

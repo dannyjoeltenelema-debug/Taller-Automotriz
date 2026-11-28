@@ -39,7 +39,7 @@
 
     <x-modal model="modal" tamano="md" submit="guardar" titulo="Empresa colaboradora">
         <x-slot:cabecera>{{ $editandoId ? 'Editar empresa colaboradora' : 'Nueva empresa colaboradora' }}</x-slot:cabecera>
-        <div class="grid sm:grid-cols-2 gap-3">
+        <div class="form-alineado grid grid-cols-1 sm:grid-cols-2 gap-x-3 gap-y-1">
             <x-campo label="Nombre" :req="true" error="nombre" class="sm:col-span-2"><input class="inp" wire:model="nombre" maxlength="150" autocomplete="off"></x-campo>
             <x-campo label="RUC (opcional)" error="ruc"><input class="inp" wire:model="ruc" x-filtro="'digitos'" inputmode="numeric" maxlength="13" placeholder="13 dígitos" autocomplete="off"></x-campo>
             <x-campo label="Contacto (opcional)" error="contacto"><input class="inp" wire:model="contacto" maxlength="120" autocomplete="off"></x-campo>
