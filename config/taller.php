@@ -131,14 +131,11 @@ return [
         // Cargos que pueden registrarse como asesor ("quién recibe") de una OT (selector para usuarios sin empleado).
         'cargos_asesor' => ['admin', 'superadmin'],
 
-        // Transiciones de estado permitidas. 'entregado' y 'cancelado' son finales:
-        // solo el superadmin puede reabrirlos (queda auditado).
+        // Transiciones de estado permitidas. 'entregado' es final: solo el superadmin puede reabrirlo (queda auditado).
         'transiciones' => [
-            'recibido' => ['en_proceso', 'cancelado'],
-            'en_proceso' => ['listo_entrega', 'recibido', 'cancelado'],
-            'listo_entrega' => ['entregado', 'en_proceso'],
+            'recibido' => ['en_proceso'],
+            'en_proceso' => ['entregado', 'recibido'],
             'entregado' => [],
-            'cancelado' => [],
         ],
         // A qué estado vuelve una OT final cuando el superadmin la reabre.
         'reabrir_a' => 'en_proceso',

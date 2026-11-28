@@ -182,12 +182,11 @@ class BugsVerificacionTest extends TestCase
 
         $lw->call('cambiarEstado', $ot->id, 'en_proceso');
         $this->assertSame('en_proceso', $ot->fresh()->estado);
-        $lw->call('cambiarEstado', $ot->id, 'listo_entrega');
 
         // Entregar con cobro pendiente: el modal advierte antes de confirmar.
         $this->assertSame('pendiente', $ot->fresh()->estado_cobro);
         $lw->call('cambiarEstado', $ot->id, 'entregado')->assertSee('cobro pendiente');
-        $this->assertSame('listo_entrega', $ot->fresh()->estado);
+        $this->assertSame('en_proceso', $ot->fresh()->estado);
         $lw->call('confirmarEntrega');
         $this->assertSame('entregado', $ot->fresh()->estado);
 

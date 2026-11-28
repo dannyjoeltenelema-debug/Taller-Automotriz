@@ -27,6 +27,8 @@ class Auditoria extends Model
         'reabierto' => 'Reabrió OT', 'sesion_cerrada' => 'Cerró una sesión', 'cache_limpiada' => 'Limpió cachés',
         'bloqueado' => 'Bloqueó acceso', 'desbloqueado' => 'Desbloqueó acceso', 'password_restablecida' => 'Restableció contraseña',
         'exportado' => 'Exportó', 'error_resuelto' => 'Marcó error resuelto', 'error_reabierto' => 'Reabrió error',
+        // Migraciones de datos (sin usuario): ver database/migrations/2026_12_03_*.
+        'estado_migrado' => 'Migró estado de OT', 'reasignado' => 'Reasignó (limpieza de datos)',
     ];
 
     /** Nombre legible del módulo según el modelo auditado. */

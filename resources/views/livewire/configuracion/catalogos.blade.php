@@ -28,7 +28,7 @@
                         <tr wire:key="c-{{ $c->id }}" @class(['muted' => ! $c->activo])>
                             <td class="w-10 num">{{ $loop->iteration }}</td>
                             <td>{{ $c->nombre }}</td>
-                            <td><span @class(['badge', 'st-listo_entrega' => $c->activo, 'st-entregado' => ! $c->activo])>{{ $c->activo ? 'Activo' : 'Inactivo' }}</span></td>
+                            <td><span @class(['badge', 'st-atendida' => $c->activo, 'st-recibido' => ! $c->activo])>{{ $c->activo ? 'Activo' : 'Inactivo' }}</span></td>
                             <td class="acciones">
                                 <button class="btn btn-sm" wire:click="moverChecklist({{ $c->id }}, -1)" title="Subir" aria-label="Subir {{ $c->nombre }}" @disabled($loop->first)>↑</button>
                                 <button class="btn btn-sm" wire:click="moverChecklist({{ $c->id }}, 1)" title="Bajar" aria-label="Bajar {{ $c->nombre }}" @disabled($loop->last)>↓</button>

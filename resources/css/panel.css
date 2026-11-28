@@ -173,8 +173,8 @@ html.modal-abierto .topbar { padding-right: calc(12px + var(--ancho-scroll, 0px)
     .badge::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; flex: none; }
     .st-recibido {background: var(--color-gris-100); color: var(--color-gris-700); border-color: var(--color-gris-200); }
     .st-en_proceso, .st-confirmada { background: var(--color-azul-100); color: var(--color-azul-800); border-color: color-mix(in srgb, var(--color-azul-600) 25%, transparent); }
-    .st-listo_entrega, .st-pagado, .st-atendida { background: var(--color-exito-suave); color: var(--color-exito); border-color: color-mix(in srgb, var(--color-exito) 25%, transparent); }
-    .st-entregado { background: var(--color-azul-900); color: var(--color-blanco); border-color: var(--color-azul-900); }
+    .st-entregado, .st-pagado, .st-atendida { background: var(--color-exito-suave); color: var(--color-exito); border-color: color-mix(in srgb, var(--color-exito) 25%, transparent); }
+    /* Rojo: citas canceladas y acciones/niveles graves de Sistema (auditoría, logs). */
     .st-cancelado, .st-cancelada { background: var(--color-peligro-suave); color: var(--color-peligro); border-color: color-mix(in srgb, var(--color-peligro) 25%, transparent); }
     .st-pendiente { background: var(--color-advertencia-suave); color: var(--color-advertencia); border-color: color-mix(in srgb, var(--color-advertencia) 25%, transparent); }
     .tag-soon { font-size: 10.5px; font-weight: 500; border: 1px solid var(--c-border); color: var(--c-muted); padding: 0 6px; border-radius: 999px; white-space: nowrap; }
@@ -405,7 +405,7 @@ html.modal-abierto .topbar { padding-right: calc(12px + var(--ancho-scroll, 0px)
     .estado-vacio .icono { color: var(--color-gris-500); }
     .barra-cta-movil { position: sticky; bottom: 0; z-index: 20; padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); background: var(--c-surface); border-top: 1px solid var(--c-border); box-shadow: var(--shadow-elevada); }
 
-    /* Stepper horizontal (vertical en móvil): Recibido → En proceso → Listo para entrega → Entregado. */
+    /* Stepper horizontal (vertical en móvil): Recibido → En proceso → Entregado. */
     .stepper { display: grid; gap: 0; list-style: none; padding: 0; margin: 0; }
     .paso { position: relative; display: flex; gap: 12px; align-items: flex-start; padding-bottom: 18px; }
     .paso:last-child { padding-bottom: 0; }
@@ -419,7 +419,7 @@ html.modal-abierto .topbar { padding-right: calc(12px + var(--ancho-scroll, 0px)
     .paso-completo .paso-texto { color: var(--c-text); }
     .paso-actual .paso-texto { color: var(--c-text); font-weight: 700; }
     @media (min-width: 640px) {
-        .stepper { grid-template-columns: repeat(4, 1fr); }
+        .stepper { grid-auto-flow: column; grid-auto-columns: 1fr; }
         .paso { flex-direction: column; align-items: center; text-align: center; padding-bottom: 0; gap: 8px; }
         .paso::before { left: calc(50% + 16px); right: calc(-50% + 16px); top: 15px; bottom: auto; width: auto; height: 2px; }
         .paso-texto { padding-top: 0; }

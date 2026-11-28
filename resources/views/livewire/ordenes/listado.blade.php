@@ -10,8 +10,8 @@
     {{-- Tarjetas de resumen: número en azul con conteo ascendente (x-contador, 400 ms) y escalonado al cargar. --}}
     <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4 escalonado">
         <div class="kpi"><div class="kpi-label">OT activas</div><div class="kpi-value" x-data x-contador="{{ $kpi['activas'] }}">{{ $kpi['activas'] }}</div></div>
+        <div class="kpi"><div class="kpi-label">Recibidas</div><div class="kpi-value" x-data x-contador="{{ $kpi['recibido'] }}">{{ $kpi['recibido'] }}</div></div>
         <div class="kpi"><div class="kpi-label">En proceso</div><div class="kpi-value" x-data x-contador="{{ $kpi['en_proceso'] }}">{{ $kpi['en_proceso'] }}</div></div>
-        <div class="kpi"><div class="kpi-label">Listas para entrega</div><div class="kpi-value" x-data x-contador="{{ $kpi['listo_entrega'] }}">{{ $kpi['listo_entrega'] }}</div></div>
         <a href="{{ route('citas.index') }}" wire:navigate class="kpi block"><div class="kpi-label">Citas pendientes</div><div class="kpi-value" x-data x-contador="{{ $kpi['citas'] }}">{{ $kpi['citas'] }}</div></a>
     </div>
 

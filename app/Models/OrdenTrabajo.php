@@ -21,12 +21,11 @@ class OrdenTrabajo extends Model
     public const ESTADOS = [
         'recibido' => 'Recibido',
         'en_proceso' => 'En proceso',
-        'listo_entrega' => 'Listo para entrega',
         'entregado' => 'Entregado',
-        'cancelado' => 'Cancelado',
     ];
 
-    public const ESTADOS_ACTIVOS = ['recibido', 'en_proceso', 'listo_entrega'];
+    /** No entregadas. "Listo para entrega" y "Cancelado" se quitaron (migración 2026_12_03_000001). */
+    public const ESTADOS_ACTIVOS = ['recibido', 'en_proceso'];
 
     /** Estados de cobro (etiquetas en lang/es/ordenes.php → cobro.estados). Solo 'pagado' lleva forma de cobro. */
     public const ESTADOS_COBRO = ['pendiente', 'pagado'];
@@ -172,7 +171,7 @@ class OrdenTrabajo extends Model
         return config("taller.ordenes.transiciones.{$estado}", []);
     }
 
-    /** Estado final (entregado, cancelado): sin transiciones configuradas. */
+    /** Estado final (entregado): sin transiciones configuradas. */
     public static function esEstadoFinal(string $estado): bool
     {
         return array_key_exists($estado, self::ESTADOS) && self::transicionesDesde($estado) === [];

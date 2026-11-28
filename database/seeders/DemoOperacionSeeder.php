@@ -101,13 +101,13 @@ class DemoOperacionSeeder extends Seeder
             });
         };
 
-        $entregada = ['en_proceso', 'listo_entrega', 'entregado'];
+        $entregada = ['en_proceso', 'entregado'];
         // Historial (entregadas)
         $ot($v['PBA-4521'], now()->subMonths(7)->format('Y-m-d 09:15'), 40210, [['Cambio de aceite de motor', 35], ['Cambio de filtro de aceite', 8]], [['Aceite 10W-30 sintético (galón)', 1, 32.50]], $entregada, $tecnicos[0], 'efectivo');
         $ot($v['PBA-4521'], now()->subMonths(2)->format('Y-m-d 10:00'), 45380, [['Cambio de aceite de motor', 35], ['Revisión de neumáticos y presión', 10]], [], $entregada, $tecnicos[0], 'tarjeta');
         $ot($v['PDE-5678'], now()->subDays(20)->format('Y-m-d 08:30'), 98120, [['Inspección del sistema de frenos', 45]], [['Rectificación de discos (par)', 1, 40.00]], $entregada, $tecnicos[2], 'transferencia');
         // Activas (dos de clientes de Avianca: una con % y otra como ROL)
-        $ot($v['PCD-1234'], now()->subDays(1)->format('Y-m-d 11:20'), 22500, [['Inspección general de seguridad con informe', 60]], [['Limpieza de cuerpo de aceleración', 1, 15.00]], ['en_proceso', 'listo_entrega'], $tecnicos[1], null, TipoDescuento::Porcentaje, 10);
+        $ot($v['PCD-1234'], now()->subDays(1)->format('Y-m-d 11:20'), 22500, [['Inspección general de seguridad con informe', 60]], [['Limpieza de cuerpo de aceleración', 1, 15.00]], ['en_proceso'], $tecnicos[1], null, TipoDescuento::Porcentaje, 10);
         $ot($v['PDE-5679'], now()->format('Y-m-d 08:45'), 31050, [['Cambio de filtro de combustible', 22], ['Limpieza de motor', 30]], [], ['en_proceso'], $tecnicos[2]);
         $ot($v['PBX-7890'], now()->format('Y-m-d 09:30'), 120400, [['Inspección de suspensión', 18]], [['Cambio de terminales de dirección (mano de obra)', 2, 12.50]], [], null, null, TipoDescuento::Rol);
 

@@ -1,6 +1,6 @@
 {{--
  | Insignia de estado con colores consistentes en todo el sistema (clases .st-* en panel.css):
- | OT (recibido gris · en proceso azul · listo para entrega éxito · entregado azul 900 · cancelado peligro),
+ | OT (recibido gris · en proceso azul · entregado éxito),
  | cobro (pendiente advertencia · pagado éxito) y citas.
  |   <x-estado :estado="$orden->estado" />  ·  <x-estado :estado="$orden->estado_cobro" tipo="cobro" />
 --}}

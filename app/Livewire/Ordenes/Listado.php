@@ -175,8 +175,8 @@ class Listado extends Component
                 : null,
             'kpi' => [
                 'activas' => (int) $conteo->sum(),
+                'recibido' => (int) ($conteo['recibido'] ?? 0),
                 'en_proceso' => (int) ($conteo['en_proceso'] ?? 0),
-                'listo_entrega' => (int) ($conteo['listo_entrega'] ?? 0),
                 'citas' => Cita::where('estado', 'pendiente')->count(),
             ],
         ]);

@@ -85,10 +85,10 @@ class Vehiculo extends Model
         return $this->hasMany(Cita::class);
     }
 
-    /** Última OT no cancelada (para próximo mantenimiento). */
+    /** Última OT (para próximo mantenimiento). */
     public function ultimaOrden(): ?OrdenTrabajo
     {
-        return $this->ordenes()->where('estado', '!=', 'cancelado')->latest('fecha_ingreso')->first();
+        return $this->ordenes()->latest('fecha_ingreso')->first();
     }
 
     public function proximoKilometraje(): ?int

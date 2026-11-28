@@ -38,7 +38,7 @@
             </div>
         </section>
 
-        {{-- ── Estado actual: stepper Recibido → En proceso → Listo para entrega → Entregado ── --}}
+        {{-- ── Estado actual: stepper Recibido → En proceso → Entregado ── --}}
         <x-tarjeta :titulo="__('portal.estado_actual')" icono="herramienta">
             @if ($enCurso && $actual !== false)
                 <p class="ayuda mb-4">{{ __('portal.en_taller', ['codigo' => $enCurso->codigo]) }}</p>

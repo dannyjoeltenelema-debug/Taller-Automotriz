@@ -52,9 +52,8 @@ class Ficha extends Component
     {
         abort_unless($this->vehiculo(), 404); // solo en el montaje (la ruta ya lo resolvió); la ficha no tiene acciones
 
-        // Una sola consulta de OTs no canceladas; de ahí salen historial, en curso y la última OT.
+        // Una sola consulta de OTs; de ahí salen historial, en curso y la última OT.
         $ordenes = $this->vehiculo->ordenes()
-            ->where('estado', '!=', 'cancelado')
             ->orderByDesc('fecha_ingreso')
             ->get(['id', 'vehiculo_id', 'codigo', 'fecha_ingreso', 'estado', 'total', 'kilometraje_ingreso', 'proximo_kilometraje', 'tecnico_id']);
 

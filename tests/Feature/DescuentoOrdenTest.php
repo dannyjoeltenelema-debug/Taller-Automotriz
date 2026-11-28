@@ -135,7 +135,7 @@ class DescuentoOrdenTest extends TestCase
             $pdf = view('pdf.orden', ['orden' => $ot->fresh(['vehiculo.marca', 'cliente.empresaColaboradora', 'asesor', 'tecnico', 'sede', 'items']), 'empresa' => null, 'qr' => ''])->render();
             $this->assertStringContainsString($texto.' (Avianca)', $pdf);
 
-            OrdenTrabajo::where('vehiculo_id', $ot->vehiculo_id)->whereKeyNot($ot->id)->update(['estado' => 'cancelado']);
+            OrdenTrabajo::where('vehiculo_id', $ot->vehiculo_id)->whereKeyNot($ot->id)->update(['estado' => 'entregado']);
             Livewire::test(VistaVehiculo::class, ['token' => $ot->vehiculo->qr_token])->assertSee($texto);
             $ot->update(['estado' => 'entregado']);
             Livewire::test(VistaVehiculo::class, ['token' => $ot->vehiculo->qr_token])->assertSee($texto)->assertDontSee($ot->total);

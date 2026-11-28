@@ -44,7 +44,7 @@
             <div class="muted">RUC {{ $empresa?->ruc }} · {{ $orden->sede->nombre }}<br>{{ $orden->sede->direccion }} · Tel. {{ $orden->sede->telefono ?? $empresa?->telefono }}</div>
         </td>
         <td style="width:24%">
-            <div class="codigo">ORDEN DE TRABAJO<b>{{ $orden->codigo }}</b>{{ OrdenTrabajo::ESTADOS[$orden->estado] }}</div>
+            <div class="codigo">ORDEN DE TRABAJO<b>{{ $orden->codigo }}</b>{{ $orden->estado_label }}</div>
         </td>
         <td style="width:14%; text-align:right">
             <img src="data:image/svg+xml;base64,{{ $qr }}" width="70" height="70" alt="QR">

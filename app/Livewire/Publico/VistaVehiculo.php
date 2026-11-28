@@ -117,9 +117,8 @@ class VistaVehiculo extends Component
 
         $mensaje = "Hola, quisiera información sobre mi vehículo placa {$v->placa_formateada} ({$descripcion}).";
 
-        // Una consulta de OTs no canceladas: de ahí salen el historial, la OT en curso y la última OT.
+        // Una consulta de OTs: de ahí salen el historial, la OT en curso y la última OT.
         $ordenes = $v->ordenes()
-            ->where('estado', '!=', 'cancelado')
             ->orderByDesc('fecha_ingreso')
             ->get(['id', 'vehiculo_id', 'codigo', 'fecha_ingreso', 'estado', 'kilometraje_ingreso', 'proximo_kilometraje', 'descuento_tipo', 'descuento_porcentaje']);
 
@@ -130,7 +129,7 @@ class VistaVehiculo extends Component
             'descripcion' => $descripcion,
             'historial' => $historial,
             'enCurso' => $ordenes->firstWhere(fn ($o) => in_array($o->estado, OrdenTrabajo::ESTADOS_ACTIVOS, true)),
-            // Pasos del stepper: los estados activos y, al final, entregado (cancelado no es un paso).
+            // Pasos del stepper: Recibido → En proceso → Entregado.
             'pasos' => [...OrdenTrabajo::ESTADOS_ACTIVOS, 'entregado'],
             'historialVisible' => (int) config('taller.portal.historial_visible'),
             'proximoKm' => $v->proximoKilometrajeDesde($ordenes->first()),
