@@ -16,8 +16,13 @@ return new class extends Migration
 
     public function down(): void
     {
-        Schema::table('citas', function (Blueprint $table) {
-            // La FK de sede_id conserva su propio índice (creado con la tabla): este se puede quitar.
+        // MySQL quita el índice implícito de la FK de sede_id cuando otro índice empieza por esa columna: antes de borrar
+        // este, la FK necesita uno propio (una sola vez, aunque el rollback se repita).
+        $sinIndicePropio = ! Schema::hasIndex('citas', 'citas_sede_id_idx');
+        Schema::table('citas', function (Blueprint $table) use ($sinIndicePropio) {
+            if ($sinIndicePropio) {
+                $table->index('sede_id', 'citas_sede_id_idx');
+            }
             $table->dropIndex('citas_agenda_idx');
         });
     }
