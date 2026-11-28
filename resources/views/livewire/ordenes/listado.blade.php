@@ -16,53 +16,68 @@
     </div>
 
     <div class="panel">
-        <div class="filtros">
-                <div class="inp-con-icono inp-buscar"><x-icono-vehiculo :tamano="20" class="inp-icono" /><input type="search" wire:model.live.debounce.300ms="buscar" class="inp" aria-label="Buscar orden"
-                       placeholder="Buscar por placa, cédula/RUC, nombre o código OT"></div>
-                <select wire:model.live="estado" class="inp" aria-label="Estado">
-                    <option value="activas">Activas (no entregadas)</option>
-                    @foreach (\App\Models\OrdenTrabajo::ESTADOS as $k => $v)
-                        <option value="{{ $k }}" wire:key="opt-{{ $k }}">{{ $v }}</option>
-                    @endforeach
-                    <option value="todas">Todas</option>
-                </select>
+        <div class="filtros filtros-una-fila">
+            <div class="inp-con-icono inp-buscar"><x-icono-vehiculo :tamano="20" class="inp-icono" /><input type="search" wire:model.live.debounce.300ms="buscar" class="inp" aria-label="Buscar orden"
+                   placeholder="Buscar por placa, cédula/RUC, nombre o código OT"></div>
+            <select wire:model.live="estado" class="inp" aria-label="Estado">
+                <option value="activas" wire:key="opt-activas">Activas (no entregadas)</option>
+                @foreach (\App\Models\OrdenTrabajo::ESTADOS as $k => $v)
+                    <option value="{{ $k }}" wire:key="opt-{{ $k }}">{{ $v }}</option>
+                @endforeach
+                <option value="todas" wire:key="opt-todas">Todas</option>
+            </select>
         </div>
-        <div class="tbl-wrap tbl-listado relative">
+        {{--
+         | Tabla de ancho fijo pensada para 1366 px (.tbl-ot en panel.css): sin scroll horizontal. Entre 1024 y 1279 px el
+         | técnico pasa bajo el cliente y el ingreso bajo el código; bajo 1024 px cada fila se dibuja como tarjeta.
+        --}}
+        <div class="tbl-wrap tbl-listado tbl-ot-wrap relative">
             <x-skeleton-tabla target="buscar,estado" />
-            <table class="tbl">
+            <table class="tbl tbl-ot">
                 <thead>
                 <tr>
-                    <th>Código OT</th>
-                    <th>Ingreso</th>
-                    <th>Placa / Vehículo</th>
-                    <th>Cliente</th>
-                    <th>Técnico</th>
-                    <th class="num">Total</th>
-                    <th>Estado</th>
-                    <th>Cobro</th>
-                    <th class="acciones">Acciones</th>
+                    <th class="c-codigo">Código OT</th>
+                    <th class="c-ingreso">Ingreso</th>
+                    <th class="c-placa">Placa / Vehículo</th>
+                    <th class="c-cliente">Cliente</th>
+                    <th class="c-tecnico">Técnico</th>
+                    <th class="c-total num">Total</th>
+                    <th class="c-estado">Estado</th>
+                    <th class="c-cobro">Cobro</th>
+                    <th class="c-acciones acciones">Acciones</th>
                 </tr>
                 </thead>
                 <tbody>
                 @forelse ($ordenes as $o)
+                    @php
+                        $tecnico = $o->tecnico?->nombre_completo ?? '—';
+                        $vehiculo = $o->vehiculo->marca_modelo;
+                    @endphp
                     <tr wire:key="ot-{{ $o->id }}">
-                        <td><a href="{{ route('ordenes.edit', $o) }}" wire:navigate class="link font-semibold whitespace-nowrap">{{ $o->codigo }}</a></td>
-                        <td class="whitespace-nowrap">{{ $o->fecha_ingreso->format('d/m/Y H:i') }}</td>
-                        <td>
+                        <td class="c-codigo">
+                            <a href="{{ route('ordenes.edit', $o) }}" wire:navigate class="link font-semibold whitespace-nowrap">{{ $o->codigo }}</a>
+                            <div class="ot-sub solo-compacto">{{ $o->fecha_ingreso->format('d/m/Y H:i') }}</div>
+                        </td>
+                        <td class="c-ingreso">
+                            <div class="whitespace-nowrap">{{ $o->fecha_ingreso->format('d/m/Y') }}</div>
+                            <div class="ot-sub">{{ $o->fecha_ingreso->format('H:i') }}</div>
+                        </td>
+                        <td class="c-placa">
                             <span class="placa">{{ $o->vehiculo->placa_formateada }}</span>
-                            <div class="muted text-[12px]">{{ $o->vehiculo->marca_modelo }}</div>
+                            <div class="ot-sub truncate" title="{{ $vehiculo }}">{{ $vehiculo }}</div>
                         </td>
-                        <td>
-                            {{ $o->cliente->nombres }}
-                            <div class="muted text-[12px]">{{ $o->cliente->numero_documento }}</div>
+                        <td class="c-cliente">
+                            <div class="truncate" title="{{ $o->cliente->nombres }}">{{ $o->cliente->nombres }}</div>
+                            <div class="ot-sub truncate">{{ $o->cliente->numero_documento }}</div>
+                            <div class="ot-sub truncate solo-compacto" title="Técnico: {{ $tecnico }}">Técnico: {{ $tecnico }}</div>
                         </td>
-                        <td>{{ $o->tecnico?->nombre_completo ?? '—' }}</td>
-                        <td class="num">{{ \App\Support\Dinero::mostrar($o->total) }}@unless ($o->incluye_iva)<div class="muted text-[11.5px]">{{ __('ordenes.resumen.sin_iva') }}</div>@endunless</td>
-                        <td>
+                        <td class="c-tecnico"><div class="truncate" title="{{ $tecnico }}">{{ $tecnico }}</div></td>
+                        <td class="c-total num">{{ \App\Support\Dinero::mostrar($o->total) }}@unless ($o->incluye_iva)<div class="ot-sub">{{ __('ordenes.resumen.sin_iva') }}</div>@endunless</td>
+                        <td class="c-estado">
                             @php $opciones = $o->estadosElegibles(auth()->user()); @endphp
                             @if (count($opciones) > 1)
                                 {{-- Solo el estado actual y las transiciones permitidas (config/taller.php). --}}
-                                <select class="inp w-[160px] badge st-{{ $o->estado }}"
+                                <select class="inp badge st-{{ $o->estado }}"
                                         wire:key="est-{{ $o->id }}-{{ $o->estado }}-{{ $version }}"
                                         wire:change="cambiarEstado({{ $o->id }}, $event.target.value)" aria-label="Estado de {{ $o->codigo }}">
                                     @foreach ($opciones as $k)
@@ -73,16 +88,16 @@
                                 <x-estado :estado="$o->estado" />
                             @endif
                         </td>
-                        <td>
+                        <td class="c-cobro">
                             <x-estado :estado="$o->estado_cobro" tipo="cobro" />
-                            @if ($o->forma_cobro)<div class="muted text-[11.5px]">{{ \App\Models\OrdenTrabajo::etiquetaFormaCobro($o->forma_cobro) }}</div>@endif
+                            @if ($o->forma_cobro)<div class="ot-sub">{{ \App\Models\OrdenTrabajo::etiquetaFormaCobro($o->forma_cobro) }}</div>@endif
                         </td>
-                        <td class="acciones">
+                        <td class="c-acciones acciones">
                             {{-- TODO FACTURACION: aquí irá la acción de facturar la OT (módulo diferido). Hoy solo avisa, sin ir al servidor. --}}
-                            <x-boton variante="secundario" tamano="sm" icono="documento" data-facturar :data-mensaje="__('ordenes.acciones.facturacion_proximamente')"
-                                     x-data x-on:click="Taller.toast({ mensaje: $el.dataset.mensaje, tipo: 'info' })">{{ __('ordenes.acciones.facturar') }}</x-boton>
-                            <x-boton tamano="sm" :href="route('ordenes.edit', $o)">{{ __('ordenes.acciones.ver_editar') }}</x-boton>
-                            <x-boton-etiqueta :vehiculo="$o->vehiculo_id" class="btn-sm" />
+                            <x-boton variante="icono" icono="documento" :etiqueta="__('ordenes.acciones.facturar')" data-facturar :data-mensaje="__('ordenes.acciones.facturacion_proximamente')"
+                                     x-data x-on:click="Taller.toast({ mensaje: $el.dataset.mensaje, tipo: 'info' })" />
+                            <x-boton variante="icono" icono="editar" :etiqueta="__('ordenes.acciones.ver_editar')" :href="route('ordenes.edit', $o)" />
+                            <x-boton-etiqueta :vehiculo="$o->vehiculo_id" :icono="true" />
                         </td>
                     </tr>
                 @empty
