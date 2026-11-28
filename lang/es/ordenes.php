@@ -46,6 +46,8 @@ return [
     ],
 
     'resumen' => [
+        'asignacion' => 'Asignación y cobro',
+        'totales' => 'Totales',
         'subtotal' => 'Subtotal',
         'descuento' => 'Descuento',
         'iva' => 'IVA :porcentaje%',

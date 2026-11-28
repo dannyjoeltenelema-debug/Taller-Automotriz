@@ -62,16 +62,21 @@ class OrdenesResumenTest extends TestCase
 
     // ───────────── B.4 Resumen ─────────────
 
-    public function test_resumen_con_tecnico_arriba_totales_y_cobro_segmentado_junto_al_total(): void
+    public function test_resumen_en_dos_columnas_asignacion_y_cobro_y_totales(): void
     {
         $html = $this->actingAs($this->admin())->get(route('ordenes.create'))->assertOk()->getContent();
         $resumen = substr($html, strpos($html, 'id="ot-seccion-resumen"'));
 
-        $posiciones = array_map(fn ($marca) => strpos($resumen, $marca), ['data-resumen-tecnico', 'data-resumen-totales', 'data-resumen-cobro', 'data-resumen-falta']);
+        $posiciones = array_map(fn ($marca) => strpos($resumen, $marca), ['data-resumen-tecnico', 'data-resumen-cobro', 'data-resumen-totales', 'data-resumen-falta']);
         $this->assertNotContains(false, $posiciones);
         $ordenadas = $posiciones;
         sort($ordenadas);
-        $this->assertSame($ordenadas, $posiciones, 'Orden: técnico → totales → cobro → falta');
+        $this->assertSame($ordenadas, $posiciones, 'Orden: asignación (técnico → cobro) → totales → falta');
+        $this->assertStringContainsString('class="resumen-ot"', $resumen);
+        $this->assertStringContainsString(__('ordenes.resumen.asignacion'), $resumen);
+        $this->assertStringContainsString(__('ordenes.resumen.totales'), $resumen);
+        // La barra larga del técnico ya no existe: va dentro de la columna de asignación.
+        $this->assertStringNotContainsString('lg:max-w-[560px]', $resumen);
 
         $this->assertStringContainsString('data-segmentado="estado_cobro"', $resumen);
         $this->assertStringNotContainsString('<select class="inp" wire:model="estado_cobro"', $html);

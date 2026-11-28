@@ -355,7 +355,19 @@ html.modal-abierto .topbar { padding-right: calc(12px + var(--ancho-scroll, 0px)
     .tbl-resumen .fila-total td { border-top: 2px solid var(--color-azul-800); font-weight: 700; color: var(--color-azul-800); text-transform: uppercase; letter-spacing: .04em; height: 50px; }
     .tbl-resumen .fila-total .total-ot { text-transform: none; letter-spacing: 0; }
     .tbl .fila-grupo td { height: 32px; background: var(--color-gris-50); font-size: 11.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--c-muted); }
-    .cobro-ot { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: flex-end; gap: 12px; margin-top: 12px; }
+    /* Resumen de la OT: "Asignación y cobro" (izquierda) y "Totales" (derecha) desde 1024 px; en móvil, primero los totales. */
+    .resumen-ot { display: grid; gap: 16px; align-items: stretch; }
+    .resumen-totales { order: -1; }
+    @media (min-width: 1024px) { .resumen-ot { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; } .resumen-totales { order: 0; } }
+    .resumen-caja { display: flex; flex-direction: column; gap: 12px; padding: 16px; border: 1px solid var(--c-border); border-radius: var(--radius-tarjeta); }
+    .resumen-asignacion { background: var(--color-gris-50); }
+    .resumen-totales { background: var(--c-surface); }
+    .resumen-caja-titulo { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: var(--color-gris-700); }
+    .resumen-caja .campo { min-width: 0; }
+    .resumen-cobro { display: grid; gap: 12px; }
+    .resumen-totales .tbl-resumen td { padding-left: 0; padding-right: 0; }
+    .resumen-totales .fila-total td { height: 56px; }
+    .resumen-totales .total-ot { font-size: 26px; }
 
     /* ── Agenda de citas (x-selector-cita): calendario mensual propio y grilla de franjas ── */
     .selector-cita { display: grid; gap: 12px; }

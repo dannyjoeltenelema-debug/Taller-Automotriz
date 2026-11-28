@@ -310,73 +310,81 @@
             </x-seccion-ot>
         @endif
 
-        {{-- ── Resumen: técnico arriba, totales y, junto al TOTAL, el cobro. El estado de la OT no se edita aquí (nace "Recibido"; cambia desde el listado). ── --}}
+        {{--
+         | ── Resumen en dos columnas desde 1024 px: a la izquierda "Asignación y cobro" (técnico, estado y forma de cobro),
+         | a la derecha "Totales" (IVA, subtotal, descuento, IVA y TOTAL). En móvil, primero los totales. El estado de la OT
+         | no se edita aquí (nace "Recibido"; cambia desde el listado).
+        --}}
         <x-seccion-ot id="ot-seccion-resumen" :numero="4 + $sig" :titulo="__('ordenes.secciones.resumen.titulo')" :ayuda="__('ordenes.secciones.resumen.ayuda')">
-            {{-- 1. Técnico (media fila en escritorio, fila completa en móvil). Solo el nombre, sin especialidad. --}}
-            <div class="grid grid-cols-1 lg:grid-cols-2 gap-3 mb-4 items-start" data-resumen-tecnico>
-                <x-campo :label="__('ordenes.campos.tecnico')" error="tecnico_id">
-                    <select class="inp" wire:model="tecnico_id">
-                        <option value="">{{ __('ordenes.campos.sin_asignar') }}</option>
-                        @foreach ($tecnicos as $tec)
-                            <option value="{{ $tec->id }}" wire:key="tec-{{ $tec->id }}">{{ $tec->nombre_completo }}</option>
-                        @endforeach
-                    </select>
-                </x-campo>
-                @if ($this->requiereAsesor)
-                    {{-- Solo un usuario sin empleado vinculado: asesor_id es obligatorio y él no es empleado. --}}
-                    <x-campo :label="__('ordenes.campos.asesor')" :req="true" error="asesor_id">
-                        <select class="inp" wire:model="asesor_id">
-                            <option value="">{{ __('ordenes.campos.seleccione') }}</option>
-                            @foreach ($this->asesores as $as)
-                                <option value="{{ $as->id }}" wire:key="as-{{ $as->id }}">{{ $as->nombre_completo }}</option>
+            <div class="resumen-ot">
+                {{-- Asignación y cobro. Técnico: solo el nombre, sin especialidad. --}}
+                <div class="resumen-caja resumen-asignacion" data-resumen-tecnico>
+                    <div class="resumen-caja-titulo">{{ __('ordenes.resumen.asignacion') }}</div>
+                    <x-campo :label="__('ordenes.campos.tecnico')" error="tecnico_id">
+                        <select class="inp" wire:model="tecnico_id">
+                            <option value="">{{ __('ordenes.campos.sin_asignar') }}</option>
+                            @foreach ($tecnicos as $tec)
+                                <option value="{{ $tec->id }}" wire:key="tec-{{ $tec->id }}">{{ $tec->nombre_completo }}</option>
                             @endforeach
                         </select>
                     </x-campo>
-                @endif
-            </div>
-
-            {{-- 2. Totales en vivo desde $wire (Alpine): solo para mostrar. El primer pintado viene del servidor. --}}
-            <div class="lg:max-w-[560px] lg:ml-auto">
-                <div wire:ignore x-data="resumenOt({
-                        requiereAsesor: @js($this->requiereAsesor), nombresFaltantes: @js(__('ordenes.resumen.faltantes')),
-                        textosDescuento: @js(['ninguno' => __('ordenes.resumen.descuento'), 'rol' => __('ordenes.descuento.linea_rol'), 'porcentaje' => __('ordenes.descuento.linea_porcentaje', ['porcentaje' => '__P__'])]),
-                     })" data-resumen-totales>
-                    {{-- Interruptor de IVA: local (x-model sobre $wire, diferido); el servidor lo respeta al guardar. --}}
-                    <label class="switch-ot mb-2">
-                        <input type="checkbox" role="switch" class="sr-only peer" x-model="$wire.incluye_iva" @checked($incluye_iva)>
-                        <span class="switch-ot-pista" aria-hidden="true"><span class="switch-ot-perilla"></span></span>
-                        <span x-text="@js(__('ordenes.resumen.incluir_iva', ['porcentaje' => '__P__'])).replace('__P__', porcentaje(p.iva))">{{ __('ordenes.resumen.incluir_iva', ['porcentaje' => Dinero::porcentajeLegible($t['porcentaje_iva'])]) }}</span>
-                    </label>
-                    <table class="tbl tbl-resumen">
-                        <tbody>
-                            <tr><td>{{ __('ordenes.resumen.subtotal') }}</td><td class="num" x-text="mostrar(t.subtotal)">{{ Dinero::mostrar($t['subtotal']) }}</td></tr>
-                            <tr data-linea-descuento><td x-text="lineaDescuento">{{ $orden?->etiquetaDescuento() ?? __('ordenes.resumen.descuento') }}</td><td class="num" x-text="(t.descuento > 0 ? '− ' : '') + mostrar(t.descuento)">{{ Dinero::mostrar($t['descuento']) }}</td></tr>
-                            <tr>
-                                <td x-text="t.conIva ? @js(__('ordenes.resumen.iva', ['porcentaje' => '__P__'])).replace('__P__', porcentaje(p.iva)) : @js(__('ordenes.resumen.sin_iva'))">{{ $incluye_iva ? __('ordenes.resumen.iva', ['porcentaje' => Dinero::porcentajeLegible($t['porcentaje_iva'])]) : __('ordenes.resumen.sin_iva') }}</td>
-                                <td class="num" x-text="mostrar(t.iva)">{{ Dinero::mostrar($t['iva']) }}</td>
-                            </tr>
-                            <tr class="fila-total"><td>{{ __('ordenes.resumen.total') }}</td><td class="num total-ot" x-text="mostrar(t.total)">{{ Dinero::mostrar($t['total']) }}</td></tr>
-                        </tbody>
-                    </table>
-                </div>
-
-                {{-- 3. Cobro junto al total: segmentado Pendiente | Pagado (diferido, 0 peticiones). Pendiente deshabilita la
-                     forma de cobro y la deja en "—" (null en $wire); Pagado la exige y aparece con una transición suave. --}}
-                <div class="cobro-ot" data-resumen-cobro x-data x-on:segmentado-cambio="if ($event.detail.valor !== @js(OrdenTrabajo::COBRO_PAGADO)) $wire.forma_cobro = null">
-                    <div>
-                        <span class="lbl" id="ot-cobro-estado">{{ __('ordenes.cobro.estado') }}</span>
-                        <x-segmentado modelo="estado_cobro" :valor="$estado_cobro" :opciones="__('ordenes.cobro.estados')" :etiqueta="__('ordenes.cobro.estado')" />
-                        @error('estado_cobro') <div class="err">{{ $message }}</div> @enderror
-                    </div>
-                    <div class="w-full sm:w-56 cobro-forma" :class="$wire.estado_cobro !== @js(OrdenTrabajo::COBRO_PAGADO) && 'cobro-forma-apagada'">
-                        <x-campo :label="__('ordenes.cobro.forma')" error="forma_cobro">
-                            <select class="inp" wire:model="forma_cobro" data-forma-cobro @disabled($estado_cobro !== OrdenTrabajo::COBRO_PAGADO) x-bind:disabled="$wire.estado_cobro !== @js(OrdenTrabajo::COBRO_PAGADO)">
-                                <option value="">—</option>
-                                @foreach ($formasCobro as $k)
-                                    <option value="{{ $k }}" wire:key="fc-{{ $k }}">{{ in_array($k, OrdenTrabajo::FORMAS_COBRO, true) ? OrdenTrabajo::etiquetaFormaCobro($k) : __('ordenes.forma_anterior', ['forma' => OrdenTrabajo::etiquetaFormaCobro($k)]) }}</option>
+                    @if ($this->requiereAsesor)
+                        {{-- Solo un usuario sin empleado vinculado: asesor_id es obligatorio y él no es empleado. --}}
+                        <x-campo :label="__('ordenes.campos.asesor')" :req="true" error="asesor_id">
+                            <select class="inp" wire:model="asesor_id">
+                                <option value="">{{ __('ordenes.campos.seleccione') }}</option>
+                                @foreach ($this->asesores as $as)
+                                    <option value="{{ $as->id }}" wire:key="as-{{ $as->id }}">{{ $as->nombre_completo }}</option>
                                 @endforeach
                             </select>
                         </x-campo>
+                    @endif
+
+                    {{-- Cobro: segmentado Pendiente | Pagado (diferido, 0 peticiones). Pendiente deja la forma de cobro
+                         deshabilitada y en "—" (null en $wire); Pagado la exige y se enciende con una transición suave. --}}
+                    <div class="resumen-cobro" data-resumen-cobro x-data x-on:segmentado-cambio="if ($event.detail.valor !== @js(OrdenTrabajo::COBRO_PAGADO)) $wire.forma_cobro = null">
+                        <div>
+                            <span class="lbl" id="ot-cobro-estado">{{ __('ordenes.cobro.estado') }}</span>
+                            <x-segmentado modelo="estado_cobro" :valor="$estado_cobro" :opciones="__('ordenes.cobro.estados')" :etiqueta="__('ordenes.cobro.estado')" :bloque="true" />
+                            @error('estado_cobro') <div class="err">{{ $message }}</div> @enderror
+                        </div>
+                        <div class="cobro-forma" :class="$wire.estado_cobro !== @js(OrdenTrabajo::COBRO_PAGADO) && 'cobro-forma-apagada'">
+                            <x-campo :label="__('ordenes.cobro.forma')" error="forma_cobro">
+                                <select class="inp" wire:model="forma_cobro" data-forma-cobro @disabled($estado_cobro !== OrdenTrabajo::COBRO_PAGADO) x-bind:disabled="$wire.estado_cobro !== @js(OrdenTrabajo::COBRO_PAGADO)">
+                                    <option value="">—</option>
+                                    @foreach ($formasCobro as $k)
+                                        <option value="{{ $k }}" wire:key="fc-{{ $k }}">{{ in_array($k, OrdenTrabajo::FORMAS_COBRO, true) ? OrdenTrabajo::etiquetaFormaCobro($k) : __('ordenes.forma_anterior', ['forma' => OrdenTrabajo::etiquetaFormaCobro($k)]) }}</option>
+                                    @endforeach
+                                </select>
+                            </x-campo>
+                        </div>
+                    </div>
+                </div>
+
+                {{-- Totales en vivo desde $wire (Alpine): solo para mostrar. El primer pintado viene del servidor. --}}
+                <div class="resumen-caja resumen-totales">
+                    <div class="resumen-caja-titulo">{{ __('ordenes.resumen.totales') }}</div>
+                    <div wire:ignore x-data="resumenOt({
+                            requiereAsesor: @js($this->requiereAsesor), nombresFaltantes: @js(__('ordenes.resumen.faltantes')),
+                            textosDescuento: @js(['ninguno' => __('ordenes.resumen.descuento'), 'rol' => __('ordenes.descuento.linea_rol'), 'porcentaje' => __('ordenes.descuento.linea_porcentaje', ['porcentaje' => '__P__'])]),
+                         })" data-resumen-totales>
+                        {{-- Interruptor de IVA: local (x-model sobre $wire, diferido); el servidor lo respeta al guardar. --}}
+                        <label class="switch-ot mb-2">
+                            <input type="checkbox" role="switch" class="sr-only peer" x-model="$wire.incluye_iva" @checked($incluye_iva)>
+                            <span class="switch-ot-pista" aria-hidden="true"><span class="switch-ot-perilla"></span></span>
+                            <span x-text="@js(__('ordenes.resumen.incluir_iva', ['porcentaje' => '__P__'])).replace('__P__', porcentaje(p.iva))">{{ __('ordenes.resumen.incluir_iva', ['porcentaje' => Dinero::porcentajeLegible($t['porcentaje_iva'])]) }}</span>
+                        </label>
+                        <table class="tbl tbl-resumen">
+                            <tbody>
+                                <tr><td>{{ __('ordenes.resumen.subtotal') }}</td><td class="num" x-text="mostrar(t.subtotal)">{{ Dinero::mostrar($t['subtotal']) }}</td></tr>
+                                <tr data-linea-descuento><td x-text="lineaDescuento">{{ $orden?->etiquetaDescuento() ?? __('ordenes.resumen.descuento') }}</td><td class="num" x-text="(t.descuento > 0 ? '− ' : '') + mostrar(t.descuento)">{{ Dinero::mostrar($t['descuento']) }}</td></tr>
+                                <tr>
+                                    <td x-text="t.conIva ? @js(__('ordenes.resumen.iva', ['porcentaje' => '__P__'])).replace('__P__', porcentaje(p.iva)) : @js(__('ordenes.resumen.sin_iva'))">{{ $incluye_iva ? __('ordenes.resumen.iva', ['porcentaje' => Dinero::porcentajeLegible($t['porcentaje_iva'])]) : __('ordenes.resumen.sin_iva') }}</td>
+                                    <td class="num" x-text="mostrar(t.iva)">{{ Dinero::mostrar($t['iva']) }}</td>
+                                </tr>
+                                <tr class="fila-total"><td>{{ __('ordenes.resumen.total') }}</td><td class="num total-ot" x-text="mostrar(t.total)">{{ Dinero::mostrar($t['total']) }}</td></tr>
+                            </tbody>
+                        </table>
                     </div>
                 </div>
             </div>
