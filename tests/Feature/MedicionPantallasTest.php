@@ -12,6 +12,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Once;
 use PHPUnit\Framework\Attributes\Group;
+use Tests\Concerns\PersonalDePrueba;
 use Tests\TestCase;
 
 /**
@@ -25,7 +26,7 @@ use Tests\TestCase;
 #[Group('medicion')]
 class MedicionPantallasTest extends TestCase
 {
-    use RefreshDatabase;
+    use PersonalDePrueba, RefreshDatabase;
 
     private const REPETICIONES = 21;
 
@@ -34,7 +35,7 @@ class MedicionPantallasTest extends TestCase
         $this->seed();
         // Se mide el render, no el limitador del portal (30 peticiones/min por IP).
         $this->withoutMiddleware(ThrottleRequests::class);
-        $admin = User::where('cedula', '1710000009')->first();
+        $admin = $this->administrador();
         $super = User::where('cedula', '1729057412')->first();
         $veh = Vehiculo::where('placa', 'PBA4521')->first();
         $ot = OrdenTrabajo::orderBy('id')->first();

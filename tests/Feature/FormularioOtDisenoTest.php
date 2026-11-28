@@ -5,12 +5,13 @@ namespace Tests\Feature;
 use App\Models\OrdenTrabajo;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\Concerns\PersonalDePrueba;
 use Tests\TestCase;
 
 /** Estructura del formulario de OT (FASE 3): tarjetas iguales con ancla, textos desde lang y barra de acciones. */
 class FormularioOtDisenoTest extends TestCase
 {
-    use RefreshDatabase;
+    use PersonalDePrueba, RefreshDatabase;
 
     private const SECCIONES = ['cliente', 'recepcion', 'presupuesto', 'resumen'];
 
@@ -24,7 +25,7 @@ class FormularioOtDisenoTest extends TestCase
 
     private function html(string $url): string
     {
-        return $this->actingAs(User::where('cedula', '1710000009')->firstOrFail())->get($url)->assertOk()->getContent();
+        return $this->actingAs($this->administrador())->get($url)->assertOk()->getContent();
     }
 
     public function test_nueva_ot_tiene_una_tarjeta_por_seccion_con_titulo_y_ancla(): void

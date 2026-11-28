@@ -15,12 +15,13 @@ use Illuminate\Support\Facades\Log;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\Concerns\PersonalDePrueba;
 use Tests\TestCase;
 
 /** Interruptor de IVA por OT, formas de cobro y resumen guiado (FASE 4). */
 class FormularioOtIvaCobroTest extends TestCase
 {
-    use RefreshDatabase;
+    use PersonalDePrueba, RefreshDatabase;
 
     protected function setUp(): void
     {
@@ -30,7 +31,7 @@ class FormularioOtIvaCobroTest extends TestCase
 
     private function admin(): User
     {
-        return User::where('cedula', '1710000009')->firstOrFail();
+        return $this->administrador();
     }
 
     /** Nueva OT de un cliente sin convenio con una línea de $100. */

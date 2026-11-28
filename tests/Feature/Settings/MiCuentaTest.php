@@ -8,12 +8,13 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Livewire\Livewire;
+use Tests\Concerns\PersonalDePrueba;
 use Tests\TestCase;
 
 /** Mi cuenta: solo Perfil y Contraseña, con el layout del panel (sin Flux). */
 class MiCuentaTest extends TestCase
 {
-    use RefreshDatabase;
+    use PersonalDePrueba, RefreshDatabase;
 
     protected function setUp(): void
     {
@@ -24,7 +25,7 @@ class MiCuentaTest extends TestCase
     /** María (administradora): en los seeders su contraseña es su cédula. */
     private function admin(): User
     {
-        return User::where('cedula', '1710000009')->firstOrFail();
+        return $this->administrador();
     }
 
     public function test_solo_perfil_y_contrasena_con_el_layout_del_panel(): void

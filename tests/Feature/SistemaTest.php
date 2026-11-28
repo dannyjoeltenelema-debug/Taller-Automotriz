@@ -14,11 +14,12 @@ use App\Services\GestorConvenios;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
+use Tests\Concerns\PersonalDePrueba;
 use Tests\TestCase;
 
 class SistemaTest extends TestCase
 {
-    use RefreshDatabase;
+    use PersonalDePrueba, RefreshDatabase;
 
     private const RUTAS = [
         '/panel/sistema/auditoria', '/panel/sistema/sesiones', '/panel/sistema/errores',
@@ -38,7 +39,7 @@ class SistemaTest extends TestCase
 
     private function admin(): User
     {
-        return User::where('cedula', '1710000009')->first();
+        return $this->administrador();
     }
 
     public function test_solo_el_superadmin_entra_a_sistema(): void

@@ -16,12 +16,13 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Once;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
+use Tests\Concerns\PersonalDePrueba;
 use Tests\TestCase;
 
 /** Selector de empresa colaboradora en el registro rápido de cliente y vehículo (formulario de OT). */
 class RegistroRapidoConvenioTest extends TestCase
 {
-    use RefreshDatabase;
+    use PersonalDePrueba, RefreshDatabase;
 
     protected function setUp(): void
     {
@@ -31,7 +32,7 @@ class RegistroRapidoConvenioTest extends TestCase
 
     private function admin(): User
     {
-        return User::where('cedula', '1710000009')->firstOrFail();
+        return $this->administrador();
     }
 
     private function alta(string $cedula, string $placa): Testable

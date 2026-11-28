@@ -14,6 +14,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\Concerns\PersonalDePrueba;
 use Tests\TestCase;
 
 /**
@@ -22,7 +23,7 @@ use Tests\TestCase;
  */
 class ConveniosNombreUnicoTest extends TestCase
 {
-    use RefreshDatabase;
+    use PersonalDePrueba, RefreshDatabase;
 
     protected function setUp(): void
     {
@@ -36,7 +37,7 @@ class ConveniosNombreUnicoTest extends TestCase
 
     private function admin(): User
     {
-        return User::where('cedula', '1710000009')->firstOrFail();
+        return $this->administrador();
     }
 
     private function crear(string $nombre)

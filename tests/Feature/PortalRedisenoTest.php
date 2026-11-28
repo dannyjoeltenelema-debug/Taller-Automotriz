@@ -9,12 +9,13 @@ use App\Models\User;
 use App\Models\Vehiculo;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
+use Tests\Concerns\PersonalDePrueba;
 use Tests\TestCase;
 
 /** Portal del cliente rediseñado: búsqueda con segmentado, tarjeta del vehículo, stepper, línea de tiempo y vacíos. */
 class PortalRedisenoTest extends TestCase
 {
-    use RefreshDatabase;
+    use PersonalDePrueba, RefreshDatabase;
 
     protected function setUp(): void
     {
@@ -109,7 +110,7 @@ class PortalRedisenoTest extends TestCase
             }
         }
 
-        $admin = User::where('cedula', '1710000009')->first();
+        $admin = $this->administrador();
         $this->actingAs($admin)->get(route('vehiculos.create'))->assertOk()->assertSee('vehiculo_icono-32.webp', false)->assertSee('alt=""', false);
         $this->actingAs($admin)->get(route('ordenes.index'))->assertOk()->assertSee('vehiculo_icono-32.webp', false);
         $this->actingAs($admin)->get(route('vehiculos.show', Vehiculo::first()))->assertOk()->assertSee('vehiculo_icono-32.webp', false);

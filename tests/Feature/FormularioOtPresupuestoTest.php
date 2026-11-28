@@ -13,12 +13,13 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Log;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
+use Tests\Concerns\PersonalDePrueba;
 use Tests\TestCase;
 
 /** Presupuesto de la OT editado en el navegador ($wire.items) y recalculado en el servidor al guardar (FASE 2). */
 class FormularioOtPresupuestoTest extends TestCase
 {
-    use RefreshDatabase;
+    use PersonalDePrueba, RefreshDatabase;
 
     protected function setUp(): void
     {
@@ -28,7 +29,7 @@ class FormularioOtPresupuestoTest extends TestCase
 
     private function admin(): User
     {
-        return User::where('cedula', '1710000009')->firstOrFail();
+        return $this->administrador();
     }
 
     /** Nueva OT de un cliente de Avianca con 10 % de descuento en la orden, lista para recibir líneas. */

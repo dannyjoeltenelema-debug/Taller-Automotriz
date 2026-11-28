@@ -16,12 +16,13 @@ use Illuminate\Support\Facades\Route;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Role;
 use Spatie\Permission\PermissionRegistrar;
+use Tests\Concerns\PersonalDePrueba;
 use Tests\TestCase;
 
 /** Botón "Facturar" del listado de OT: solo avisa que llegará pronto; sin rutas ni lógica de facturación. */
 class OrdenesFacturarTest extends TestCase
 {
-    use RefreshDatabase;
+    use PersonalDePrueba, RefreshDatabase;
 
     protected function setUp(): void
     {
@@ -31,7 +32,7 @@ class OrdenesFacturarTest extends TestCase
 
     private function admin(): User
     {
-        return User::where('cedula', '1710000009')->firstOrFail();
+        return $this->administrador();
     }
 
     /** Administrador cuyo rol perdió el permiso de eliminar en catálogos (puede crear órdenes, no borrar del catálogo). */
@@ -40,7 +41,7 @@ class OrdenesFacturarTest extends TestCase
         Role::findByName('administrador', 'web')->revokePermissionTo('catalogos.eliminar');
         app(PermissionRegistrar::class)->forgetCachedPermissions();
 
-        return User::where('cedula', '1712345675')->firstOrFail()->fresh();
+        return $this->segundoAdministrador()->fresh();
     }
 
     // ───────────── B.5 Facturar ─────────────

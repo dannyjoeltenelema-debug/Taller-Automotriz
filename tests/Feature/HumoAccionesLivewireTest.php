@@ -21,6 +21,7 @@ use Illuminate\Support\Facades\Route;
 use Livewire\Livewire as LW;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 use Tests\Concerns\PeticionLivewire;
+use Tests\Concerns\PersonalDePrueba;
 use Tests\TestCase;
 use Throwable;
 
@@ -36,7 +37,7 @@ use Throwable;
  */
 class HumoAccionesLivewireTest extends TestCase
 {
-    use PeticionLivewire, RefreshDatabase;
+    use PersonalDePrueba, PeticionLivewire, RefreshDatabase;
 
     private User $admin;
 
@@ -47,7 +48,7 @@ class HumoAccionesLivewireTest extends TestCase
         parent::setUp();
         $this->seed();
         $this->withoutMiddleware(ThrottleRequests::class);
-        $this->admin = User::where('cedula', '1710000009')->firstOrFail();  // con empleado vinculado
+        $this->admin = $this->administrador();  // con empleado vinculado
         $this->super = User::where('cedula', '1729057412')->firstOrFail();
         $this->super->empleado->update(['user_id' => null]); // caso borde: superadmin sin empleado vinculado
     }
@@ -70,8 +71,8 @@ class HumoAccionesLivewireTest extends TestCase
 
             return $e->id;
         };
-        $tecnicoOtraSede = fn () => Empleado::where('cargo', 'tecnico')->value('id');
-        $asesor = fn () => Empleado::where('cedula', '1712345675')->value('id'); // administrador sin historial propio de demo
+        $tecnicoOtraSede = fn () => $this->tecnico()->id;
+        $asesor = fn () => $this->segundoAdministrador()->empleado->id; // administrador sin historial propio de demo
         $servicio = fn () => Servicio::value('id');
         $cita = fn () => Cita::value('id');
         $checklist = fn () => ChecklistItem::firstOrCreate(['nombre' => 'Luces'])->id;

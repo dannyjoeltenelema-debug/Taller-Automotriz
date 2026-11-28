@@ -8,6 +8,7 @@ use Illuminate\Routing\Middleware\ThrottleRequests;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 use PHPUnit\Framework\Attributes\Group;
+use Tests\Concerns\PersonalDePrueba;
 use Tests\TestCase;
 
 /**
@@ -21,7 +22,7 @@ use Tests\TestCase;
 #[Group('medicion')]
 class MedicionAccionesTest extends TestCase
 {
-    use RefreshDatabase;
+    use PersonalDePrueba, RefreshDatabase;
 
     private const REPETICIONES = 7;
 
@@ -29,7 +30,7 @@ class MedicionAccionesTest extends TestCase
     {
         $this->seed();
         $this->withoutMiddleware(ThrottleRequests::class);
-        $admin = User::where('cedula', '1710000009')->firstOrFail();
+        $admin = $this->administrador();
         $super = User::where('cedula', '1729057412')->firstOrFail();
         $params = ['orden' => DB::table('ordenes_trabajo')->min('id'), 'vehiculo' => DB::table('vehiculos')->min('id'),
             'token' => DB::table('vehiculos')->orderBy('id')->value('qr_token')];

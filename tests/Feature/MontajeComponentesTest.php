@@ -14,6 +14,7 @@ use App\Models\User;
 use App\Models\Vehiculo;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire as LW;
+use Tests\Concerns\PersonalDePrueba;
 use Tests\TestCase;
 
 /**
@@ -22,7 +23,7 @@ use Tests\TestCase;
  */
 class MontajeComponentesTest extends TestCase
 {
-    use RefreshDatabase;
+    use PersonalDePrueba, RefreshDatabase;
 
     private User $admin;
 
@@ -32,7 +33,7 @@ class MontajeComponentesTest extends TestCase
     {
         parent::setUp();
         $this->seed();
-        $this->admin = User::where('cedula', '1710000009')->first();
+        $this->admin = $this->administrador();
         $this->super = User::where('cedula', '1729057412')->first();
     }
 

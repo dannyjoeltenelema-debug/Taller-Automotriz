@@ -14,18 +14,19 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Livewire\Livewire;
+use Tests\Concerns\PersonalDePrueba;
 use Tests\TestCase;
 
 /** Catálogos: servicios en una sola tabla (sin categoría ni estado; destacados por uso) y checklist de recepción. */
 class CatalogosTest extends TestCase
 {
-    use RefreshDatabase;
+    use PersonalDePrueba, RefreshDatabase;
 
     protected function setUp(): void
     {
         parent::setUp();
         $this->seed();
-        $this->actingAs(User::where('cedula', '1710000009')->firstOrFail());
+        $this->actingAs($this->administrador());
         // Punto de partida conocido: ninguna línea de servicio fijo en las OT de demo.
         OtItem::where('tipo', 'servicio_fijo')->get()->each->delete();
         ServiciosDestacados::olvidar();

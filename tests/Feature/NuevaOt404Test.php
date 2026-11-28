@@ -13,6 +13,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Livewire\Livewire as LW;
 use Tests\Concerns\PeticionLivewire;
+use Tests\Concerns\PersonalDePrueba;
 use Tests\TestCase;
 
 /**
@@ -24,7 +25,7 @@ use Tests\TestCase;
  */
 class NuevaOt404Test extends TestCase
 {
-    use PeticionLivewire, RefreshDatabase;
+    use PersonalDePrueba, PeticionLivewire, RefreshDatabase;
 
     private User $super;
 
@@ -57,8 +58,8 @@ class NuevaOt404Test extends TestCase
             ->set('kilometraje_ingreso', '1000')
             ->call('agregarServicio', $servicio->id)->call('agregarLibre')->set('items.1.descripcion', 'Lavado')
             ->call('quitarItem', 1)
-            ->set('tecnico_id', (string) DB::table('empleados')->where('cargo', 'tecnico')->value('id'))
-            ->set('asesor_id', (string) DB::table('empleados')->where('cedula', '1712345675')->value('id'))
+            ->set('tecnico_id', (string) $this->tecnico()->id)
+            ->set('asesor_id', (string) $this->segundoAdministrador()->empleado->id)
             ->call('guardar')->assertHasNoErrors()->assertRedirect();
 
         $cliente = Cliente::where('numero_documento', '1710034065')->firstOrFail();
@@ -127,7 +128,7 @@ class NuevaOt404Test extends TestCase
 
     public function test_convenio_eliminado_con_el_modal_abierto_no_bloquea_la_pantalla(): void
     {
-        $admin = User::where('cedula', '1710000009')->firstOrFail();
+        $admin = $this->administrador();
         $e = EmpresaColaboradora::create(['nombre' => 'CFN']);
         $lw = LW::actingAs($admin)->test(Livewire\Convenios\Listado::class)->call('confirmarEliminar', $e->id);
 
@@ -139,7 +140,7 @@ class NuevaOt404Test extends TestCase
 
     public function test_acciones_de_listados_con_id_inexistente_avisan_sin_404(): void
     {
-        $admin = User::where('cedula', '1710000009')->firstOrFail();
+        $admin = $this->administrador();
         $casos = [
             [Livewire\Ordenes\Listado::class, 'cambiarEstado', [999999, 'en_proceso']],
             [Livewire\Clientes\Listado::class, 'editar', [999999]],

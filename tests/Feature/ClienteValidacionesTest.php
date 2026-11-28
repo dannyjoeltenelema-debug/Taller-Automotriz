@@ -9,12 +9,13 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\Concerns\PersonalDePrueba;
 use Tests\TestCase;
 
 /** Reglas de cliente (App\Support\ReglasCliente): las mismas en Clientes y en el registro rápido de la OT. */
 class ClienteValidacionesTest extends TestCase
 {
-    use RefreshDatabase;
+    use PersonalDePrueba, RefreshDatabase;
 
     private const VALIDO = ['tipo_documento' => 'cedula', 'numero_documento' => '1715550008', 'nombres' => 'José Ñandú Güell', 'telefono' => '0991112222'];
 
@@ -22,7 +23,7 @@ class ClienteValidacionesTest extends TestCase
     {
         parent::setUp();
         $this->seed();
-        $this->actingAs(User::where('cedula', '1710000009')->firstOrFail());
+        $this->actingAs($this->administrador());
     }
 
     public static function invalidos(): array

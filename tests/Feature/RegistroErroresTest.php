@@ -17,12 +17,13 @@ use Illuminate\Support\Facades\Route;
 use Livewire\Livewire;
 use Tests\Concerns\PeticionLivewire;
 use Tests\Support\ComponenteQueFalla;
+use Tests\Concerns\PersonalDePrueba;
 use Tests\TestCase;
 
 /** Registro de errores (tabla registros_error): captura, agrupación, privacidad y que nunca rompa la petición. */
 class RegistroErroresTest extends TestCase
 {
-    use PeticionLivewire, RefreshDatabase;
+    use PersonalDePrueba, PeticionLivewire, RefreshDatabase;
 
     private User $admin;
 
@@ -33,7 +34,7 @@ class RegistroErroresTest extends TestCase
         parent::setUp();
         $this->seed();
         $this->withoutMiddleware(ThrottleRequests::class);
-        $this->admin = User::where('cedula', '1710000009')->firstOrFail();
+        $this->admin = $this->administrador();
         $this->super = User::where('cedula', '1729057412')->firstOrFail();
 
         Livewire::component('prueba-falla', ComponenteQueFalla::class);

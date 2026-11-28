@@ -10,12 +10,13 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
+use Tests\Concerns\PersonalDePrueba;
 use Tests\TestCase;
 
 /** Empresas colaboradoras: columnas de la tabla y acción "Agregar" (asignar y quitar clientes). */
 class EmpresasAgregarClientesTest extends TestCase
 {
-    use RefreshDatabase;
+    use PersonalDePrueba, RefreshDatabase;
 
     private EmpresaColaboradora $avianca;
 
@@ -28,7 +29,7 @@ class EmpresasAgregarClientesTest extends TestCase
 
     private function admin(): User
     {
-        return User::where('cedula', '1710000009')->firstOrFail();
+        return $this->administrador();
     }
 
     private function clienteLibre(string $doc = '1713175071', string $nombre = 'Rosa Pazmiño'): Cliente

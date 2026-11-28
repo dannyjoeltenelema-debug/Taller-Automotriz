@@ -16,6 +16,7 @@ use Illuminate\Routing\Route as Ruta;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Storage;
 use Spatie\Permission\Middleware\RoleMiddleware;
+use Tests\Concerns\PersonalDePrueba;
 use Tests\TestCase;
 
 /**
@@ -31,7 +32,7 @@ use Tests\TestCase;
  */
 class HumoRutasTest extends TestCase
 {
-    use RefreshDatabase;
+    use PersonalDePrueba, RefreshDatabase;
 
     /** Rutas de paquetes (assets) y las que requieren una URL firmada o un token de correo. */
     private const OMITIR = ['_debugbar', 'flux/', 'livewire-', 'storage/', 'verify-email/{id}/{hash}'];
@@ -47,7 +48,7 @@ class HumoRutasTest extends TestCase
         $perfiles = [
             'invitado' => null,
             'sin_rol' => User::factory()->create(),
-            'administrador' => User::where('cedula', '1710000009')->first(),
+            'administrador' => $this->administrador(),
             'superadmin' => User::where('cedula', '1729057412')->first(),
         ];
         $foto = $this->fotoDePrueba();

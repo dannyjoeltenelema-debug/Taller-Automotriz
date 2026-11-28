@@ -9,12 +9,13 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
+use Tests\Concerns\PersonalDePrueba;
 use Tests\TestCase;
 
 /** Sistema > Registro de errores: solo superadmin, filtros, detalle, PDF. */
 class SistemaRegistroErroresTest extends TestCase
 {
-    use RefreshDatabase;
+    use PersonalDePrueba, RefreshDatabase;
 
     private User $admin;
 
@@ -24,7 +25,7 @@ class SistemaRegistroErroresTest extends TestCase
     {
         parent::setUp();
         $this->seed();
-        $this->admin = User::where('cedula', '1710000009')->firstOrFail();
+        $this->admin = $this->administrador();
         $this->super = User::where('cedula', '1729057412')->firstOrFail();
     }
 

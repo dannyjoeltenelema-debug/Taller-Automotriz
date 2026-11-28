@@ -21,12 +21,13 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Role;
+use Tests\Concerns\PersonalDePrueba;
 use Tests\TestCase;
 
 /** CRUD de clientes y vehículos: ver detalle y borrado DEFINITIVO, bloqueado si hay historial (OT o citas). */
 class ClientesVehiculosEliminarTest extends TestCase
 {
-    use RefreshDatabase;
+    use PersonalDePrueba, RefreshDatabase;
 
     protected function setUp(): void
     {
@@ -37,12 +38,12 @@ class ClientesVehiculosEliminarTest extends TestCase
 
     private function admin(): User
     {
-        return User::where('cedula', '1710000009')->firstOrFail();
+        return $this->administrador();
     }
 
     private function asesor(): User
     {
-        return User::where('cedula', '1712345675')->firstOrFail();
+        return $this->segundoAdministrador();
     }
 
     private function clienteNuevo(string $doc = 'AB12345'): Cliente

@@ -15,12 +15,13 @@ use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use Livewire\Volt\Volt;
 use Spatie\Permission\Models\Role;
+use Tests\Concerns\PersonalDePrueba;
 use Tests\TestCase;
 
 /** Empleados: tres cargos, acceso con cédula (sale del cargo), restablecer contraseña y eliminar. */
 class EmpleadosAccesoTest extends TestCase
 {
-    use RefreshDatabase;
+    use PersonalDePrueba, RefreshDatabase;
 
     protected function setUp(): void
     {
@@ -40,18 +41,19 @@ class EmpleadosAccesoTest extends TestCase
 
     private function admin(): User
     {
-        return $this->usuario('1710000009');
+        return $this->administrador();
     }
 
     /** Diego: administrador (era el asesor de los seeders). */
     private function otroAdmin(): User
     {
-        return $this->usuario('1712345675');
+        return $this->segundoAdministrador();
     }
 
-    private function tecnico(): Empleado
+    /** Jorge Chicaiza: técnico sin usuario. */
+    private function jorge(): Empleado
     {
-        return Empleado::where('cedula', '1804567897')->firstOrFail();
+        return $this->tecnicos()[2];
     }
 
     private function nuevo(User $quien, array $form = []): Testable
@@ -180,7 +182,7 @@ class EmpleadosAccesoTest extends TestCase
     public function test_pasar_de_tecnico_a_administrador_crea_el_usuario_y_volver_a_tecnico_lo_elimina(): void
     {
         config(['session.driver' => 'database']);
-        $tecnico = $this->tecnico();
+        $tecnico = $this->jorge();
 
         Livewire::actingAs($this->admin())->test(Listado::class)->call('editar', $tecnico->id)->set('form.cargo', 'admin')->call('guardar')->assertHasNoErrors();
         $user = $tecnico->fresh()->user;
@@ -241,8 +243,8 @@ class EmpleadosAccesoTest extends TestCase
         $this->assertTrue(Hash::check($super->cedula, $super->fresh()->password));
 
         // Técnico: sin usuario, sin botón.
-        Livewire::actingAs($this->admin())->test(Listado::class)->assertDontSeeHtml("confirmarRestablecer({$this->tecnico()->id})")
-            ->call('confirmarRestablecer', $this->tecnico()->id)->assertSet('restableciendoId', null)->assertDispatched('toast', tipo: 'error');
+        Livewire::actingAs($this->admin())->test(Listado::class)->assertDontSeeHtml("confirmarRestablecer({$this->jorge()->id})")
+            ->call('confirmarRestablecer', $this->jorge()->id)->assertSet('restableciendoId', null)->assertDispatched('toast', tipo: 'error');
     }
 
     // ───────────── Eliminar ─────────────
@@ -265,7 +267,8 @@ class EmpleadosAccesoTest extends TestCase
         config(['session.driver' => 'database']);
         $diego = $this->otroAdmin();
         $empleado = $diego->empleado;
-        $ot = OrdenTrabajo::where('asesor_id', $empleado->id)->firstOrFail();
+        $ot = OrdenTrabajo::firstOrFail();
+        $ot->update(['asesor_id' => $empleado->id]); // historial: recibió una OT
         $this->sesion($diego);
 
         $lw = Livewire::actingAs($this->admin())->test(Listado::class)
@@ -287,7 +290,8 @@ class EmpleadosAccesoTest extends TestCase
 
     public function test_un_tecnico_con_historial_sale_de_los_selectores_de_tecnico(): void
     {
-        $tecnico = Empleado::whereIn('id', OrdenTrabajo::whereNotNull('tecnico_id')->select('tecnico_id'))->firstOrFail();
+        $tecnico = $this->jorge();
+        OrdenTrabajo::firstOrFail()->update(['tecnico_id' => $tecnico->id]); // historial: tiene una OT
 
         Livewire::actingAs($this->admin())->test(Listado::class)->call('confirmarEliminar', $tecnico->id)->call('eliminar');
 
@@ -299,6 +303,7 @@ class EmpleadosAccesoTest extends TestCase
 
     public function test_columnas_rol_y_filtros(): void
     {
+        $this->tecnicos();
         $lw = Livewire::actingAs($this->admin())->test(Listado::class);
         $html = $lw->html();
         preg_match('/<thead>(.*?)<\/thead>/s', $html, $m);

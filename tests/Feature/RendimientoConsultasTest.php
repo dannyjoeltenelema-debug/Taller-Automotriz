@@ -22,6 +22,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Once;
 use Livewire\Livewire;
+use Tests\Concerns\PersonalDePrueba;
 use Tests\TestCase;
 
 /**
@@ -34,7 +35,7 @@ use Tests\TestCase;
  */
 class RendimientoConsultasTest extends TestCase
 {
-    use RefreshDatabase;
+    use PersonalDePrueba, RefreshDatabase;
 
     private const MAX_CONSULTAS_LISTADO = 10;
 
@@ -51,7 +52,7 @@ class RendimientoConsultasTest extends TestCase
 
     private function admin(): User
     {
-        return User::where('cedula', '1710000009')->first();
+        return $this->administrador();
     }
 
     /** Ejecuta $fn como un request nuevo y devuelve el SQL ejecutado. */
@@ -82,8 +83,8 @@ class RendimientoConsultasTest extends TestCase
     private function masDatos(int $n): void
     {
         $sede = Sede::first();
-        $asesor = Empleado::where('cedula', '1712345675')->first();
-        $tecnico = Empleado::tecnicosActivos()->first();
+        $asesor = $this->segundoAdministrador()->empleado;
+        $tecnico = $this->tecnico();
         $marcas = Marca::pluck('id');
 
         DB::transaction(function () use ($n, $sede, $asesor, $tecnico, $marcas) {
@@ -116,6 +117,8 @@ class RendimientoConsultasTest extends TestCase
             'citas' => '/panel/citas', 'empleados' => '/panel/empleados', 'convenios' => '/panel/empresas-colaboradoras',
         ];
 
+        // Las OT de demo nacen sin técnico: con una que lo tenga, la carga de técnicos se cuenta también en "antes".
+        OrdenTrabajo::query()->whereKey(OrdenTrabajo::activas()->min('id'))->update(['tecnico_id' => $this->tecnico()->id]);
         $this->get200('/panel/ordenes'); // calienta la caché de catálogos
         $antes = array_map(fn ($u) => count($this->get200($u)), $urls);
 
@@ -278,7 +281,7 @@ class RendimientoConsultasTest extends TestCase
         $this->assertTrue($fresco(fn () => Catalogos::checklist()->contains('id', $item->id)));
 
         $caliente();
-        $tecnico = Empleado::tecnicosActivos()->firstOrFail();
+        $tecnico = $this->tecnico();
         $tecnico->update(['activo' => false]);
         $this->assertFalse($fresco(fn () => Catalogos::tecnicos()->contains('id', $tecnico->id)));
     }

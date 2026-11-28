@@ -19,11 +19,12 @@ use App\Rules\CedulaRucEcuador;
 use App\Support\Placa;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
+use Tests\Concerns\PersonalDePrueba;
 use Tests\TestCase;
 
 class TallerModulosTest extends TestCase
 {
-    use RefreshDatabase;
+    use PersonalDePrueba, RefreshDatabase;
 
     protected function setUp(): void
     {
@@ -33,7 +34,7 @@ class TallerModulosTest extends TestCase
 
     private function admin(): User
     {
-        return User::where('cedula', '1710000009')->first();
+        return $this->administrador();
     }
 
     public function test_todas_las_pantallas_del_panel_cargan(): void

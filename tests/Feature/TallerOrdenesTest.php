@@ -14,11 +14,12 @@ use App\Models\User;
 use App\Models\Vehiculo;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
+use Tests\Concerns\PersonalDePrueba;
 use Tests\TestCase;
 
 class TallerOrdenesTest extends TestCase
 {
-    use RefreshDatabase;
+    use PersonalDePrueba, RefreshDatabase;
 
     protected function setUp(): void
     {
@@ -28,7 +29,7 @@ class TallerOrdenesTest extends TestCase
 
     private function admin(): User
     {
-        return User::where('cedula', '1710000009')->first();
+        return $this->administrador();
     }
 
     public function test_invitado_es_redirigido_al_login(): void

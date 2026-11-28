@@ -14,6 +14,7 @@ use Illuminate\Routing\Route as Ruta;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Storage;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\Concerns\PersonalDePrueba;
 use Tests\TestCase;
 
 /**
@@ -22,7 +23,7 @@ use Tests\TestCase;
  */
 class RutasPanelTest extends TestCase
 {
-    use RefreshDatabase;
+    use PersonalDePrueba, RefreshDatabase;
 
     /** Módulo (segmento tras /panel) → roles que entran. */
     private const ACCESO = [
@@ -42,6 +43,7 @@ class RutasPanelTest extends TestCase
         parent::setUp();
         Storage::fake(config('taller.fotos.disco'));
         $this->seed();
+        $this->administrador(); // personal de prueba creado con factories (los seeders solo traen a los superadmin)
         $this->withoutMiddleware(ThrottleRequests::class);
     }
 

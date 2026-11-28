@@ -14,12 +14,13 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Livewire\Livewire;
+use Tests\Concerns\PersonalDePrueba;
 use Tests\TestCase;
 
 /** Empresas colaboradoras: sin "activo", se eliminan con soft delete. */
 class ConveniosEliminarTest extends TestCase
 {
-    use RefreshDatabase;
+    use PersonalDePrueba, RefreshDatabase;
 
     protected function setUp(): void
     {
@@ -29,7 +30,7 @@ class ConveniosEliminarTest extends TestCase
 
     private function admin(): User
     {
-        return User::where('cedula', '1710000009')->first();
+        return $this->administrador();
     }
 
     public function test_la_pantalla_ya_no_muestra_estado_ni_campo_activo(): void

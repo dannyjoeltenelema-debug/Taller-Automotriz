@@ -15,18 +15,19 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\Concerns\PersonalDePrueba;
 use Tests\TestCase;
 
 /** Descuento por orden: ninguno, ROL o %; solo para clientes de una empresa colaboradora. */
 class DescuentoOrdenTest extends TestCase
 {
-    use RefreshDatabase;
+    use PersonalDePrueba, RefreshDatabase;
 
     protected function setUp(): void
     {
         parent::setUp();
         $this->seed();
-        $this->actingAs(User::where('cedula', '1710000009')->firstOrFail());
+        $this->actingAs($this->administrador());
     }
 
     private function vehiculo(bool $conEmpresa): Vehiculo

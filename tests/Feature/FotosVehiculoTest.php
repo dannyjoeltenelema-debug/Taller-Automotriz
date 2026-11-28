@@ -13,12 +13,13 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
+use Tests\Concerns\PersonalDePrueba;
 use Tests\TestCase;
 
 /** Fotos de vehículos: privadas, recodificadas, con tope y asociadas en la misma transacción. */
 class FotosVehiculoTest extends TestCase
 {
-    use RefreshDatabase;
+    use PersonalDePrueba, RefreshDatabase;
 
     private Vehiculo $vehiculo;
 
@@ -32,7 +33,7 @@ class FotosVehiculoTest extends TestCase
 
     private function admin(): User
     {
-        return User::where('cedula', '1710000009')->firstOrFail();
+        return $this->administrador();
     }
 
     private function foto(?Vehiculo $v = null): VehiculoFoto

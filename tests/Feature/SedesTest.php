@@ -14,12 +14,13 @@ use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Role;
 use Spatie\Permission\PermissionRegistrar;
+use Tests\Concerns\PersonalDePrueba;
 use Tests\TestCase;
 
 /** Administración › Sedes: CRUD, una sola sede principal, borrado protegido y permisos sedes.*. */
 class SedesTest extends TestCase
 {
-    use RefreshDatabase;
+    use PersonalDePrueba, RefreshDatabase;
 
     protected function setUp(): void
     {
@@ -29,7 +30,7 @@ class SedesTest extends TestCase
 
     private function admin(): User
     {
-        return User::where('cedula', '1710000009')->firstOrFail();
+        return $this->administrador();
     }
 
     private function lw()
@@ -125,7 +126,7 @@ class SedesTest extends TestCase
     public function test_una_sede_con_registros_no_se_elimina_y_el_mensaje_dice_cuales(): void
     {
         $sede = $this->sedeVacia();
-        $empleado = \App\Models\Empleado::firstOrFail();
+        $empleado = $this->tecnico();
         $empleado->update(['sede_id' => $sede->id]);
         Cita::firstOrFail()->update(['sede_id' => $sede->id]);
         DB::table('ordenes_trabajo')->limit(2)->update(['sede_id' => $sede->id]);
@@ -195,7 +196,7 @@ class SedesTest extends TestCase
     public function test_migracion_deja_a_matriz_como_principal(): void
     {
         // Como la BD local antes de la migración: sin "Matriz" y con otra sede principal.
-        Sede::where('nombre', 'Matriz')->update(['nombre' => 'Quito Norte', 'codigo' => 'QN', 'es_principal' => true]);
+        Sede::where('nombre', 'Matriz')->update(['nombre' => 'Sucursal antigua', 'codigo' => 'SA', 'es_principal' => true]);
         $migracion = require database_path('migrations/2026_12_02_000002_sede_matriz_principal.php');
         $migracion->up();
 

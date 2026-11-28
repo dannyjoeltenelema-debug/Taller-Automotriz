@@ -8,21 +8,23 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Livewire\Volt\Volt;
+use Tests\Concerns\PersonalDePrueba;
 use Tests\TestCase;
 
 class AuditoriaTest extends TestCase
 {
-    use RefreshDatabase;
+    use PersonalDePrueba, RefreshDatabase;
 
     protected function setUp(): void
     {
         parent::setUp();
         $this->seed();
+        $this->administrador(); // personal de prueba creado con factories (los seeders solo traen a los superadmin)
     }
 
     private function admin(): User
     {
-        return User::where('cedula', '1710000009')->first();
+        return $this->administrador();
     }
 
     public function test_crear_actualizar_eliminar_y_restaurar_quedan_registrados(): void

@@ -13,12 +13,13 @@ use Illuminate\Support\Facades\DB;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\Concerns\PersonalDePrueba;
 use Tests\TestCase;
 
 /** Nueva OT: presupuesto sin buscador, ítem libre validado, sección "Resumen", estado automático y regla de cobro. */
 class OtResumenTest extends TestCase
 {
-    use RefreshDatabase;
+    use PersonalDePrueba, RefreshDatabase;
 
     protected function setUp(): void
     {
@@ -28,7 +29,7 @@ class OtResumenTest extends TestCase
 
     private function admin(): User
     {
-        return User::where('cedula', '1710000009')->firstOrFail();
+        return $this->administrador();
     }
 
     /** Nueva OT de un cliente sin convenio, lista para guardar salvo las líneas. */
@@ -113,7 +114,7 @@ class OtResumenTest extends TestCase
         $ot = OrdenTrabajo::where('estado', 'en_proceso')->firstOrFail();
         $asesor = $ot->asesor_id;
 
-        Livewire::actingAs(User::where('cedula', '1710000009')->firstOrFail())->test(Formulario::class, ['orden' => $ot])
+        Livewire::actingAs($this->administrador())->test(Formulario::class, ['orden' => $ot])
             ->set('observaciones_recepcion', 'Cambio menor')->call('guardar')->assertHasNoErrors();
 
         $this->assertSame(['en_proceso', $asesor], [$ot->fresh()->estado, $ot->fresh()->asesor_id]);

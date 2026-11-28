@@ -8,6 +8,7 @@ use App\Models\Vehiculo;
 use Illuminate\Foundation\Testing\RefreshDatabaseState;
 use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\Group;
+use Tests\Concerns\PersonalDePrueba;
 use Tests\TestCase;
 
 /**
@@ -20,6 +21,8 @@ use Tests\TestCase;
 #[Group('mysql')]
 class ConcurrenciaCodigoOtTest extends TestCase
 {
+    use PersonalDePrueba;
+
     private const PROCESOS = 4;
 
     private const OT_POR_PROCESO = 10;
@@ -44,7 +47,7 @@ class ConcurrenciaCodigoOtTest extends TestCase
     public function test_creaciones_en_paralelo_no_duplican_codigos_ni_producen_deadlocks(): void
     {
         $vehiculo = Vehiculo::firstOrFail();
-        $asesor = Empleado::where('cedula', '1712345675')->firstOrFail();
+        $asesor = $this->segundoAdministrador()->empleado;
         $antes = OrdenTrabajo::count();
 
         $args = [self::OT_POR_PROCESO, $asesor->sede_id, $vehiculo->id, $vehiculo->cliente_id, $asesor->id];

@@ -23,12 +23,13 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
 use Livewire\Livewire;
 use RuntimeException;
+use Tests\Concerns\PersonalDePrueba;
 use Tests\TestCase;
 
 /** Bugs del informe de verificación: cada test falló antes del arreglo y pasa después. */
 class BugsVerificacionTest extends TestCase
 {
-    use RefreshDatabase;
+    use PersonalDePrueba, RefreshDatabase;
 
     protected function setUp(): void
     {
@@ -43,7 +44,7 @@ class BugsVerificacionTest extends TestCase
 
     private function admin(): User
     {
-        return User::where('cedula', '1710000009')->first();
+        return $this->administrador();
     }
 
     private function formularioBasico($lw, Vehiculo $v)
@@ -56,7 +57,7 @@ class BugsVerificacionTest extends TestCase
     {
         $v = Vehiculo::firstOrFail();
         $this->super()->empleado->update(['user_id' => null]); // los seeders lo vinculan: se desvincula
-        $asesor = Empleado::where('cedula', '1712345675')->firstOrFail(); // administrador
+        $asesor = $this->segundoAdministrador()->empleado; // administrador
 
         $lw = $this->formularioBasico(Livewire::actingAs($this->super())->test(Formulario::class), $v)
             ->assertSee('Asesor')
@@ -66,7 +67,7 @@ class BugsVerificacionTest extends TestCase
         $this->assertSame($asesor->id, OrdenTrabajo::latest('id')->first()->asesor_id);
 
         // Un técnico no puede ser asesor.
-        $tecnico = Empleado::where('cargo', 'tecnico')->firstOrFail();
+        $tecnico = $this->tecnico();
         $this->formularioBasico(Livewire::actingAs($this->super())->test(Formulario::class), $v)
             ->set('asesor_id', $tecnico->id)->call('guardar')->assertHasErrors('asesor_id');
 

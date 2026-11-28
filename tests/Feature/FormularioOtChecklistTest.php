@@ -15,12 +15,13 @@ use Illuminate\Support\Facades\DB;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\Concerns\PersonalDePrueba;
 use Tests\TestCase;
 
 /** Checklist de recepción de la OT: ítems del catálogo, ítems propios de la orden y Observaciones (FASE 1). */
 class FormularioOtChecklistTest extends TestCase
 {
-    use RefreshDatabase;
+    use PersonalDePrueba, RefreshDatabase;
 
     protected function setUp(): void
     {
@@ -38,7 +39,7 @@ class FormularioOtChecklistTest extends TestCase
 
     private function admin(): User
     {
-        return User::where('cedula', '1710000009')->firstOrFail();
+        return $this->administrador();
     }
 
     /** Nueva OT lista para guardar (cliente, vehículo y km), sin tocar el checklist. */

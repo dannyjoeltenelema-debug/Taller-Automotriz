@@ -16,12 +16,13 @@ use Illuminate\Support\Facades\Route;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Role;
 use Spatie\Permission\PermissionRegistrar;
+use Tests\Concerns\PersonalDePrueba;
 use Tests\TestCase;
 
 /** Resumen de la OT: técnico solo con su nombre, totales y cobro en segmentado junto al total. */
 class OrdenesResumenTest extends TestCase
 {
-    use RefreshDatabase;
+    use PersonalDePrueba, RefreshDatabase;
 
     protected function setUp(): void
     {
@@ -31,7 +32,7 @@ class OrdenesResumenTest extends TestCase
 
     private function admin(): User
     {
-        return User::where('cedula', '1710000009')->firstOrFail();
+        return $this->administrador();
     }
 
     /** Administrador cuyo rol perdió el permiso de eliminar en catálogos (puede crear órdenes, no borrar del catálogo). */
@@ -40,14 +41,14 @@ class OrdenesResumenTest extends TestCase
         Role::findByName('administrador', 'web')->revokePermissionTo('catalogos.eliminar');
         app(PermissionRegistrar::class)->forgetCachedPermissions();
 
-        return User::where('cedula', '1712345675')->firstOrFail()->fresh();
+        return $this->segundoAdministrador()->fresh();
     }
 
     // ───────────── B.3 Técnico ─────────────
 
     public function test_el_tecnico_se_muestra_solo_con_su_nombre(): void
     {
-        $tecnico = Empleado::tecnicosActivos()->firstOrFail();
+        $tecnico = $this->tecnico();
         $tecnico->update(['especialidad' => 'Motor y lubricación']);
         $ot = OrdenTrabajo::firstOrFail();
         $ot->update(['tecnico_id' => $tecnico->id]);

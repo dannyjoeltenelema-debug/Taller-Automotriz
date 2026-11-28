@@ -33,11 +33,11 @@ class OrganizacionSeeder extends Seeder
 
         // Login por cédula. Todo usuario tiene su empleado y el rol sale del cargo (Empleado::ROL_POR_CARGO).
         // Contraseña inicial = cédula (igual que al crear un empleado desde la pantalla): cada uno la cambia en Mi cuenta.
+        // Solo el personal real: los dos superadmin. Administradores y técnicos se crean desde Empleados (y en los tests,
+        // con factories: tests/Concerns/PersonalDePrueba).
         foreach ([
             ['Super', 'Administrador Uno', '1729057412', Empleado::SUPERADMIN, null, null],
             ['Super', 'Administrador Dos', '1721708608', Empleado::SUPERADMIN, null, null],
-            ['María Fernanda', 'López Cevallos', '1710000009', Empleado::ADMINISTRADOR, '0992223344', 'admin@taller.ec'],
-            ['Diego', 'Salazar Mena', '1712345675', Empleado::ADMINISTRADOR, '0991112233', null],
         ] as [$nombres, $apellidos, $cedula, $cargo, $telefono, $email]) {
             $rol = Empleado::rolDeCargo($cargo);
             $user = User::create([
@@ -48,18 +48,6 @@ class OrganizacionSeeder extends Seeder
             Empleado::create([
                 'sede_id' => $matriz->id, 'user_id' => $user->id, 'nombres' => $nombres, 'apellidos' => $apellidos,
                 'cedula' => $cedula, 'telefono' => $telefono, 'cargo' => $cargo,
-            ]);
-        }
-
-        // Técnicos SIN usuario
-        foreach ([
-            ['Carlos', 'Guamán Quishpe', '1723456784', 'Motor y lubricación'],
-            ['Luis', 'Pilataxi Tipán', '1711112225', 'Frenos y suspensión'],
-            ['Jorge', 'Chicaiza Toapanta', '1804567897', 'Electricidad automotriz'],
-        ] as [$nombres, $apellidos, $cedula, $especialidad]) {
-            Empleado::create([
-                'sede_id' => $matriz->id, 'nombres' => $nombres, 'apellidos' => $apellidos, 'cedula' => $cedula,
-                'telefono' => '09'.substr($cedula, 2, 8), 'cargo' => 'tecnico', 'especialidad' => $especialidad,
             ]);
         }
 
