@@ -58,25 +58,34 @@
         @if ($citas->hasPages())<div class="panel-paginas">{{ $citas->links() }}</div>@endif
     </div>
 
-    <x-modal model="modal" tamano="md" submit="guardar" titulo="Nueva cita (recepción)">
-        <div class="grid sm:grid-cols-2 gap-3">
-                    <x-campo label="Placa" :req="true" error="form.placa"><div class="inp-con-icono"><x-icono-vehiculo :tamano="20" class="inp-icono" /><input class="inp inp-placa" wire:model.live.blur="form.placa" x-filtro="'placa'" maxlength="8" placeholder="ABC-1234" autocomplete="off"></div></x-campo>
-                    <x-campo label="Sede" :req="true" error="form.sede_id">
-                        <select class="inp" wire:model="form.sede_id">@foreach ($sedes as $s)<option value="{{ $s->id }}" wire:key="sede-{{ $s->id }}">{{ $s->nombre }}</option>@endforeach</select>
+    {{-- Izquierda: datos de la cita; derecha: calendario (solo fines de semana) y franjas con cupos. En móvil, una columna. --}}
+    <x-modal model="modal" tamano="lg" submit="guardar" titulo="Nueva cita (recepción)">
+        <div class="cita-modal form-alineado">
+            <div class="space-y-1">
+                <x-campo label="Placa" :req="true" error="form.placa"><div class="inp-con-icono"><x-icono-vehiculo :tamano="20" class="inp-icono" /><input class="inp inp-placa" wire:model.live.blur="form.placa" x-filtro="'placa'" maxlength="8" placeholder="ABC-1234" autocomplete="off"></div></x-campo>
+                <x-campo label="Nombre del cliente" :req="true" error="form.cliente_nombre"><input class="inp" wire:model="form.cliente_nombre" autocomplete="off"></x-campo>
+                <x-campo label="Teléfono" :req="true" error="form.cliente_telefono"><input class="inp" wire:model="form.cliente_telefono" x-filtro="'digitos'" inputmode="tel" maxlength="10" placeholder="09XXXXXXXX" autocomplete="off"></x-campo>
+                <x-campo label="Motivo / servicio" :req="true" error="form.motivo"><input class="inp" wire:model="form.motivo"></x-campo>
+                <x-campo label="Observaciones" error="form.observacion"><textarea class="inp" rows="2" wire:model="form.observacion"></textarea></x-campo>
+                @if ($sedes->count() > 1)
+                    <x-campo :label="__('citas.sede')" :req="true" error="form.sede_id">
+                        <select class="inp" wire:model="form.sede_id" x-on:change="$dispatch('cita-sede-cambio')">@foreach ($sedes as $s)<option value="{{ $s->id }}" wire:key="sede-{{ $s->id }}">{{ $s->nombre }}</option>@endforeach</select>
                     </x-campo>
-                    <x-campo label="Nombre del cliente" :req="true" error="form.cliente_nombre"><input class="inp" wire:model="form.cliente_nombre"></x-campo>
-                    <x-campo label="Teléfono" :req="true" error="form.cliente_telefono"><input class="inp" wire:model="form.cliente_telefono" x-filtro="'digitos'" inputmode="tel" maxlength="10" placeholder="09XXXXXXXX" autocomplete="off"></x-campo>
-                    <x-campo label="Fecha deseada" :req="true" error="form.fecha_deseada"><input type="date" class="inp" wire:model="form.fecha_deseada" min="{{ now()->toDateString() }}"></x-campo>
-                    <x-campo label="Franja horaria" :req="true" error="form.hora_inicio">
-                        <select class="inp" wire:model="form.hora_inicio">@foreach (Cita::franjas() as $f)<option value="{{ $f }}" wire:key="opt-{{ $f }}">{{ Cita::etiquetaFranja($f) }}</option>@endforeach</select>
-                    </x-campo>
-                    <x-campo label="Motivo / servicio" :req="true" error="form.motivo" class="sm:col-span-2"><input class="inp" wire:model="form.motivo"></x-campo>
-                    <x-campo label="Observación" error="form.observacion" class="sm:col-span-2"><textarea class="inp" rows="2" wire:model="form.observacion"></textarea></x-campo>
-                </div>
+                @elseif ($sedes->isNotEmpty())
+                    <div class="campo"><div class="lbl">{{ __('citas.sede') }}</div><div class="cita-sede"><x-icono nombre="sedes" :tamano="16" class="text-gris-500" />{{ $sedes->first()->nombre }}</div></div>
+                @endif
+            </div>
+            <div>
+                @if ($modal)
+                    <x-selector-cita fecha="form.fecha_deseada" franja="form.hora_inicio" wire:key="selector-cita-panel" />
+                @endif
+            </div>
+        </div>
         <x-slot:pie>
-                    <span class="muted text-[12px] mr-auto" wire:dirty>Cambios sin guardar</span>
-                    <button type="button" class="btn" x-on:click="cerrar()">Cancelar</button>
-                    <x-boton-guardar accion="guardar" texto="Registrar cita" cargando="Guardando…" />
-                </x-slot:pie>
+            <span class="muted text-[12px] mr-auto" wire:dirty>Cambios sin guardar</span>
+            <button type="button" class="btn" x-on:click="cerrar()">Cancelar</button>
+            <x-boton-guardar accion="guardar" texto="Registrar cita" cargando="Guardando…"
+                             x-bind:disabled="! $wire.$get('form.fecha_deseada') || ! $wire.$get('form.hora_inicio')" />
+        </x-slot:pie>
     </x-modal>
 </div>

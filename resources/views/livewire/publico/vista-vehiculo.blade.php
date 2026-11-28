@@ -95,24 +95,18 @@
         <x-tarjeta :titulo="__('portal.agendar')" icono="citas" id="agendar" class="scroll-mt-4">
             @if ($citaEnviada)
                 <div class="alert alert-ok anim-aparece-subir">
-                    Solicitud registrada para el {{ \Carbon\Carbon::parse($fecha_deseada)->format('d/m/Y') }}, franja {{ Cita::etiquetaFranja($hora_inicio) }}.
+                    Solicitud registrada para el {{ \App\Services\AgendaCitas::fechaLarga($fecha_deseada) }}, franja {{ Cita::etiquetaFranja($hora_inicio) }}.
                     Le contactaremos para confirmar.
                 </div>
             @else
                 <form class="grid sm:grid-cols-2 gap-x-3 gap-y-2" wire:submit="agendar" novalidate>
-                    <x-campo label="Fecha deseada" :req="true" error="fecha_deseada">
-                        <input type="date" class="inp" wire:model="fecha_deseada" min="{{ now()->toDateString() }}" max="{{ now()->addDays($diasMax)->toDateString() }}">
-                    </x-campo>
-                    <x-campo label="Franja horaria" :req="true" error="hora_inicio">
-                        <select class="inp" wire:model="hora_inicio">
-                            @foreach (Cita::franjas() as $f)<option value="{{ $f }}" wire:key="opt-{{ $f }}">{{ Cita::etiquetaFranja($f) }}</option>@endforeach
-                        </select>
-                    </x-campo>
+                    <p class="ayuda sm:col-span-2">{{ __('citas.leyenda', ['dias' => \App\Services\AgendaCitas::diasEnTexto(), 'desde' => Cita::franjas()[0], 'hasta' => sprintf('%02d:00', config('taller.citas.hora_cierre'))]) }}</p>
                     @if ($sedes->count() > 1)
                         <x-campo label="Sede" :req="true" error="sede_id" class="sm:col-span-2">
-                            <select class="inp" wire:model="sede_id">@foreach ($sedes as $s)<option value="{{ $s->id }}" wire:key="sede-{{ $s->id }}">{{ $s->nombre }} — {{ $s->direccion }}</option>@endforeach</select>
+                            <select class="inp" wire:model="sede_id" x-on:change="$dispatch('cita-sede-cambio')">@foreach ($sedes as $s)<option value="{{ $s->id }}" wire:key="sede-{{ $s->id }}">{{ $s->nombre }} — {{ $s->direccion }}</option>@endforeach</select>
                         </x-campo>
                     @endif
+                    <x-selector-cita fecha="fecha_deseada" franja="hora_inicio" class="sm:col-span-2 mb-2" wire:key="selector-cita-portal" />
                     <x-campo label="Servicio / motivo" :req="true" error="motivo" class="sm:col-span-2">
                         <input class="inp" list="dl-servicios" wire:model="motivo" placeholder="Ej. Cambio de aceite">
                         <datalist id="dl-servicios">@foreach ($servicios as $s)<option value="{{ $s }}" wire:key="opt-{{ $s }}">@endforeach</datalist>
@@ -121,7 +115,8 @@
                     <x-campo label="Teléfono de contacto" :req="true" error="cliente_telefono"><input class="inp" wire:model="cliente_telefono" inputmode="tel" autocomplete="tel" placeholder="09XXXXXXXX"></x-campo>
                     <x-campo label="Observación" error="observacion" class="sm:col-span-2"><textarea class="inp" rows="2" wire:model="observacion"></textarea></x-campo>
                     <div class="sm:col-span-2 flex justify-end pt-1">
-                        <x-boton variante="acento" tipo="submit" accion="agendar" class="w-full sm:w-auto">Solicitar cita</x-boton>
+                        <x-boton variante="acento" tipo="submit" accion="agendar" icono="citas" class="w-full sm:w-auto"
+                                 x-bind:disabled="! $wire.fecha_deseada || ! $wire.hora_inicio">{{ __('portal.agendar') }}</x-boton>
                     </div>
                 </form>
             @endif

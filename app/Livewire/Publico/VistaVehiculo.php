@@ -2,10 +2,13 @@
 
 namespace App\Livewire\Publico;
 
+use App\Exceptions\FranjaCitaLlena;
+use App\Livewire\Concerns\DisponibilidadCitas;
 use App\Models\Cita;
 use App\Models\Empresa;
 use App\Models\OrdenTrabajo;
 use App\Models\Vehiculo;
+use App\Services\AgendaCitas;
 use App\Support\Catalogos;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Validation\Rule;
@@ -17,6 +20,8 @@ use Livewire\Component;
 #[Layout('components.layouts.publico')]
 class VistaVehiculo extends Component
 {
+    use DisponibilidadCitas;
+
     #[Locked]
     public string $token;
 
@@ -41,8 +46,6 @@ class VistaVehiculo extends Component
     {
         $this->token = $token;
         $this->vehiculo(); // 404 si no existe
-        $this->fecha_deseada = now()->addDay()->toDateString();
-        $this->hora_inicio = Cita::franjas()[0];
         $this->sede_id = Catalogos::sedePrincipal()?->id;
     }
 
@@ -50,6 +53,11 @@ class VistaVehiculo extends Component
     private function vehiculo(): Vehiculo
     {
         return once(fn () => Vehiculo::paraPortal($this->token));
+    }
+
+    protected function sedeAgenda(): ?int
+    {
+        return (int) $this->sede_id ?: Catalogos::sedePrincipal()?->id;
     }
 
     public function agendar(): void
@@ -61,23 +69,25 @@ class VistaVehiculo extends Component
             return;
         }
 
-        $diasMax = config('taller.citas.dias_anticipacion_max');
-
         $this->validate([
-            'fecha_deseada' => ['required', 'date', 'after_or_equal:today', 'before_or_equal:'.now()->addDays($diasMax)->toDateString()],
-            'hora_inicio' => ['required', Rule::in(Cita::franjas())],
             'sede_id' => ['required', Rule::exists('sedes', 'id')->where('activa', true)],
             'motivo' => ['required', 'string', 'max:150'],
             'observacion' => ['nullable', 'string', 'max:500'],
             'cliente_nombre' => ['required', 'string', 'max:150'],
             'cliente_telefono' => ['required', 'regex:/^\+?\d{9,13}$/'],
         ], [
-            'fecha_deseada.before_or_equal' => "Solo se pueden agendar citas hasta {$diasMax} días adelante.",
             'cliente_telefono.regex' => 'Ingrese un número de teléfono válido (ej. 0991234567).',
         ], [
-            'fecha_deseada' => 'fecha', 'hora_inicio' => 'franja horaria', 'motivo' => 'servicio o motivo',
+            'motivo' => 'servicio o motivo',
             'cliente_nombre' => 'nombre', 'cliente_telefono' => 'teléfono', 'sede_id' => 'sede',
         ]);
+
+        // Día permitido (sábado o domingo), dentro de la anticipación y franja que no empezó: igual que en el panel.
+        foreach (AgendaCitas::errores($this->fecha_deseada, $this->hora_inicio) as $campo => $mensaje) {
+            $this->addError($campo === 'fecha' ? 'fecha_deseada' : 'hora_inicio', $mensaje);
+
+            return;
+        }
 
         $v = $this->vehiculo();
 
@@ -90,22 +100,30 @@ class VistaVehiculo extends Component
             return;
         }
 
+        try {
+            // Cupo: solo inserta si la franja tiene lugar, con bloqueo (sin sobreventa).
+            AgendaCitas::reservar([
+                'sede_id' => $this->sede_id,
+                'vehiculo_id' => $v->id,
+                'placa' => $v->placa,
+                'cliente_nombre' => trim($this->cliente_nombre),
+                'cliente_telefono' => $this->cliente_telefono,
+                'fecha_deseada' => $this->fecha_deseada,
+                'hora_inicio' => $this->hora_inicio,
+                'motivo' => $this->motivo,
+                'observacion' => $this->observacion ?: null,
+                'origen' => 'qr_vehiculo',
+                'estado' => 'pendiente',
+            ]);
+        } catch (FranjaCitaLlena $e) {
+            $this->hora_inicio = '';
+            $this->addError('hora_inicio', $e->getMessage());
+            $this->dispatch('citas-disponibilidad');
+
+            return;
+        }
+
         RateLimiter::hit($clave, config('taller.portal.citas_ventana_seg'));
-
-        Cita::create([
-            'sede_id' => $this->sede_id,
-            'vehiculo_id' => $v->id,
-            'placa' => $v->placa,
-            'cliente_nombre' => trim($this->cliente_nombre),
-            'cliente_telefono' => $this->cliente_telefono,
-            'fecha_deseada' => $this->fecha_deseada,
-            'hora_inicio' => $this->hora_inicio,
-            'motivo' => $this->motivo,
-            'observacion' => $this->observacion ?: null,
-            'origen' => 'qr_vehiculo',
-            'estado' => 'pendiente',
-        ]);
-
         $this->citaEnviada = true;
     }
 
@@ -136,7 +154,6 @@ class VistaVehiculo extends Component
             'whatsapp' => $empresa?->telefono ? 'https://wa.me/'.$empresa->telefonoWhatsapp().'?text='.rawurlencode($mensaje) : null,
             'servicios' => Catalogos::servicios()->pluck('nombre'),
             'sedes' => Catalogos::sedesActivas(),
-            'diasMax' => config('taller.citas.dias_anticipacion_max'),
         ])->title('Vehículo '.$v->placa_formateada);
     }
 }

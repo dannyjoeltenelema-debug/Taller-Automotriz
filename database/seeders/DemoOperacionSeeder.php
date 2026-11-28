@@ -111,20 +111,21 @@ class DemoOperacionSeeder extends Seeder
         $ot($v['PDE-5679'], now()->format('Y-m-d 08:45'), 31050, [['Cambio de filtro de combustible', 22], ['Limpieza de motor', 30]], [], ['en_proceso'], $tecnicos[2]);
         $ot($v['PBX-7890'], now()->format('Y-m-d 09:30'), 120400, [['Inspección de suspensión', 18]], [['Cambio de terminales de dirección (mano de obra)', 2, 12.50]], [], null, null, TipoDescuento::Rol);
 
-        // Citas
+        // Citas: la agenda atiende sábados y domingos (config/taller.php → citas.dias_permitidos).
+        $sabado = now()->next(\Carbon\Carbon::SATURDAY);
         Cita::create([
             'sede_id' => $sede->id, 'vehiculo_id' => $v['PBA-4521']->id, 'placa' => 'PBA4521', 'cliente_nombre' => 'Juan Carlos Pérez Andrade',
-            'cliente_telefono' => '0991234567', 'fecha_deseada' => now()->addDays(2)->toDateString(), 'hora_inicio' => '09:00',
+            'cliente_telefono' => '0991234567', 'fecha_deseada' => $sabado->toDateString(), 'hora_inicio' => '09:00',
             'motivo' => 'Cambio de aceite', 'observacion' => 'Escaneó el QR del parabrisas', 'origen' => 'qr_vehiculo',
         ]);
         Cita::create([
             'sede_id' => $sede->id, 'vehiculo_id' => $v['GSA-3456']->id, 'placa' => 'GSA3456', 'cliente_nombre' => 'Comercial El Ejido Cía. Ltda.',
-            'cliente_telefono' => '0942567890', 'fecha_deseada' => now()->addDays(3)->toDateString(), 'hora_inicio' => '11:00',
+            'cliente_telefono' => '0942567890', 'fecha_deseada' => $sabado->copy()->addDay()->toDateString(), 'hora_inicio' => '11:00',
             'motivo' => 'Ruido en la suspensión', 'origen' => 'recepcion', 'estado' => 'confirmada',
         ]);
         Cita::create([
             'sede_id' => $sede->id, 'placa' => 'PCX1020', 'cliente_nombre' => 'Paola Jiménez Ortiz',
-            'cliente_telefono' => '0984455667', 'fecha_deseada' => now()->addDays(1)->toDateString(), 'hora_inicio' => '08:00',
+            'cliente_telefono' => '0984455667', 'fecha_deseada' => $sabado->toDateString(), 'hora_inicio' => '08:00',
             'motivo' => 'Revisión de frenos', 'observacion' => 'Cliente nuevo, llamó por teléfono', 'origen' => 'recepcion',
         ]);
     }

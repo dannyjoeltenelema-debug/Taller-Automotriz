@@ -2,14 +2,16 @@
 
 namespace App\Livewire\Citas;
 
+use App\Exceptions\FranjaCitaLlena;
 use App\Livewire\Concerns\AvisaRegistroInexistente;
+use App\Livewire\Concerns\DisponibilidadCitas;
 use App\Livewire\Concerns\ExigePermiso;
 use App\Models\Cita;
 use App\Models\Vehiculo;
 use App\Rules\PlacaEcuador;
+use App\Services\AgendaCitas;
 use App\Support\Catalogos;
 use App\Support\Placa;
-use Illuminate\Validation\Rule;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
 use Livewire\Attributes\Url;
@@ -20,7 +22,7 @@ use Livewire\WithPagination;
 #[Title('Citas / Solicitudes')]
 class Listado extends Component
 {
-    use AvisaRegistroInexistente, ExigePermiso, WithPagination;
+    use AvisaRegistroInexistente, DisponibilidadCitas, ExigePermiso, WithPagination;
 
     #[Url(except: 'abiertas')]
     public string $estado = 'abiertas';
@@ -36,6 +38,12 @@ class Listado extends Component
     protected function permisoRequerido(): string
     {
         return 'citas.ver';
+    }
+
+    /** Agenda que muestra el selector de la nueva cita: la de la sede elegida (o la principal). */
+    protected function sedeAgenda(): ?int
+    {
+        return (int) ($this->form['sede_id'] ?? 0) ?: Catalogos::sedePrincipal()?->id;
     }
 
     public function updatedEstado(): void
@@ -82,10 +90,11 @@ class Listado extends Component
         $this->form = [
             'sede_id' => auth()->user()->empleado?->sede_id ?? Catalogos::sedePrincipal()?->id,
             'placa' => '', 'cliente_nombre' => '', 'cliente_telefono' => '',
-            'fecha_deseada' => now()->addDay()->toDateString(), 'hora_inicio' => Cita::franjas()[0],
+            'fecha_deseada' => '', 'hora_inicio' => '',
             'motivo' => '', 'observacion' => '',
         ];
         $this->modal = true;
+        $this->dispatch('citas-disponibilidad'); // si el selector ya estaba montado, refresca la ocupación
     }
 
     /** Al escribir la placa, si el vehículo existe se completan nombre y teléfono. */
@@ -104,20 +113,34 @@ class Listado extends Component
             'form.placa' => ['required', new PlacaEcuador],
             'form.cliente_nombre' => ['required', 'string', 'max:150'],
             'form.cliente_telefono' => ['required', 'regex:/^\+?\d{9,13}$/'],
-            'form.fecha_deseada' => ['required', 'date', 'after_or_equal:today'],
-            'form.hora_inicio' => ['required', Rule::in(Cita::franjas())],
             'form.motivo' => ['required', 'string', 'max:150'],
             'form.observacion' => ['nullable', 'string', 'max:1000'],
         ], [], [
             'form.placa' => 'placa', 'form.cliente_nombre' => 'nombre', 'form.cliente_telefono' => 'teléfono',
-            'form.fecha_deseada' => 'fecha', 'form.hora_inicio' => 'franja', 'form.motivo' => 'motivo',
+            'form.motivo' => 'motivo',
         ]);
 
-        $cita = Cita::create($this->form + [
-            'vehiculo_id' => Vehiculo::porPlaca($this->form['placa'])?->id,
-            'origen' => 'recepcion',
-            'estado' => 'confirmada',
-        ]);
+        // Día permitido (sábado o domingo), dentro de la anticipación y franja que no empezó (AgendaCitas).
+        foreach (AgendaCitas::errores($this->form['fecha_deseada'] ?? null, $this->form['hora_inicio'] ?? null) as $campo => $mensaje) {
+            $this->addError($campo === 'fecha' ? 'form.fecha_deseada' : 'form.hora_inicio', $mensaje);
+
+            return;
+        }
+
+        try {
+            // Cupo: solo inserta si la franja tiene lugar, con bloqueo (sin sobreventa).
+            $cita = AgendaCitas::reservar($this->form + [
+                'vehiculo_id' => Vehiculo::porPlaca($this->form['placa'])?->id,
+                'origen' => 'recepcion',
+                'estado' => 'confirmada',
+            ]);
+        } catch (FranjaCitaLlena $e) {
+            $this->form['hora_inicio'] = '';
+            $this->addError('form.hora_inicio', $e->getMessage());
+            $this->dispatch('citas-disponibilidad');
+
+            return;
+        }
 
         $this->modal = false;
         $this->dispatch('toast', mensaje: 'Cita registrada.');

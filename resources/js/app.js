@@ -916,6 +916,112 @@ document.addEventListener('alpine:init', () => {
         },
     }))
 
+    // Agenda de citas (<x-selector-cita>): calendario mensual y franjas. Lee y escribe $wire de forma diferida (0 peticiones
+    // por clic). La ocupación llega con $wire.disponibilidadCitas(mes): una petición por mes visitado. Lo que se calcula
+    // aquí es solo para mostrar: el servidor (AgendaCitas) vuelve a validar día, franja y cupo al guardar.
+    Alpine.data('selectorCita', ({ campoFecha, campoFranja, dias, capacidad, hoy, ahora, max, franjas, textos }) => ({
+        campoFecha, campoFranja, dias, capacidad, hoy, ahora, max, franjas, textos,
+        mes: hoy.slice(0, 7),
+        ocupacion: {},
+        cargando: false,
+        errores: {},
+        init() {
+            const elegida = this.fechaSel
+            if (elegida && elegida >= hoy && elegida <= max) this.mes = elegida.slice(0, 7)
+            const leer = () => { this.errores = { ...(this.$wire.$errors.messages() ?? {}) } }
+            leer()
+            this.$wire.$interceptMessage(({ onSuccess }) => onSuccess(({ onMorphed }) => onMorphed(leer)))
+            this.cargar()
+        },
+        get fechaSel() { return this.$wire.$get(this.campoFecha) || '' },
+        get franjaSel() { return this.$wire.$get(this.campoFranja) || '' },
+        get puedeAnterior() { return this.mes > this.hoy.slice(0, 7) },
+        get puedeSiguiente() { return this.mes < this.max.slice(0, 7) },
+        get tituloMes() {
+            const [a, m] = this.mes.split('-').map(Number)
+            return `${this.textos.meses[m - 1]} ${a}`
+        },
+        error(campo) { return (this.errores[campo] ?? [])[0] ?? '' },
+        limpiarError(campo) {
+            if (! this.errores[campo]) return
+            const { [campo]: _, ...resto } = this.errores
+            this.errores = resto
+        },
+        fechaLarga(fecha) {
+            const [a, m, d] = fecha.split('-').map(Number)
+            const iso = (new Date(Date.UTC(a, m - 1, d)).getUTCDay() + 6) % 7
+            return this.textos.fecha_larga.replace(':dia', this.textos.dias_largos[iso]).replace(':numero', d)
+                .replace(':mes', this.textos.meses[m - 1]).replace(':anio', a)
+        },
+        // Franjas de un día con sus cupos: ok · lleno · pasada (hoy, ya empezó).
+        franjasDe(fecha) {
+            const ocupadas = this.ocupacion[fecha.slice(0, 7)]?.[fecha] ?? {}
+            return this.franjas.map((f) => {
+                const libres = Math.max(0, this.capacidad - (ocupadas[f.hora] ?? 0))
+                const pasada = fecha === this.hoy && f.hora <= this.ahora
+                const estado = pasada ? 'pasada' : (libres > 0 ? 'ok' : 'lleno')
+                const texto = pasada ? this.textos.pasada : libres === 0 ? this.textos.lleno
+                    : libres === 1 ? this.textos.cupo : this.textos.cupos.replace(':n', libres)
+                return { ...f, libres, estado, texto }
+            })
+        },
+        get franjasDelDia() { return this.fechaSel ? this.franjasDe(this.fechaSel) : [] },
+        // Celdas del mes (semana de lunes a domingo): off (no se atiende, pasada o fuera de plazo) · lleno · ok.
+        get celdas() {
+            const [a, m] = this.mes.split('-').map(Number)
+            const desfase = (new Date(Date.UTC(a, m - 1, 1)).getUTCDay() + 6) % 7
+            const total = new Date(Date.UTC(a, m, 0)).getUTCDate()
+            const celdas = Array.from({ length: desfase }, (_, i) => ({ clave: `v${i}`, vacia: true, estado: 'off', numero: '', etiqueta: '' }))
+            for (let d = 1; d <= total; d++) {
+                const fecha = `${this.mes}-${String(d).padStart(2, '0')}`
+                const iso = ((desfase + d - 1) % 7) + 1
+                let estado = 'off'
+                if (this.dias.includes(iso) && fecha >= this.hoy && fecha <= this.max) {
+                    estado = this.franjasDe(fecha).some((f) => f.estado === 'ok') ? 'ok' : 'lleno'
+                }
+                const nota = estado === 'lleno' ? ` · ${this.textos.lleno}` : (estado === 'off' ? ` · ${this.textos.pasada}` : '')
+                celdas.push({ clave: fecha, fecha, numero: d, estado, vacia: false, etiqueta: this.fechaLarga(fecha) + nota })
+            }
+            return celdas
+        },
+        async cargar(forzar = false) {
+            const mes = this.mes
+            if (! forzar && this.ocupacion[mes]) return
+            this.cargando = true
+            try {
+                const r = await this.$wire.disponibilidadCitas(mes)
+                this.ocupacion = { ...this.ocupacion, [mes]: r?.ocupacion ?? {} }
+            } finally {
+                if (this.mes === mes) this.cargando = false
+            }
+        },
+        // La franja se llenó al guardar, o cambió la sede: se vuelve a pedir la ocupación del mes visible.
+        recargar() {
+            this.ocupacion = {}
+            this.cargar(true)
+        },
+        mover(paso) {
+            if ((paso < 0 && ! this.puedeAnterior) || (paso > 0 && ! this.puedeSiguiente)) return
+            const [a, m] = this.mes.split('-').map(Number)
+            const f = new Date(Date.UTC(a, m - 1 + paso, 1))
+            this.mes = `${f.getUTCFullYear()}-${String(f.getUTCMonth() + 1).padStart(2, '0')}`
+            this.cargando = ! this.ocupacion[this.mes]
+            this.cargar()
+        },
+        elegirDia(c) {
+            if (c.vacia || c.estado !== 'ok' || this.cargando || c.fecha === this.fechaSel) return
+            this.$wire.$set(this.campoFecha, c.fecha, false)
+            this.$wire.$set(this.campoFranja, '', false)
+            this.limpiarError(this.campoFecha)
+            this.limpiarError(this.campoFranja)
+        },
+        elegirFranja(f) {
+            if (f.estado !== 'ok') return
+            this.$wire.$set(this.campoFranja, f.hora, false)
+            this.limpiarError(this.campoFranja)
+        },
+    }))
+
     // Segmentado (<x-segmentado>): radio con indicador deslizante. Diferido por defecto ($wire.prop = v); live → $wire.set.
     Alpine.data('segmentado', ({ modelo = null, valor = null, opciones = [], live = false }) => ({
         local: valor,

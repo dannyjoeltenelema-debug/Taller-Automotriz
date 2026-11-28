@@ -90,6 +90,7 @@ class MontajeComponentesTest extends TestCase
     {
         $lw = LW::actingAs($this->admin)->test(Livewire\Citas\Listado::class)
             ->call('nueva')->set('form.placa', 'PBA-4521')->set('form.motivo', 'Revisión de frenos')
+            ->set('form.fecha_deseada', now()->next(\Carbon\Carbon::SATURDAY)->toDateString())->set('form.hora_inicio', '12:00')
             ->call('guardar')->assertHasNoErrors()->assertDispatched('toast');
         $cita = Cita::where('motivo', 'Revisión de frenos')->latest('id')->firstOrFail();
 
@@ -148,6 +149,7 @@ class MontajeComponentesTest extends TestCase
     {
         $veh = Vehiculo::firstOrFail();
         LW::test(Livewire\Publico\VistaVehiculo::class, ['token' => $veh->qr_token])
+            ->set('fecha_deseada', now()->next(\Carbon\Carbon::SUNDAY)->toDateString())->set('hora_inicio', '12:00')
             ->set('motivo', 'Mantenimiento')->set('cliente_nombre', 'Juan')->set('cliente_telefono', '0991112233')
             ->call('agendar')->assertHasNoErrors()->assertSet('citaEnviada', true);
     }

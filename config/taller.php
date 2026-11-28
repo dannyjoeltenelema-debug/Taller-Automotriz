@@ -76,8 +76,13 @@ return [
         'hora_apertura' => (int) env('TALLER_CITAS_HORA_APERTURA', 8),
         'hora_cierre' => (int) env('TALLER_CITAS_HORA_CIERRE', 14),
         'duracion_franja_min' => (int) env('TALLER_CITAS_FRANJA_MIN', 60),
-        // Hasta cuántos días adelante se puede pedir cita desde el portal.
+        // Hasta cuántos días adelante se puede agendar (panel y portal).
         'dias_anticipacion_max' => (int) env('TALLER_CITAS_DIAS_MAX', 60),
+        // Días de la semana con agenda, ISO-8601 (1 = lunes … 6 = sábado, 7 = domingo).
+        'dias_permitidos' => array_map('intval', explode(',', env('TALLER_CITAS_DIAS', '6,7'))),
+        // Vehículos por franja y sede. Ocupan cupo las citas en estos estados (canceladas y atendidas no).
+        'capacidad_por_franja' => (int) env('TALLER_CITAS_CAPACIDAD', 2),
+        'estados_que_ocupan' => ['pendiente', 'confirmada'],
     ],
 
     'portal' => [

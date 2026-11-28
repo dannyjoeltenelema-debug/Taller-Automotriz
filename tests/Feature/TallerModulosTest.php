@@ -167,7 +167,7 @@ class TallerModulosTest extends TestCase
             ->assertSee('https://wa.me/593998765432', false);
 
         Livewire::test(VistaVehiculo::class, ['token' => $v->qr_token])
-            ->set('fecha_deseada', now()->addDays(5)->toDateString())
+            ->set('fecha_deseada', now()->next(\Carbon\Carbon::SATURDAY)->toDateString())
             ->set('hora_inicio', '10:00')
             ->set('motivo', 'Cambio de aceite')
             ->set('cliente_nombre', 'Juan Pérez')

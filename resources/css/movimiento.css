@@ -103,6 +103,12 @@
     .btn[data-loading] .btn-icono-fijo { display: none; }
 }
 
+/* Agenda de citas: el día elegido aparece con una escala breve; las franjas entran con fundido + 4 px. */
+.cal-dia-sel { animation: mov-seleccion var(--mov-lento) var(--mov-entrar); }
+.franjas-entra { animation: mov-subir var(--mov-lento) var(--mov-entrar); }
+.cal-dia, .franja { transition: transform var(--mov-rapido) var(--mov-entrar); }
+.franja:active:not(:disabled), .cal-dia:active:not([aria-disabled="true"]) { transform: scale(.97); }
+
 /* Resultados de búsqueda desplegables: fundido + 4 px. */
 .dropdown { animation: mov-arriba var(--mov-normal) var(--mov-entrar); }
 
@@ -120,6 +126,7 @@
 @keyframes mov-colapsa { from { opacity: 1; transform: scaleY(1); } to { opacity: 0; transform: scaleY(.4); } }
 @keyframes mov-giro { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
 @keyframes mov-shimmer { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+@keyframes mov-seleccion { from { transform: scale(.88); } to { transform: scale(1); } }
 @keyframes mov-pulso { from { opacity: .7; transform: scale(1); } to { opacity: 0; transform: scale(1.6); } }
 
 @media (prefers-reduced-motion: reduce) {
@@ -127,7 +134,9 @@
     .anim-enter, .anim-leave, .anim-modal, .sidebar, .cobro-forma, .segmentado-indicador, .nav-indicador, .btn, .btn-destacado, .opcion-vehiculo { transition: none; }
     .anim-from-up, .anim-from-down, .anim-from-scale, .anim-from-left, .cobro-forma-apagada { transform: none; }
     .btn:hover:not(:disabled), .btn:active:not(:disabled), .btn-destacado:hover, .btn-destacado:active, .opcion-vehiculo:hover, .opcion-vehiculo:active { transform: none; }
-    .pagina-entra, .escalonado > *, .modal-caja, .anim-aparece, .anim-aparece-escala, .anim-aparece-arriba, .anim-aparece-subir, .dropdown { animation: none; }
+    .pagina-entra, .escalonado > *, .modal-caja, .anim-aparece, .anim-aparece-escala, .anim-aparece-arriba, .anim-aparece-subir, .dropdown, .cal-dia-sel, .franjas-entra { animation: none; }
+    .cal-dia, .franja { transition: none; }
+    .franja:active:not(:disabled), .cal-dia:active:not([aria-disabled="true"]) { transform: none; }
     .saliendo { animation: none; opacity: 0; }
     .spinner { animation: none; border-right-color: currentColor; opacity: .6; }
     .skel::after, .paso-actual .paso-punto::after { animation: none; display: none; }

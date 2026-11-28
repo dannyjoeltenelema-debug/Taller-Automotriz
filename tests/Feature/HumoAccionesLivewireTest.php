@@ -155,7 +155,9 @@ class HumoAccionesLivewireTest extends TestCase
                 ['call', 'abrirAgregar', $X], ['call', 'abrirAgregar', $eliminado], ['set', 'agregandoId', null],
             ]],
             'citas.listado' => [Livewire\Citas\Listado::class, [], $this->admin, [
-                ['set', 'estado', 'pendiente'], ['set', 'fecha', now()->toDateString()], ['call', 'nueva'], ['set', 'modal', false],
+                ['set', 'estado', 'pendiente'], ['set', 'fecha', now()->toDateString()], ['call', 'nueva'],
+                ['call', 'disponibilidadCitas', now()->format('Y-m')], ['call', 'disponibilidadCitas', '2026-13'], ['call', 'disponibilidadCitas', 'x'],
+                ['set', 'form.fecha_deseada', '2026-02-30'], ['set', 'form.hora_inicio', '25:00'], ['call', 'guardar'], ['set', 'modal', false],
                 ['call', 'confirmar', $cita], ['call', 'cancelar', $X], ['call', 'confirmar', $X], ['call', 'convertir', $X],
             ]],
             'empleados.listado' => [Livewire\Empleados\Listado::class, [], $this->admin, [
@@ -195,7 +197,9 @@ class HumoAccionesLivewireTest extends TestCase
                 ['set', 'tipo', 'documento'], ['set', 'valor', '0000000000'], ['call', 'consultar'],
             ]],
             'publico.vista-vehiculo' => [Livewire\Publico\VistaVehiculo::class, ['token' => fn () => Vehiculo::value('qr_token')], null, [
+                ['call', 'disponibilidadCitas', now()->format('Y-m')], ['call', 'disponibilidadCitas', '1999-01'],
                 ['set', 'motivo', 'Revisión'], ['set', 'cliente_nombre', 'Juan'], ['set', 'cliente_telefono', '0991112233'], ['call', 'agendar'],
+                ['set', 'fecha_deseada', 'no-es-fecha'], ['call', 'agendar'],
             ]],
         ];
     }
